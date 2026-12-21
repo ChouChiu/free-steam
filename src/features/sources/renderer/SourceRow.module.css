@@ -1,0 +1,71 @@
+.card {
+  transition:
+    opacity var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    transform var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) ease;
+
+  &:hover:not(.disabled) {
+    border-color: light-dark(
+      var(--mantine-color-gray-4),
+      var(--mantine-color-dark-3)
+    );
+  }
+}
+
+.disabled {
+  opacity: var(--mantine-disabled-opacity);
+}
+
+.dragging {
+  opacity: 0.6;
+  box-shadow: var(--mantine-shadow-md);
+  border-color: var(--mantine-color-brand-filled);
+}
+
+.dropTarget {
+  border-color: var(--mantine-color-brand-filled);
+  box-shadow: 0 0 0 1px var(--mantine-color-brand-filled);
+}
+
+.noShrink {
+  flex-shrink: 0;
+}
+
+.clickableBadge {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.dragHandle {
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  flex-wrap: wrap;
+}
+
+.rowInfo {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}

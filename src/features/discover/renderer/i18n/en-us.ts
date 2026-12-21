@@ -1,0 +1,32 @@
+export const discoverEn = {
+  discSearchPlaceholder: "Search game name, AppID, or paste Steam URL...",
+  discSearchBtn: "Search",
+  discDirectDetected: "Detected Steam AppID",
+  discDirectSourceId: "Numeric AppID",
+  discDirectSourceUrl: "Steam Store URL",
+  discDirectSourceUri: "steam:// URI",
+  discDirectSourceDb: "SteamDB URL",
+  discInspectBtn: "Inspect",
+  discDirectInstallBtn: "Install Now",
+  discEmptyTitle: "Search Steam Store or open an AppID",
+  discEmptyDesc:
+    "Supports game keywords, numeric AppIDs, Steam Store URLs, and SteamDB links.",
+  discRetrySearch: "Retry Search",
+  discNoResults: "No matching games found",
+  discResultsCount: "results",
+  discTabTopSellers: "Top Sellers",
+  discTabNewReleases: "New Releases",
+  discTabSpecials: "Specials",
+  discTabComingSoon: "Coming Soon",
+  discFeaturedTitle: "Featured on Steam",
+  discFeaturedFallback:
+    "Unable to load featured games right now. Check your network or proxy settings.",
+  discRecentSearches: "Recent searches",
+  discClearHistory: "Clear",
+  discFree: "Free",
+  discSubtitle:
+    "Browse Steam Store picks, or jump straight to any title, AppID, or link",
+  discRefreshFeatured: "Refresh picks",
+  badgeInstalled: "Installed",
+  badgeNotInstalled: "Not Installed",
+};

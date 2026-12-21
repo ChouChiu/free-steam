@@ -1,0 +1,29 @@
+.coverSkeleton {
+  aspect-ratio: 460 / 215;
+}
+
+.clickableBadge {
+  cursor: pointer;
+}
+
+.searchRow {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  flex-wrap: wrap;
+}
+
+.searchInput {
+  flex: 1 1 200px;
+}
+
+.searchBtn {
+  flex-shrink: 0;
+}
+
+.feedGrid {
+  min-width: 0;
+}
+
+.gridItem {
+  min-width: 0;
+}

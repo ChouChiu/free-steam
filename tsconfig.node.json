@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node", "bun"],
+    "paths": {
+      "@app/*": ["./src/app/*"],
+      "@features/*": ["./src/features/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": [
+    "electron.vite.config.ts",
+    "src/app/main/**/*.ts",
+    "src/app/preload/**/*.ts",
+    "src/features/*/main/**/*.ts",
+    "src/features/*/shared/**/*.ts",
+    "src/shared/main/**/*.ts",
+    "src/shared/ipc/**/*.ts",
+    "src/shared/types/**/*.ts",
+    "src/shared/steam/**/*.ts",
+    "src/shared/architecture.test.ts"
+  ],
+  "exclude": [
+    "src/**/renderer/**",
+    "src/shared/steam/smartQuery.test.ts",
+    "src/features/tasks/shared/taskFormat.test.ts"
+  ]
+}

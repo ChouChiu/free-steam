@@ -1,0 +1,258 @@
+export const LANGUAGES = ["zh-cn", "en-us"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+export type AppPage =
+  "library" | "discover" | "tasks" | "sources" | "backends" | "settings";
+
+// --- Library ---
+export interface CachedDlc {
+  app_id: number;
+  name: string;
+}
+
+export interface LibraryItem {
+  app_id: number;
+  name: string;
+  header_url: string;
+  short_description: string;
+  release_date: string;
+  depot_count: number;
+  manifest_count: number;
+  installed_dlc_ids: number[];
+  known_dlcs: CachedDlc[];
+  source_id: string;
+}
+
+// --- Discover ---
+export interface StoreGameSummary {
+  app_id: number;
+  name: string;
+  header_url: string;
+}
+
+export interface FeaturedGameItem {
+  app_id: number;
+  name: string;
+  header_url: string;
+  discount_percent: number;
+  original_price: number | null;
+  final_price: number | null;
+  currency: string | null;
+}
+
+export interface FeaturedFeed {
+  top_sellers: FeaturedGameItem[];
+  new_releases: FeaturedGameItem[];
+  specials: FeaturedGameItem[];
+  coming_soon: FeaturedGameItem[];
+}
+
+export interface StoreGameDetail {
+  app_id: number;
+  name: string;
+  header_url: string;
+  short_description: string;
+  release_date: string;
+  dlcs: CachedDlc[];
+}
+
+// --- Backends ---
+export const BACKEND_IDS = [
+  "slsteam_moon",
+  "slssteam",
+  "lua_plugin",
+  "millennium",
+  "greenluma",
+  "manual_export",
+] as const;
+
+export type BackendId = (typeof BACKEND_IDS)[number];
+
+export type BackendPlatform = "linux" | "windows" | "cross_platform";
+
+export interface BackendStatus {
+  id: BackendId;
+  display_name: string;
+  platform: BackendPlatform;
+  installed: boolean;
+  ready: boolean;
+  summary: string;
+  details: string;
+  local_version: string | null;
+  upstream_repo: string | null;
+  can_auto_install: boolean;
+  install_hint: string;
+}
+
+export interface BackendUpdateInfo {
+  backend_id: BackendId;
+  local_version: string | null;
+  latest_version: string | null;
+  has_update: boolean;
+  release_url: string | null;
+  download_url: string | null;
+  asset_name: string | null;
+  published_at: string | null;
+  release_notes: string | null;
+  can_auto_install: boolean;
+  error: string | null;
+}
+
+export interface BackendInstallResult {
+  backend_id: BackendId;
+  version: string | null;
+  message: string;
+  output: string;
+}
+
+export interface SteamEnvironment {
+  root_dir: string;
+  is_flatpak: boolean;
+  depotcache_dir: string;
+  config_depotcache_dir: string;
+  config_vdf_path: string;
+  stplugin_dir: string;
+  slssteam_dir: string | null;
+  slssteam_wrapper: string | null;
+  slssteam_so: string | null;
+  slssteam_config_path: string | null;
+  lumen_dir: string | null;
+  cloudredirect_dir: string | null;
+  millennium_plugins_dir: string | null;
+}
+
+// --- Tasks ---
+export type TaskStatus = "pending" | "running" | "succeeded" | "failed";
+
+export type TaskStage =
+  "queued" | "fetching_manifest" | "writing_backend" | "completed" | "failed";
+
+export interface TaskItem {
+  id: string;
+  app_id: number;
+  game_name: string;
+  action: string;
+  stage: TaskStage;
+  progress: number;
+  status: TaskStatus;
+  message: string;
+  preferred_source_id: string | null;
+  dlc_ids: number[];
+  source_used: string | null;
+  depot_count: number | null;
+  backend_id: BackendId | null;
+  created_at: number;
+  finished_at: number | null;
+}
+
+export interface BatchInstallInput {
+  app_id: number;
+  game_name: string;
+  preferred_source_id?: string | null;
+  dlc_ids?: number[];
+}
+
+// --- Packages ---
+export interface InstallReport {
+  app_id: number;
+  backend_id: string;
+  files_written: number;
+  message: string;
+}
+
+export interface PackagePreview {
+  app_id: number;
+  file_kind: string;
+  source_path: string;
+  depot_count: number;
+  manifest_count: number;
+  dlc_ids: number[];
+  token_count: number;
+  has_decryption_keys: boolean;
+}
+
+export interface BatchExportItemResult {
+  app_id: number;
+  ok: boolean;
+  files_written: number;
+  output_path: string;
+  error: string | null;
+}
+
+// --- Sources ---
+export const SOURCE_KINDS = ["git_hub_repo", "http_api"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+export interface SourceConfig {
+  id: string;
+  name: string;
+  kind: SourceKind;
+  enabled: boolean;
+  priority: number;
+  repo_or_url: string;
+  api_key: string | null;
+  branch_template: string | null;
+}
+
+export interface SourceHealth {
+  source_id: string;
+  ewma_ms: number;
+  success_count: number;
+  fail_count: number;
+  consecutive_fails: number;
+  circuit_open_until: number;
+  last_checked_at: number;
+}
+
+export interface ProbeResult {
+  source_id: string;
+  ok: boolean;
+  latency_ms: number;
+  message: string;
+}
+
+// --- Settings ---
+export interface AppConfig {
+  active_backend: BackendId;
+  steam_path_override: string | null;
+  greenluma_dir: string | null;
+  export_dir: string | null;
+  proxy_url: string | null;
+  github_mirror: string | null;
+  github_token: string | null;
+  language: Language;
+  dark_theme: boolean;
+  sources: SourceConfig[];
+}
+
+export interface SettingsPatch {
+  steam_path_override: string;
+  greenluma_dir: string;
+  export_dir: string;
+  proxy_url: string;
+  github_mirror: string;
+  github_token: string;
+  dark_theme: boolean;
+  language: Language;
+}
+
+export type HealthIssueKind =
+  "steam_not_found" | "backend_not_ready" | "no_enabled_sources";
+
+export interface HealthIssue {
+  kind: HealthIssueKind;
+  target_page: "settings" | "backends" | "sources";
+  detail: string;
+}
+
+export interface HealthReport {
+  steam_detected: boolean;
+  steam_root: string;
+  steam_running: boolean;
+  active_backend_id: BackendId;
+  active_backend_name: string;
+  active_backend_ready: boolean;
+  active_backend_reason: string;
+  enabled_source_count: number;
+  issues: HealthIssue[];
+}

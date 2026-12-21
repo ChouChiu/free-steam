@@ -1,0 +1,141 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings:
+    "tnum" on,
+    "lnum" on;
+}
+
+input,
+textarea,
+pre,
+code,
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Native View Transitions API — pure GPU-composited page & inspector motion */
+@keyframes vt-fade-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+::view-transition-old(page-content) {
+  animation: 120ms cubic-bezier(0.22, 1, 0.36, 1) both vt-fade-out;
+}
+
+::view-transition-new(page-content) {
+  animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both vt-fade-in;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 8px 14px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-color-white);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 2px solid var(--mantine-color-brand-filled);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}
+
+.mantine-ScrollArea-viewport {
+  overscroll-behavior: contain;
+}
+
+.mantine-Notifications-root {
+  pointer-events: none;
+}
+
+.mantine-Notifications-root[data-position^="bottom"] {
+  bottom: 46px;
+}
+
+.mantine-Notifications-notification {
+  pointer-events: auto;
+}
+
+.no-shrink {
+  flex-shrink: 0;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--mantine-color-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--mantine-color-dimmed);
+}

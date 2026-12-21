@@ -1,0 +1,67 @@
+.main {
+  overflow: hidden;
+  outline: none;
+  background-color: var(--mantine-color-surface-page);
+}
+
+.content {
+  overflow: hidden;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pageMotion {
+  height: 100%;
+  min-height: 0;
+  animation: pageEnter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pageMotion {
+    animation: none;
+  }
+}
+
+.navbar {
+  background-color: var(--mantine-color-surface-page);
+  border-color: var(--mantine-color-border);
+}
+
+.aside {
+  background-color: var(--mantine-color-surface-page);
+  border-color: var(--mantine-color-border);
+}
+
+.footer {
+  background-color: var(--mantine-color-surface-page);
+  border-color: var(--mantine-color-border);
+}
+
+.mobileHeader {
+  background-color: var(--mantine-color-surface-page);
+  border-color: var(--mantine-color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--mantine-spacing-sm);
+}
+
+.mainStack {
+  height: calc(
+    100vh -
+    var(--app-shell-header-offset, 0px) -
+    var(--app-shell-footer-offset, 36px)
+  );
+}

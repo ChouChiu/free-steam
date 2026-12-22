@@ -1,7 +1,7 @@
 {
   "name": "free-steam",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Steam manifest & depot manager",
   "homepage": "https://github.com/ChouChiu/free-steam",
   "author": "ChouChiu <lshengevery@gmail.com>",

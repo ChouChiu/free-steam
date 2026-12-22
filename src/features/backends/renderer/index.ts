@@ -75,13 +75,15 @@ export const useRestartSteamMutation = () =>
     mutationFn: () => api().backends.restartSteam(),
     onSuccess: (message, _variables, { queryClient }) => {
       showToast("success", message);
-      setTimeout(
-        () =>
-          void queryClient.invalidateQueries({
-            queryKey: settingsKeys.healthReport,
-          }),
-        1500,
-      );
+      for (const delayMs of [1500, 4500]) {
+        setTimeout(
+          () =>
+            void queryClient.invalidateQueries({
+              queryKey: settingsKeys.healthReport,
+            }),
+          delayMs,
+        );
+      }
     },
   });
 

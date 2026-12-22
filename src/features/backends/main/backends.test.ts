@@ -19,6 +19,7 @@ import {
   SlsSteamAdapter,
   writeGreenLumaAppList,
 } from "./vdfBackends.ts";
+import { isNewerVersion } from "./versionCheck.ts";
 
 const SAMPLE_KEY_A =
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -230,4 +231,16 @@ describe("backends (6 core adapters)", () => {
       clearLuaScanCache();
     }),
   );
+
+  test("native semver comparator compares releases, prereleases, and coerced versions", () => {
+    expect(isNewerVersion("v1.2.3", "v1.2.4")).toBe(true);
+    expect(isNewerVersion("v1.2.4", "v1.2.3")).toBe(false);
+    expect(isNewerVersion("1.2.0-beta.1", "1.2.0-beta.2")).toBe(true);
+    expect(isNewerVersion("1.2.0-rc.1", "1.2.0")).toBe(true);
+    expect(isNewerVersion("1.2.0", "1.2.0-rc.1")).toBe(false);
+    expect(isNewerVersion("v1.2", "v1.3.0")).toBe(true);
+    expect(isNewerVersion("local (2026-01-01)", "v1.0.0")).toBe(true);
+    expect(isNewerVersion("abc1234", "def5678")).toBe(true);
+    expect(isNewerVersion("abc1234", "abc1234")).toBe(false);
+  });
 });

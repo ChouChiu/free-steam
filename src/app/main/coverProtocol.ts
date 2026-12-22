@@ -31,13 +31,16 @@ export function registerCoverProtocol(container: MainContainer): void {
         container.http,
         container.configRef().proxy_url,
       );
-      return new Response(Buffer.from(bytes), {
-        status: 200,
-        headers: {
-          "content-type": "image/jpeg",
-          "cache-control": "private, max-age=3600",
+      return new Response(
+        Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        {
+          status: 200,
+          headers: {
+            "content-type": "image/jpeg",
+            "cache-control": "private, max-age=3600",
+          },
         },
-      });
+      );
     } catch {
       return textResponse("cover not found", 404);
     }

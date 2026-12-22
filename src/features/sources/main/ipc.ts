@@ -7,11 +7,11 @@ import {
   sourceIdSchema,
   updateSourceParamsSchema,
 } from "@shared/ipc/schemas.ts";
+import { createLimiter } from "@shared/main/concurrency.ts";
 import { AppError } from "@shared/main/error.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import pLimit from "p-limit";
 import { isDepotHydrator } from "../shared/sourceClassify.ts";
 import { pingSource } from "./aggregator.ts";
 import { getDefaultSources } from "./defaults.ts";
@@ -159,7 +159,7 @@ export function registerSourcesIpc(deps: SourcesIpcDeps): void {
       config.sources.map((source) => resolveSourceProbeUrl(source, config)),
       config,
     );
-    const limit = pLimit(6);
+    const limit = createLimiter(6);
     return Promise.all(
       config.sources.map((source) =>
         limit(() => pingSource(deps.http, deps.sourcesRepo, source, config)),

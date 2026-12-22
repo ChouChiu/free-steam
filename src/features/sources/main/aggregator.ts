@@ -1,3 +1,4 @@
+import { createLimiter } from "@shared/main/concurrency.ts";
 import { AppError, formatError } from "@shared/main/error.ts";
 import type { ManifestBundle } from "@shared/main/manifest.ts";
 import { type HttpClientPool, hedgeRace } from "@shared/main/net.ts";
@@ -7,7 +8,6 @@ import type {
   SourceConfig,
   SourceHealth,
 } from "@shared/types/index.ts";
-import pLimit from "p-limit";
 import {
   isDepotHydrator,
   isDepotKeysDbSource,
@@ -151,7 +151,7 @@ export async function fetchManifestBundle(
 
   if (hydrators.length && missingManifests.length) {
     onProgress("正在通过 Depot API 补全缺失的 .manifest 文件...");
-    const limit = pLimit(4);
+    const limit = createLimiter(4);
     await Promise.all(
       missingManifests.map((depot) =>
         limit(async () => {

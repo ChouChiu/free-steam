@@ -1,6 +1,71 @@
-import { generateColors } from "@mantine/colors-generator";
 import * as M from "@mantine/core";
 import classes from "./theme.module.css";
+
+const SHADE_LIGHTNESS = [
+  0.965, 0.915, 0.84, 0.75, 0.665, 0.59, 0.52, 0.45, 0.39, 0.33,
+];
+const SHADE_CHROMA_SCALE = [
+  0.22, 0.42, 0.64, 0.82, 0.94, 1, 1, 0.94, 0.86, 0.78,
+];
+
+function srgbToLinear(channel: number): number {
+  return channel <= 0.04045
+    ? channel / 12.92
+    : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function hexToOklch(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const r = srgbToLinear(((n >> 16) & 0xff) / 255);
+  const g = srgbToLinear(((n >> 8) & 0xff) / 255);
+  const b = srgbToLinear((n & 0xff) / 255);
+
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bVal = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+
+  const C = Math.hypot(a, bVal);
+  const H = C < 1e-4 ? 0 : ((Math.atan2(bVal, a) * 180) / Math.PI + 360) % 360;
+  return [L, C, H];
+}
+
+function generateOklchPalette(hex: string): M.MantineColorsTuple {
+  const [baseL, baseC, baseH] = hexToOklch(hex);
+  const anchorL = Math.max(0.36, Math.min(0.68, baseL));
+  const hueStr = baseH.toFixed(1);
+  const shadeAt = (i: number): string => {
+    let L: number;
+    if (i === 6) {
+      L = anchorL;
+    } else if (i < 6) {
+      const t = i / 6;
+      L = SHADE_LIGHTNESS[0] + (anchorL - SHADE_LIGHTNESS[0]) * t;
+    } else {
+      const t = (i - 6) / 3;
+      const darkFloor = Math.max(0.22, anchorL * 0.56);
+      L = anchorL + (darkFloor - anchorL) * t;
+    }
+    const C = Math.min(0.32, baseC * SHADE_CHROMA_SCALE[i]);
+    return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${hueStr})`;
+  };
+
+  return [
+    shadeAt(0),
+    shadeAt(1),
+    shadeAt(2),
+    shadeAt(3),
+    shadeAt(4),
+    shadeAt(5),
+    shadeAt(6),
+    shadeAt(7),
+    shadeAt(8),
+    shadeAt(9),
+  ];
+}
 
 const FONT_FAMILY =
   '"MiSans","MiSans VF",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
@@ -37,10 +102,8 @@ function extendComponent(
 }
 
 export const DEFAULT_ACCENT_HEX = "#147c94";
-export const DEFAULT_BRAND_PALETTE: M.MantineColorsTuple = generateColors(
-  DEFAULT_ACCENT_HEX,
-  { baseShade: 6 },
-);
+export const DEFAULT_BRAND_PALETTE: M.MantineColorsTuple =
+  generateOklchPalette(DEFAULT_ACCENT_HEX);
 
 const grayPalette: M.MantineColorsTuple = [
   "oklch(0.98 0.003 255)",
@@ -71,11 +134,7 @@ const darkPalette: M.MantineColorsTuple = [
 export function buildBrandPalette(hex?: string | null): M.MantineColorsTuple {
   const trimmed = hex?.trim();
   if (!trimmed || !HEX_COLOR_RE.test(trimmed)) return DEFAULT_BRAND_PALETTE;
-  try {
-    return generateColors(trimmed, { baseShade: 6 });
-  } catch {
-    return DEFAULT_BRAND_PALETTE;
-  }
+  return generateOklchPalette(trimmed);
 }
 
 function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {

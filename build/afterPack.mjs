@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { FuseV1Options, FuseVersion, flipFuses } from "@electron/fuses";
+import { pruneResourcesPakFile } from "./prunePak.mjs";
 
 const KEEP_LOCALES = new Set(["en-US.pak", "zh-CN.pak"]);
 const KEEP_MAC_LPROJ = new Set(["en.lproj", "zh_CN.lproj"]);
@@ -59,6 +60,17 @@ export default async function afterPack(context) {
       resourcesDir,
       (name) => !name.endsWith(".lproj") || KEEP_MAC_LPROJ.has(name),
     );
+    const macPak = path.join(
+      binaryPath,
+      "Contents",
+      "Frameworks",
+      "Electron Framework.framework",
+      "Versions",
+      "A",
+      "Resources",
+      "resources.pak",
+    );
+    await pruneResourcesPakFile(macPak);
     return;
   }
 
@@ -66,6 +78,15 @@ export default async function afterPack(context) {
   await pruneDir(path.join(appOutDir, "locales"), (name) =>
     KEEP_LOCALES.has(name),
   );
+
+  const pakResult = await pruneResourcesPakFile(
+    path.join(appOutDir, "resources.pak"),
+  );
+  if (pakResult && pakResult.bytesSaved > 0) {
+    console.log(
+      `[afterPack] Pruned resources.pak: stripped ${pakResult.flacStripped} FLAC + ${pakResult.devtoolsStripped} DevTools entries (-${(pakResult.bytesSaved / 1024 / 1024).toFixed(2)} MiB)`,
+    );
+  }
 
   if (electronPlatformName === "linux") {
     // App disables Vulkan & WebGL on Linux and does not use Crashpad reporting;

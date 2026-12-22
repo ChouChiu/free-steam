@@ -6,13 +6,13 @@ import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import {
   AppLogo,
   BRIGHT_TEXT,
+  ErrorBoundary,
   ErrorFallback,
   Row,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
 import { type ComponentType, lazy, Suspense, useCallback, useRef } from "react";
-import { ErrorBoundary } from "react-error-boundary";
 import { NAV_ITEMS, useShellStore } from ".";
 import classes from "./AppShellLayout.module.css";
 import { HealthBanner } from "./HealthBanner";

@@ -20,6 +20,7 @@
 .coverBox {
   position: relative;
   overflow: hidden;
+  contain: paint;
 
   &::before {
     content: "";

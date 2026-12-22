@@ -11,6 +11,7 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_EOCD = 0x06054b50;
 const METHOD_STORE = 0;
 const METHOD_DEFLATE = 8;
+const SYNC_ZLIB_THRESHOLD = 4096;
 
 export interface ZipEntryInfo {
   name: string;
@@ -97,24 +98,36 @@ export async function unzipAsync(
   }
 
   const out: UnzippedEntries = {};
-  await Promise.all(
-    pending.map(async ({ name, method, compressed }) => {
-      if (method === METHOD_STORE) {
-        out[name] = compressed.slice();
-      } else if (method === METHOD_DEFLATE) {
-        const inflated = await inflateRawAsync(compressed);
+  const asyncTasks: Promise<void>[] = [];
+  for (const { name, method, compressed } of pending) {
+    if (method === METHOD_STORE) {
+      out[name] = compressed.slice();
+    } else if (method === METHOD_DEFLATE) {
+      if (compressed.byteLength <= SYNC_ZLIB_THRESHOLD) {
+        const inflated = zlib.inflateRawSync(compressed);
         out[name] = new Uint8Array(
           inflated.buffer,
           inflated.byteOffset,
           inflated.byteLength,
         );
       } else {
-        throw new Error(
-          `Unsupported ZIP compression method ${method} for '${name}'`,
+        asyncTasks.push(
+          inflateRawAsync(compressed).then((inflated) => {
+            out[name] = new Uint8Array(
+              inflated.buffer,
+              inflated.byteOffset,
+              inflated.byteLength,
+            );
+          }),
         );
       }
-    }),
-  );
+    } else {
+      throw new Error(
+        `Unsupported ZIP compression method ${method} for '${name}'`,
+      );
+    }
+  }
+  if (asyncTasks.length) await Promise.all(asyncTasks);
 
   return out;
 }
@@ -132,7 +145,11 @@ export async function zipAsync(
       const nameBytes = utf8Encoder.encode(name);
       const crc = zlib.crc32(raw) >>> 0;
       const payload =
-        method === METHOD_STORE ? raw : await deflateRawAsync(raw, { level });
+        method === METHOD_STORE
+          ? raw
+          : raw.byteLength <= SYNC_ZLIB_THRESHOLD
+            ? zlib.deflateRawSync(raw, { level })
+            : await deflateRawAsync(raw, { level });
       return { nameBytes, raw, payload, crc };
     }),
   );

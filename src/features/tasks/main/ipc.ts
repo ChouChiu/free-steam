@@ -5,6 +5,7 @@ import {
   installGameParamsSchema,
   taskIdSchema,
 } from "@shared/ipc/schemas.ts";
+import type { LimitFunction } from "@shared/main/concurrency.ts";
 import { AppError, formatError } from "@shared/main/error.ts";
 import type { ManifestBundle } from "@shared/main/manifest.ts";
 import { SqliteConnection } from "@shared/main/sqlite.ts";
@@ -14,7 +15,6 @@ import type {
   TaskItem,
 } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import type { LimitFunction } from "p-limit";
 import type { TasksRepo } from "./repo.ts";
 import {
   type InstallToBackendFn,

@@ -1,10 +1,10 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { createLimiter } from "@shared/main/concurrency.ts";
 import { AppError } from "@shared/main/error.ts";
 import { generateLua, parseLua } from "@shared/steam/luaScript.ts";
 import { writeDepotKeysAtomicAsync } from "@shared/steam/vdf.ts";
 import type { SteamEnvironment } from "@shared/types/index.ts";
-import pLimit from "p-limit";
 import type { DepotPayload, InstalledGame, InstallPayload } from "./types.ts";
 
 interface CachedLuaEntry {
@@ -52,7 +52,7 @@ export async function writeManifestFiles(
   if (mirrorDir) await fsp.mkdir(mirrorDir, { recursive: true });
   if (!depotsWithBytes.length) return 0;
 
-  const limit = pLimit(32);
+  const limit = createLimiter(32);
   await Promise.all(
     depotsWithBytes.map((depot) =>
       limit(async () => {
@@ -118,7 +118,7 @@ export async function listLuaGamesInDir(dir: string): Promise<InstalledGame[]> {
     }
   }
 
-  const limit = pLimit(32);
+  const limit = createLimiter(32);
   const games = await Promise.all(
     targets.map(([appId, filePath]) =>
       limit(async (): Promise<InstalledGame | null> => {

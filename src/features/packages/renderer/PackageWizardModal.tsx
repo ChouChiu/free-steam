@@ -1,3 +1,4 @@
+import "@mantine/core/styles/Stepper.css";
 import * as M from "@mantine/core";
 import { useI18n } from "@shared/renderer/i18n";
 import { usePackagesStore } from ".";

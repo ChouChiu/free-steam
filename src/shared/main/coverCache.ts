@@ -1,10 +1,10 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { LRUCache } from "lru-cache";
-import pLimit from "p-limit";
 import { steamHeaderUrl } from "../steam/smartQuery.ts";
+import { createLimiter } from "./concurrency.ts";
 import { AppError } from "./error.ts";
 import { writeFileAtomicAsync } from "./fs.ts";
+import { TtlLruCache } from "./lru.ts";
 import { drainResponse, type HttpClientPool } from "./net.ts";
 
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
@@ -15,16 +15,16 @@ const PRUNE_EVERY_N_WRITES = 64;
 
 export class CoverCache {
   readonly dir: string;
-  private readonly memoryCache = new LRUCache<number, Uint8Array>({
+  private readonly memoryCache = new TtlLruCache<number, Uint8Array>({
     maxSize: 4 * 1024 * 1024,
     sizeCalculation: (bytes) => bytes.byteLength,
     ttl: 300_000,
   });
-  private readonly missingIds = new LRUCache<number, true>({
+  private readonly missingIds = new TtlLruCache<number, true>({
     max: 512,
     ttl: 300_000,
   });
-  private readonly downloadLimit = pLimit(8);
+  private readonly downloadLimit = createLimiter(8);
   private readonly inFlight = new Map<number, Promise<Uint8Array>>();
   private writesSincePrune = 0;
   private pruning = false;
@@ -195,7 +195,7 @@ export async function pruneDirAsync(
   const names = await fsp.readdir(dir).catch(() => null);
   if (!names) return;
 
-  const statLimit = pLimit(16);
+  const statLimit = createLimiter(16);
   const entries: { filePath: string; size: number; mtimeMs: number }[] = [];
   let totalBytes = 0;
 

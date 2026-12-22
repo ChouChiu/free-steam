@@ -3,6 +3,7 @@ export {
   CoverImage,
   GameCoverCard,
 } from "./CoverImage";
+export { ErrorBoundary, type ErrorFallbackProps } from "./ErrorBoundary";
 export {
   EmptyState,
   ErrorFallback,

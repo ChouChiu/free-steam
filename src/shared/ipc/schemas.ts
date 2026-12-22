@@ -1,42 +1,44 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { BACKEND_IDS, LANGUAGES, SOURCE_KINDS } from "../types/index.ts";
 
 const stringField = z.string();
-const nonEmptyString = stringField.trim().min(1);
-const nullableOptionalString = stringField.nullable().optional();
-const taskActionSchema = z.enum(["install", "update"]).optional();
+const nonEmptyString = z.string().check(z.trim(), z.minLength(1));
+const nullableOptionalString = z.optional(z.nullable(stringField));
+const taskActionSchema = z.optional(z.enum(["install", "update"]));
 
-export const appIdSchema = z.number().int().positive();
+export const appIdSchema = z.int().check(z.positive());
 export const appIdsSchema = z.array(appIdSchema);
 export const dlcIdsSchema = appIdsSchema;
 export const filePathSchema = nonEmptyString;
 export const taskIdSchema = nonEmptyString;
 export const sourceIdSchema = nonEmptyString;
-export const searchQuerySchema = stringField.max(512);
+export const searchQuerySchema = z.string().check(z.maxLength(512));
 export const sourceKindSchema = z.enum(SOURCE_KINDS);
 export const backendIdSchema = z.enum(BACKEND_IDS);
 export const languageSchema = z.enum(LANGUAGES);
-export const moveSourceDeltaSchema = z.number().int().finite();
+export const moveSourceDeltaSchema = z.int();
 export const reorderSourcesSchema = z.array(sourceIdSchema);
-export const externalUrlSchema = nonEmptyString.max(2048);
+export const externalUrlSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(2048));
 
 export const installGameParamsSchema = z.object({
   appId: appIdSchema,
   gameName: stringField,
   action: taskActionSchema,
   preferredSourceId: nullableOptionalString,
-  dlcIds: dlcIdsSchema.optional(),
+  dlcIds: z.optional(dlcIdsSchema),
 });
 
 export const batchInstallInputSchema = z.object({
   app_id: appIdSchema,
   game_name: stringField,
   preferred_source_id: nullableOptionalString,
-  dlc_ids: dlcIdsSchema.optional(),
+  dlc_ids: z.optional(dlcIdsSchema),
 });
 
 export const batchInstallParamsSchema = z.object({
-  items: z.array(batchInstallInputSchema).min(1),
+  items: z.array(batchInstallInputSchema).check(z.minLength(1)),
   action: taskActionSchema,
 });
 
@@ -47,7 +49,7 @@ export const addSourceParamsSchema = z.object({
   kind: sourceKindSchema,
 });
 
-export const updateSourceParamsSchema = addSourceParamsSchema.extend({
+export const updateSourceParamsSchema = z.extend(addSourceParamsSchema, {
   sourceId: sourceIdSchema,
 });
 
@@ -68,14 +70,14 @@ export const dialogFilterSchema = z.object({
 });
 
 const baseDialogOptionsSchema = z.object({
-  defaultPath: stringField.optional(),
-  filters: z.array(dialogFilterSchema).optional(),
+  defaultPath: z.optional(stringField),
+  filters: z.optional(z.array(dialogFilterSchema)),
 });
 
-export const saveDialogOptionsSchema = baseDialogOptionsSchema.optional();
-export const openDialogOptionsSchema = baseDialogOptionsSchema
-  .extend({
-    multiple: z.boolean().optional(),
-    directory: z.boolean().optional(),
-  })
-  .optional();
+export const saveDialogOptionsSchema = z.optional(baseDialogOptionsSchema);
+export const openDialogOptionsSchema = z.optional(
+  z.extend(baseDialogOptionsSchema, {
+    multiple: z.optional(z.boolean()),
+    directory: z.optional(z.boolean()),
+  }),
+);

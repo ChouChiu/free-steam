@@ -3,7 +3,7 @@ import { useI18n } from "@shared/renderer/i18n";
 import type { CategoryColorName } from "@shared/renderer/lib/utils";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import type { CSSProperties, ReactNode } from "react";
-import type { FallbackProps } from "react-error-boundary";
+import type { ErrorFallbackProps } from "./ErrorBoundary";
 import classes from "./Feedback.module.css";
 import {
   ActionButton,
@@ -13,7 +13,10 @@ import {
   type TablerIcon,
 } from "./primitives";
 
-export function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
+export function ErrorFallback({
+  error,
+  resetErrorBoundary,
+}: ErrorFallbackProps) {
   const t = useI18n();
   const message = error instanceof Error ? error.message : String(error);
   return (

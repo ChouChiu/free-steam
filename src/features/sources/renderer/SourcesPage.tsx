@@ -1,18 +1,4 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import "@mantine/core/styles/Switch.css";
 import { usePackagesStore } from "@features/packages/renderer";
 import * as M from "@mantine/core";
 import {
@@ -58,6 +44,13 @@ import { EXTERNAL_MANIFEST_SITES } from "./sourceGuides";
 
 type SourceFilter = "all" | "enabled" | "circuit_open";
 
+function moveItem<T>(items: T[], fromIndex: number, toIndex: number): T[] {
+  const next = [...items];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
 export function SourcesPage() {
   const t = useI18n();
   const { data: sources = [], isLoading } = useSourcesQuery();
@@ -77,13 +70,8 @@ export function SourcesPage() {
   const [modalOpened, setModalOpened] = useState(false);
   const [editingSource, setEditingSource] = useState<SourceConfig | null>(null);
   const [filter, setFilter] = useState<SourceFilter>("all");
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const healthById = useMemo(
     () => new Map(healthList.map((entry) => [entry.source_id, entry])),
@@ -126,19 +114,33 @@ export function SourcesPage() {
   }, [filter, healthById, sources]);
 
   const { mutate: reorderMutate } = reorderSources;
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
+  const handleDropReorder = useCallback(
+    (sourceId: string, targetId: string) => {
+      setDraggingId(null);
+      setDragOverId(null);
+      if (!sourceId || !targetId || sourceId === targetId) return;
       const orderedIds = sources.map((source) => source.id);
-      const fromIndex = orderedIds.indexOf(String(active.id));
-      const toIndex = orderedIds.indexOf(String(over.id));
+      const fromIndex = orderedIds.indexOf(sourceId);
+      const toIndex = orderedIds.indexOf(targetId);
       if (fromIndex !== -1 && toIndex !== -1) {
-        reorderMutate(arrayMove(orderedIds, fromIndex, toIndex));
+        reorderMutate(moveItem(orderedIds, fromIndex, toIndex));
       }
     },
     [reorderMutate, sources],
   );
+
+  const handleDragStart = useCallback((id: string) => {
+    setDraggingId(id);
+  }, []);
+
+  const handleDragOver = useCallback((id: string) => {
+    setDragOverId((prev) => (prev === id ? prev : id));
+  }, []);
+
+  const handleDragEnd = useCallback(() => {
+    setDraggingId(null);
+    setDragOverId(null);
+  }, []);
 
   const { mutate: toggleMutate } = toggleSource;
   const { mutate: moveMutate } = moveSource;
@@ -290,36 +292,35 @@ export function SourcesPage() {
         <EmptyState icon={IconWorld} color="teal" title={t.sourcesNoMatch} />
       ) : (
         <M.Stack gap="xs" pb="md">
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
-            <SortableContext
-              items={visibleSources.map((s) => s.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              {visibleSources.map((source) => (
-                <SourceRow
-                  key={source.id}
-                  source={source}
-                  index={indexById.get(source.id) ?? 0}
-                  totalCount={sources.length}
-                  probe={pings[source.id]}
-                  health={healthById.get(source.id)}
-                  isPinging={
-                    pingSource.isPending && pingSource.variables === source.id
-                  }
-                  dragDisabled={filter !== "all"}
-                  onToggle={handleToggle}
-                  onMove={handleMove}
-                  onEdit={handleEdit}
-                  onRemove={handleRemove}
-                  onPing={handlePing}
-                />
-              ))}
-            </SortableContext>
-          </DndContext>
+          {visibleSources.map((source) => (
+            <SourceRow
+              key={source.id}
+              source={source}
+              index={indexById.get(source.id) ?? 0}
+              totalCount={sources.length}
+              probe={pings[source.id]}
+              health={healthById.get(source.id)}
+              isPinging={
+                pingSource.isPending && pingSource.variables === source.id
+              }
+              dragDisabled={filter !== "all"}
+              isDragging={draggingId === source.id}
+              isDragOver={
+                dragOverId === source.id &&
+                draggingId !== null &&
+                draggingId !== source.id
+              }
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDrop={handleDropReorder}
+              onDragEnd={handleDragEnd}
+              onToggle={handleToggle}
+              onMove={handleMove}
+              onEdit={handleEdit}
+              onRemove={handleRemove}
+              onPing={handlePing}
+            />
+          ))}
 
           <M.Paper withBorder p="md" mt="xs">
             <M.Stack gap="sm">

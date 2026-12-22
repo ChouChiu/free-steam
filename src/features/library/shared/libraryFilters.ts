@@ -75,11 +75,22 @@ export function filterAndSortLibrary(
 
   const out: LibraryItem[] = [];
   const { entries } = bucket;
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    if (requireDlc && !entry.hasDlc) continue;
-    if (query && !entry.searchKey.includes(query)) continue;
-    out.push(entry.item);
+  const len = entries.length;
+  if (requireDlc && query) {
+    for (let i = 0; i < len; i++) {
+      const entry = entries[i];
+      if (entry.hasDlc && entry.searchKey.includes(query)) out.push(entry.item);
+    }
+  } else if (requireDlc) {
+    for (let i = 0; i < len; i++) {
+      const entry = entries[i];
+      if (entry.hasDlc) out.push(entry.item);
+    }
+  } else {
+    for (let i = 0; i < len; i++) {
+      const entry = entries[i];
+      if (entry.searchKey.includes(query)) out.push(entry.item);
+    }
   }
   return out;
 }

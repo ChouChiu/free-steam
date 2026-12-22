@@ -7,6 +7,7 @@ import {
   filePathSchema,
 } from "@shared/ipc/schemas.ts";
 import { zipAsync } from "@shared/main/archive.ts";
+import { createLimiter } from "@shared/main/concurrency.ts";
 import { AppError, formatError } from "@shared/main/error.ts";
 import {
   luaTextToBundle,
@@ -23,7 +24,6 @@ import type {
   SteamEnvironment,
 } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import pLimit from "p-limit";
 
 async function parseLocalPackage(filePath: string): Promise<ManifestBundle> {
   const ext = path.extname(filePath).replace(/^\./, "").toLowerCase();
@@ -127,7 +127,7 @@ async function exportGameZip(
     filesWritten++;
   } catch {}
 
-  const limit = pLimit(12);
+  const limit = createLimiter(12);
   await Promise.all(
     manifestTargets.map(([depotId, manifestId]) =>
       limit(async () => {
@@ -200,7 +200,7 @@ export function registerPackagesIpc(deps: PackagesIpcDeps): void {
       const appIds = appIdsSchema.parse(rawAppIds);
       const outputDir = filePathSchema.parse(rawOutputDir);
       await fsp.mkdir(outputDir, { recursive: true });
-      const limit = pLimit(4);
+      const limit = createLimiter(4);
       const env = deps.steamEnv();
 
       return Promise.all(

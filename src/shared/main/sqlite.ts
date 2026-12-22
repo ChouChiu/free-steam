@@ -41,7 +41,7 @@ export class SqliteConnection {
       }
       const db = new DatabaseSync(filePath);
       db.exec(
-        "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA temp_store=MEMORY;PRAGMA cache_size=-4000;PRAGMA mmap_size=33554432;PRAGMA busy_timeout=5000;",
+        "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA temp_store=MEMORY;PRAGMA cache_size=-2000;PRAGMA mmap_size=8388608;PRAGMA journal_size_limit=4194304;PRAGMA busy_timeout=5000;",
       );
       return new SqliteConnection(db, true);
     } catch (error) {
@@ -51,7 +51,7 @@ export class SqliteConnection {
 
   static openInMemory(): SqliteConnection {
     const db = new DatabaseSync(":memory:");
-    db.exec("PRAGMA temp_store=MEMORY;PRAGMA cache_size=-4000;");
+    db.exec("PRAGMA temp_store=MEMORY;PRAGMA cache_size=-2000;");
     return new SqliteConnection(db, false);
   }
 
@@ -68,6 +68,10 @@ export class SqliteConnection {
       this.statementCache.set(sql, stmt);
     }
     return stmt;
+  }
+
+  prepareUncached(sql: string): StatementSync {
+    return this.db.prepare(sql);
   }
 
   run(sql: string, ...params: SQLInputValue[]): void {
@@ -96,7 +100,7 @@ export class SqliteConnection {
 
   shrinkMemory(): void {
     try {
-      this.db.exec("PRAGMA shrink_memory;");
+      this.db.exec("PRAGMA wal_checkpoint(PASSIVE);PRAGMA shrink_memory;");
     } catch (error) {
       console.warn("[sqlite] shrink_memory failed:", formatError(error));
     }

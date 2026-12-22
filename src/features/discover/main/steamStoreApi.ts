@@ -1,3 +1,4 @@
+import { createLimiter } from "@shared/main/concurrency.ts";
 import { drainResponse, type HttpClientPool } from "@shared/main/net.ts";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import { fetchSteamcmdAppInfo } from "@shared/steam/steamcmd.ts";
@@ -8,7 +9,6 @@ import type {
   Language,
   StoreGameDetail,
 } from "@shared/types/index.ts";
-import pLimit from "p-limit";
 
 export const DLC_RESOLVE_COOLDOWN_MS = 12 * 3_600_000;
 const dlcResolveCooldown = new Map<number, number>();
@@ -110,7 +110,7 @@ export async function resolvePlaceholderDlcNames(
     .map((dlc) => dlc.app_id)
     .slice(0, 24);
   if (unresolvedIds.length) {
-    const limit = pLimit(6);
+    const limit = createLimiter(6);
     const resolvedPairs = await Promise.all(
       unresolvedIds.map((dlcId) =>
         limit(async () => {

@@ -1,3 +1,4 @@
+import "@mantine/core/styles/PasswordInput.css";
 import * as M from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { ActionButton, AppIcon } from "@shared/renderer/components/ui";

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
-import { BrowserWindow } from "electron";
+import { app, BrowserWindow } from "electron";
 import windowIcon from "../../../build/icon.png?asset";
 
 export interface MainWindowOptions {
@@ -31,6 +31,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
       sandbox: true,
       spellcheck: false,
       webgl: false,
+      devTools: !app.isPackaged,
       backgroundThrottling: true,
       v8CacheOptions: "code",
     },

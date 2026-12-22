@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { formatError } from "@shared/main/error.ts";
+import { TtlLruCache } from "@shared/main/lru.ts";
 import {
   APP_VERSION,
   drainResponse,
@@ -14,8 +15,6 @@ import type {
   BackendUpdateInfo,
   SteamEnvironment,
 } from "@shared/types/index.ts";
-import { LRUCache } from "lru-cache";
-import semver from "semver";
 import backendCatalog from "./backendCatalog.json";
 
 export const MOON_INSTALL_SCRIPT_URL =
@@ -28,7 +27,7 @@ const VERSION_MARKER_FILES: readonly string[] =
   backendCatalog.versionMarkerFiles;
 
 export const createUpdateCache = () =>
-  new LRUCache<BackendId, BackendUpdateInfo>({ max: 16, ttl: 600_000 });
+  new TtlLruCache<BackendId, BackendUpdateInfo>({ max: 16, ttl: 600_000 });
 
 export const upstreamRepoFor = (backendId: BackendId) =>
   UPSTREAM_REPOS[backendId] ?? null;
@@ -43,12 +42,61 @@ export function truncateText(text: string, maxChars: number): string {
 const stripVersionPrefix = (raw: string) =>
   raw.trim().replace(/^v/i, "").trim();
 
-const parseSemver = (raw: string) =>
-  raw
-    ? (semver.parse(raw) ?? semver.coerce(raw, { includePrerelease: true }))
-    : null;
+interface ParsedSemver {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: (number | string)[];
+}
 
-function isNewerVersion(
+const SEMVER_EXACT_RE =
+  /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const SEMVER_COERCE_RE = /(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/;
+
+function parsePrerelease(raw?: string): (number | string)[] {
+  if (!raw) return [];
+  return raw
+    .split(".")
+    .filter(Boolean)
+    .map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+}
+
+function parseSemver(raw: string): ParsedSemver | null {
+  if (!raw) return null;
+  const match = SEMVER_EXACT_RE.exec(raw) ?? SEMVER_COERCE_RE.exec(raw);
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: match[2] ? Number(match[2]) : 0,
+    patch: match[3] ? Number(match[3]) : 0,
+    prerelease: parsePrerelease(match[4]),
+  };
+}
+
+function compareSemver(a: ParsedSemver, b: ParsedSemver): number {
+  if (a.major !== b.major) return a.major > b.major ? 1 : -1;
+  if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
+  if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
+  const aPre = a.prerelease;
+  const bPre = b.prerelease;
+  if (!aPre.length && !bPre.length) return 0;
+  if (!aPre.length) return 1;
+  if (!bPre.length) return -1;
+  const len = Math.min(aPre.length, bPre.length);
+  for (let i = 0; i < len; i++) {
+    const x = aPre[i];
+    const y = bPre[i];
+    if (x === y) continue;
+    const xNum = typeof x === "number";
+    const yNum = typeof y === "number";
+    if (xNum && yNum) return x > y ? 1 : -1;
+    if (xNum !== yNum) return xNum ? -1 : 1;
+    return x > y ? 1 : -1;
+  }
+  return aPre.length === bPre.length ? 0 : aPre.length > bPre.length ? 1 : -1;
+}
+
+export function isNewerVersion(
   localVersion: string | null,
   latestVersion: string | null,
 ): boolean {
@@ -61,7 +109,7 @@ function isNewerVersion(
   const latestSemver = parseSemver(latestNorm);
   const localSemver = parseSemver(localNorm);
   return latestSemver && localSemver
-    ? semver.compare(latestSemver, localSemver) === 1
+    ? compareSemver(latestSemver, localSemver) === 1
     : localNorm !== latestNorm;
 }
 

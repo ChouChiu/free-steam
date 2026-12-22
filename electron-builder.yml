@@ -6,6 +6,7 @@ electronLanguages:
   - en-US
   - zh-CN
 afterPack: build/afterPack.mjs
+afterAllArtifactBuild: build/afterAllArtifactBuild.mjs
 directories:
   buildResources: build
   output: release

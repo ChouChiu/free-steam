@@ -1,4 +1,5 @@
 {
+  "enabledFeatures": ["NetworkServiceInProcess2"],
   "disabledFeatures": [
     "MediaRouter",
     "SpareRendererForSitePerProcess",
@@ -8,7 +9,19 @@
     "Translate",
     "OptimizationHints",
     "MediaFeeds",
-    "InterestFeedContentSuggestions"
+    "InterestFeedContentSuggestions",
+    "WebBluetooth",
+    "WebUSB",
+    "WebSerial",
+    "WebHID",
+    "MediaSessionService",
+    "PictureInPicture",
+    "LiveCaption",
+    "Prerender2",
+    "PreloadingHeuristicsMLModel",
+    "SpeculationRulesPrefetchFuture",
+    "HeavyAdIntervention",
+    "AudioServiceOutOfProcess"
   ],
   "linuxDisabledFeatures": ["Vulkan"],
   "switches": [
@@ -18,8 +31,22 @@
     "disable-sync",
     "disable-default-apps",
     "disable-extensions",
+    "disable-gpu-shader-disk-cache",
+    "disable-gpu-program-cache",
+    "disable-speech-api",
+    "disable-print-preview",
+    "disable-breakpad",
     "no-pings"
   ],
-  "jsFlags": "--max-old-space-size=256",
-  "diskCacheSizeBytes": 16777216
+  "linuxSwitches": [
+    "disable-gpu",
+    "in-process-gpu",
+    "disable-software-rasterizer"
+  ],
+  "valueSwitches": {
+    "renderer-process-limit": "1",
+    "num-raster-threads": "1",
+    "disk-cache-size": "8388608"
+  },
+  "jsFlags": "--max-old-space-size=128 --max-semi-space-size=2"
 }

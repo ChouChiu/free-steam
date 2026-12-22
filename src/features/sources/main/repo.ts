@@ -10,7 +10,9 @@ const CIRCUIT_BREAKER_THRESHOLD = 3;
 const CIRCUIT_BREAKER_BASE_MS = 300_000;
 const SQL_BATCH_SIZE = 1000;
 const MULTI_INSERT_CHUNK = 300;
-const POINT_LOOKUP_THRESHOLD = 24;
+const POINT_LOOKUP_THRESHOLD = 16;
+const IN_BATCH_CHUNK = 64;
+const IN_BATCH_SQL = `SELECT depot_id, decryption_key FROM depot_keys WHERE source_id = ? AND depot_id IN (${Array.from({ length: IN_BATCH_CHUNK }, () => "?").join(",")})`;
 
 export interface DepotKeyMeta {
   source_id: string;
@@ -298,17 +300,21 @@ export class SourcesRepo {
     );
     const fullStmt = this.conn.prepare(fullSql);
     let offset = 0;
-    while (offset + MULTI_INSERT_CHUNK <= rows.length) {
+    if (rows.length >= MULTI_INSERT_CHUNK) {
       const params: SQLInputValue[] = new Array(MULTI_INSERT_CHUNK * 3);
       for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
-        const [depotId, key] = rows[offset + i];
-        const base = i * 3;
-        params[base] = sourceId;
-        params[base + 1] = depotId;
-        params[base + 2] = key;
+        params[i * 3] = sourceId;
       }
-      fullStmt.run(...params);
-      offset += MULTI_INSERT_CHUNK;
+      while (offset + MULTI_INSERT_CHUNK <= rows.length) {
+        for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
+          const [depotId, key] = rows[offset + i];
+          const base = i * 3;
+          params[base + 1] = depotId;
+          params[base + 2] = key;
+        }
+        fullStmt.run(...params);
+        offset += MULTI_INSERT_CHUNK;
+      }
     }
     const rem = rows.length - offset;
     if (rem > 0) {
@@ -326,7 +332,7 @@ export class SourcesRepo {
         params[base + 1] = depotId;
         params[base + 2] = key;
       }
-      this.conn.prepare(remSql).run(...params);
+      this.conn.prepareUncached(remSql).run(...params);
     }
   }
 
@@ -359,6 +365,7 @@ export class SourcesRepo {
       MULTI_INSERT_CHUNK,
     );
     const fullStmt = this.conn.prepare(fullSql);
+    const chunkParams: SQLInputValue[] = new Array(MULTI_INSERT_CHUNK * 2);
     try {
       let count = 0;
       for await (const batch of batches) {
@@ -366,13 +373,12 @@ export class SourcesRepo {
         this.conn.transaction(() => {
           let offset = 0;
           while (offset + MULTI_INSERT_CHUNK <= batch.length) {
-            const params: SQLInputValue[] = new Array(MULTI_INSERT_CHUNK * 2);
             for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
               const [depotId, key] = batch[offset + i];
-              params[i * 2] = depotId;
-              params[i * 2 + 1] = key;
+              chunkParams[i * 2] = depotId;
+              chunkParams[i * 2 + 1] = key;
             }
-            fullStmt.run(...params);
+            fullStmt.run(...chunkParams);
             offset += MULTI_INSERT_CHUNK;
           }
           const rem = batch.length - offset;
@@ -384,7 +390,7 @@ export class SourcesRepo {
               params[i * 2 + 1] = key;
             }
             this.conn
-              .prepare(
+              .prepareUncached(
                 buildMultiInsertSql(
                   "_staging_dk",
                   "depot_id, decryption_key",
@@ -413,12 +419,14 @@ export class SourcesRepo {
 
   getDepotKeysBatch(sourceId: string, depotIds: number[]): Map<number, string> {
     const result = new Map<number, string>();
-    if (!depotIds.length) return result;
-    if (depotIds.length <= POINT_LOOKUP_THRESHOLD) {
+    const total = depotIds.length;
+    if (!total) return result;
+    if (total <= POINT_LOOKUP_THRESHOLD) {
       const stmt = this.conn.prepare(
         "SELECT decryption_key FROM depot_keys WHERE source_id = ? AND depot_id = ?",
       );
-      for (const depotId of depotIds) {
+      for (let i = 0; i < total; i++) {
+        const depotId = depotIds[i];
         const row = stmt.get(sourceId, depotId) as
           | { decryption_key: string }
           | undefined;
@@ -426,7 +434,26 @@ export class SourcesRepo {
       }
       return result;
     }
-    for (let i = 0; i < depotIds.length; i += SQL_BATCH_SIZE) {
+    if (total <= 256) {
+      const stmt = this.conn.prepare(IN_BATCH_SQL);
+      const params: SQLInputValue[] = new Array(IN_BATCH_CHUNK + 1);
+      params[0] = sourceId;
+      for (let offset = 0; offset < total; offset += IN_BATCH_CHUNK) {
+        const count = Math.min(IN_BATCH_CHUNK, total - offset);
+        const padId = depotIds[offset];
+        for (let i = 0; i < count; i++) params[i + 1] = depotIds[offset + i];
+        for (let i = count; i < IN_BATCH_CHUNK; i++) params[i + 1] = padId;
+        const rows = stmt.all(...params) as {
+          depot_id: number;
+          decryption_key: string;
+        }[];
+        for (let i = 0; i < rows.length; i++) {
+          result.set(rows[i].depot_id, rows[i].decryption_key);
+        }
+      }
+      return result;
+    }
+    for (let i = 0; i < total; i += SQL_BATCH_SIZE) {
       const slice = depotIds.slice(i, i + SQL_BATCH_SIZE);
       const rows = this.conn.all<{ depot_id: number; decryption_key: string }>(
         "SELECT depot_id, decryption_key FROM depot_keys WHERE source_id = ? AND depot_id IN (SELECT value FROM json_each(?))",

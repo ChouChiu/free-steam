@@ -7,13 +7,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AppProviders } from "./providers";
 
+const app = (
+  <AppProviders>
+    <AppShellLayout />
+  </AppProviders>
+);
+
 const rootEl = document.getElementById("root");
 if (rootEl) {
   createRoot(rootEl).render(
-    <StrictMode>
-      <AppProviders>
-        <AppShellLayout />
-      </AppProviders>
-    </StrictMode>,
+    import.meta.env.DEV ? <StrictMode>{app}</StrictMode> : app,
   );
 }

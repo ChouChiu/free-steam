@@ -275,48 +275,85 @@ async function runMicroBenchmarks() {
   };
 }
 
-function readProcessTreeRssKb(rootPid) {
+function readProcessTreeMemory(rootPid) {
   const procEntries = fs.readdirSync("/proc").filter((n) => /^\d+$/.test(n));
   const childrenByParent = new Map();
-  const rssByPid = new Map();
+  const infoByPid = new Map();
   for (const pidStr of procEntries) {
     try {
       const status = fs.readFileSync(`/proc/${pidStr}/status`, "utf8");
       const ppid = Number(status.match(/^PPid:\s*(\d+)/m)?.[1] ?? 0);
       const rss = Number(status.match(/^VmRSS:\s*(\d+)/m)?.[1] ?? 0);
+      let pss = 0;
+      let privDirty = 0;
+      try {
+        const rollup = fs.readFileSync(`/proc/${pidStr}/smaps_rollup`, "utf8");
+        pss = Number(rollup.match(/^Pss:\s*(\d+)/m)?.[1] ?? 0);
+        privDirty = Number(rollup.match(/^Private_Dirty:\s*(\d+)/m)?.[1] ?? 0);
+      } catch {}
+      const cmd = fs
+        .readFileSync(`/proc/${pidStr}/cmdline`, "utf8")
+        .replace(/\0/g, " ")
+        .trim();
+      const typeMatch = cmd.match(/--type=([^\s]+)/);
+      const utilMatch = cmd.match(/--utility-sub-type=([^\s]+)/);
+      const label = utilMatch
+        ? `util:${utilMatch[1].split(".").pop()}`
+        : (typeMatch?.[1] ?? (cmd.includes("gdbus") ? "gdbus" : "main"));
       const pid = Number(pidStr);
-      rssByPid.set(pid, rss);
+      infoByPid.set(pid, { label, rss, pss, privDirty });
       if (!childrenByParent.has(ppid)) childrenByParent.set(ppid, []);
       childrenByParent.get(ppid).push(pid);
     } catch {}
   }
   const visited = new Set();
   const stack = [rootPid];
-  let totalKb = 0;
-  const mainKb = rssByPid.get(rootPid) ?? 0;
-  let procCount = 0;
+  let totalRssKb = 0;
+  let totalPssKb = 0;
+  let totalPrivDirtyKb = 0;
+  const mainRssKb = infoByPid.get(rootPid)?.rss ?? 0;
+  const processes = [];
   while (stack.length) {
     const pid = stack.pop();
     if (visited.has(pid)) continue;
     visited.add(pid);
-    if (rssByPid.has(pid)) {
-      totalKb += rssByPid.get(pid);
-      procCount++;
+    const entry = infoByPid.get(pid);
+    if (entry) {
+      totalRssKb += entry.rss;
+      totalPssKb += entry.pss;
+      totalPrivDirtyKb += entry.privDirty;
+      processes.push({
+        type: entry.label,
+        rssMb: +(entry.rss / 1024).toFixed(1),
+        pssMb: +(entry.pss / 1024).toFixed(1),
+        privateDirtyMb: +(entry.privDirty / 1024).toFixed(1),
+      });
     }
     for (const child of childrenByParent.get(pid) ?? []) stack.push(child);
   }
   return {
-    processCount: procCount,
-    mainRssMb: +(mainKb / 1024).toFixed(1),
-    totalRssMb: +(totalKb / 1024).toFixed(1),
+    processCount: processes.length,
+    mainRssMb: +(mainRssKb / 1024).toFixed(1),
+    totalRssMb: +(totalRssKb / 1024).toFixed(1),
+    totalPssMb: +(totalPssKb / 1024).toFixed(1),
+    totalPrivateDirtyMb: +(totalPrivDirtyKb / 1024).toFixed(1),
+    processes,
   };
 }
 
-async function probeElectronRuntime() {
-  const electronBin = path.join(ROOT, "node_modules/.bin/electron");
+async function probeElectronRuntime(usePackaged) {
+  const packagedBin = path.join(ROOT, "release/linux-unpacked/free-steam");
+  const directBin = path.join(ROOT, "node_modules/electron/dist/electron");
+  const electronBin =
+    usePackaged && fs.existsSync(packagedBin)
+      ? packagedBin
+      : fs.existsSync(directBin)
+        ? directBin
+        : path.join(ROOT, "node_modules/.bin/electron");
   if (!fs.existsSync(electronBin)) return null;
+  const launchArgs = electronBin === packagedBin ? [] : [ROOT];
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "fs-electron-bench-"));
-  const child = spawn(electronBin, [ROOT], {
+  const child = spawn(electronBin, launchArgs, {
     env: {
       ...process.env,
       HOME: tmpHome,
@@ -328,7 +365,7 @@ async function probeElectronRuntime() {
     stdio: "ignore",
   });
   await new Promise((r) => setTimeout(r, 3200));
-  const mem = readProcessTreeRssKb(child.pid);
+  const mem = readProcessTreeMemory(child.pid);
   try {
     child.kill("SIGTERM");
   } catch {}
@@ -341,6 +378,7 @@ async function probeElectronRuntime() {
 }
 
 const withElectron = process.argv.includes("--with-electron");
+const usePackaged = process.argv.includes("--packaged");
 const outArgIdx = process.argv.indexOf("--out");
 const outPath = outArgIdx !== -1 ? process.argv[outArgIdx + 1] : null;
 
@@ -349,7 +387,9 @@ const report = {
   code: collectCodeMetrics(),
   bundle: collectBundleMetrics(),
   micro: await runMicroBenchmarks(),
-  electronRuntime: withElectron ? await probeElectronRuntime() : null,
+  electronRuntime: withElectron
+    ? await probeElectronRuntime(usePackaged)
+    : null,
 };
 
 const json = JSON.stringify(report, null, 2);

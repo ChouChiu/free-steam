@@ -20,6 +20,7 @@ import {
   TasksRepo,
 } from "@features/tasks/main/index.ts";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
+import { createLimiter, type LimitFunction } from "@shared/main/concurrency.ts";
 import { CoverCache } from "@shared/main/coverCache.ts";
 import type { ManifestBundle } from "@shared/main/manifest.ts";
 import { HttpClientPool } from "@shared/main/net.ts";
@@ -37,7 +38,6 @@ import type {
   StoreGameDetail,
   TaskItem,
 } from "@shared/types/index.ts";
-import pLimit, { type LimitFunction } from "p-limit";
 
 export type RendererEmitter = (channel: string, payload?: unknown) => void;
 
@@ -138,6 +138,7 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
     discoverService.clearCaches();
     updateCache.clear();
     clearLuaScanCache();
+    http.trimIdle();
     conn.shrinkMemory();
   };
 
@@ -162,7 +163,7 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
     updateCache,
     taskStore,
     discoverService,
-    installLimit: pLimit(4),
+    installLimit: createLimiter(4),
     configRef: () => config,
     reloadConfig: () => {
       config = Object.freeze(loadConfig());

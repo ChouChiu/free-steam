@@ -16,30 +16,37 @@ import { createMainContainer } from "./container.ts";
 import { registerCoverProtocol } from "./coverProtocol.ts";
 import { createMainWindow } from "./window.ts";
 
-function configureChromiumFlags(): void {
-  const existing = (app.commandLine.getSwitchValue("disable-features") || "")
+function mergeFeatureSwitch(switchName: string, features: string[]): void {
+  const existing = (app.commandLine.getSwitchValue(switchName) || "")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  const disabledFeatures = new Set([
-    ...existing,
+  const merged = new Set([...existing, ...features]);
+  if (merged.size > 0) {
+    app.commandLine.appendSwitch(switchName, [...merged].join(","));
+  }
+}
+
+function configureChromiumFlags(): void {
+  mergeFeatureSwitch("enable-features", chromiumFlags.enabledFeatures);
+  mergeFeatureSwitch("disable-features", [
     ...chromiumFlags.disabledFeatures,
     ...(process.platform === "linux"
       ? chromiumFlags.linuxDisabledFeatures
       : []),
   ]);
-  app.commandLine.appendSwitch(
-    "disable-features",
-    [...disabledFeatures].join(","),
-  );
   for (const switchName of chromiumFlags.switches) {
     app.commandLine.appendSwitch(switchName);
   }
+  if (process.platform === "linux") {
+    for (const switchName of chromiumFlags.linuxSwitches) {
+      app.commandLine.appendSwitch(switchName);
+    }
+  }
+  for (const [key, value] of Object.entries(chromiumFlags.valueSwitches)) {
+    app.commandLine.appendSwitch(key, value);
+  }
   app.commandLine.appendSwitch("js-flags", chromiumFlags.jsFlags);
-  app.commandLine.appendSwitch(
-    "disk-cache-size",
-    String(chromiumFlags.diskCacheSizeBytes),
-  );
 }
 
 configureChromiumFlags();

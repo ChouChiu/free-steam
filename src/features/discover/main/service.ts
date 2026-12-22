@@ -1,4 +1,5 @@
 import { AppError } from "@shared/main/error.ts";
+import { TtlLruCache } from "@shared/main/lru.ts";
 import { drainResponse, type HttpClientPool } from "@shared/main/net.ts";
 import { SqliteConnection } from "@shared/main/sqlite.ts";
 import { extractSmartAppId, steamHeaderUrl } from "@shared/steam/smartQuery.ts";
@@ -9,7 +10,6 @@ import type {
   StoreGameDetail,
   StoreGameSummary,
 } from "@shared/types/index.ts";
-import { LRUCache } from "lru-cache";
 import type { DiscoverRepo } from "./repo.ts";
 import {
   FEATURED_QUERY_SPECS,
@@ -21,11 +21,11 @@ import {
 } from "./steamStoreApi.ts";
 
 export class DiscoverService {
-  private readonly searchCache = new LRUCache<string, StoreGameSummary[]>({
+  private readonly searchCache = new TtlLruCache<string, StoreGameSummary[]>({
     max: 64,
     ttl: 300_000,
   });
-  private readonly featuredCache = new LRUCache<string, FeaturedFeed>({
+  private readonly featuredCache = new TtlLruCache<string, FeaturedFeed>({
     max: 4,
     ttl: 900_000,
   });
@@ -44,7 +44,7 @@ export class DiscoverService {
   private coalesce<T>(
     key: string,
     loader: () => Promise<T>,
-    cache?: LRUCache<string, T & object>,
+    cache?: TtlLruCache<string, T>,
   ): Promise<T> {
     const cached = cache?.get(key);
     if (cached) return Promise.resolve(cached);
@@ -53,7 +53,7 @@ export class DiscoverService {
 
     const task = loader()
       .then((result) => {
-        cache?.set(key, result as T & object);
+        cache?.set(key, result);
         return result;
       })
       .finally(() => this.inFlight.delete(key));

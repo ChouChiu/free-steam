@@ -1,3 +1,4 @@
+import "@mantine/core/styles/PasswordInput.css";
 import { useSteamEnvQuery } from "@features/backends/renderer";
 import { useLibraryCount } from "@features/library/renderer";
 import { useShellStore } from "@features/shell/renderer";

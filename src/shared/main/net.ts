@@ -255,6 +255,11 @@ export class HttpClientPool {
     }
   }
 
+  trimIdle(): void {
+    this.warmOriginsMap.clear();
+    void this.electronSession?.closeAllConnections?.().catch(() => undefined);
+  }
+
   invalidate = () => this.reset(false);
   dispose = () => this.reset(true);
 

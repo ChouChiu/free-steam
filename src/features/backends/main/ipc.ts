@@ -1,5 +1,7 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { backendIdSchema } from "@shared/ipc/schemas.ts";
+import { createLimiter } from "@shared/main/concurrency.ts";
+import type { TtlLruCache } from "@shared/main/lru.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import { restartSteam } from "@shared/steam/process.ts";
 import type {
@@ -9,8 +11,6 @@ import type {
   SteamEnvironment,
 } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import type { LRUCache } from "lru-cache";
-import pLimit from "p-limit";
 import type { BackendRegistry } from "./registry.ts";
 import {
   checkBackendUpdate,
@@ -20,7 +20,7 @@ import {
 
 export interface BackendsIpcDeps {
   backends: BackendRegistry;
-  updateCache: LRUCache<BackendId, BackendUpdateInfo>;
+  updateCache: TtlLruCache<BackendId, BackendUpdateInfo>;
   http: HttpClientPool;
   setActiveBackend: (backendId: BackendId) => void;
   configRef: () => Readonly<AppConfig>;
@@ -71,7 +71,7 @@ export function registerBackendsIpc(deps: BackendsIpcDeps): void {
       ),
   );
   ipcMain.handle(channels.checkAllUpdates, () => {
-    const limit = pLimit(4);
+    const limit = createLimiter(4);
     return Promise.all(
       deps.backends
         .supportedIds()

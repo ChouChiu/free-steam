@@ -1,4 +1,5 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
+import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +21,13 @@ const loadElectron = () => (electronPromise ??= import("electron"));
 
 const rgbToHex = (channels: number[]) =>
   `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+
+function resolveKdeGlobalsPath(): string {
+  return path.join(
+    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
+    "kdeglobals",
+  );
+}
 
 export function normalizeHexAccent(
   raw: string | null | undefined,
@@ -83,6 +91,16 @@ export async function getSystemAccentColor(): Promise<string | null> {
   }
 
   if (process.platform === "linux") {
+    // Prefer reading kdeglobals natively via node:fs before spawning gdbus.
+    const kdeContent = await fsp
+      .readFile(resolveKdeGlobalsPath(), "utf8")
+      .catch(() => null);
+    const kdeHex = kdeContent ? parseKdeGlobalsAccent(kdeContent) : null;
+    if (kdeHex) {
+      cachedAccentHex = kdeHex;
+      return kdeHex;
+    }
+
     try {
       const { stdout } = await execFileAsync(
         "gdbus",
@@ -101,17 +119,12 @@ export async function getSystemAccentColor(): Promise<string | null> {
         cachedAccentHex = portalHex;
         return portalHex;
       }
-    } catch {}
+    } catch {
+      // XDG desktop portal may be unavailable in headless or minimal sessions
+    }
 
-    const kdeGlobalsPath = path.join(
-      process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
-      "kdeglobals",
-    );
-    const kdeContent = await fsp
-      .readFile(kdeGlobalsPath, "utf8")
-      .catch(() => null);
-    cachedAccentHex = kdeContent ? parseKdeGlobalsAccent(kdeContent) : null;
-    return cachedAccentHex;
+    cachedAccentHex = null;
+    return null;
   }
 
   return null;
@@ -142,35 +155,56 @@ export function subscribeSystemAccentColor(
   }
 
   if (process.platform === "linux") {
-    try {
-      const monitor = spawn("gdbus", ["monitor", ...XDG_PORTAL_ARGS], {
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-      let buffer = "";
-      monitor.stdout?.on("data", (chunk: Buffer) => {
-        buffer = (buffer + chunk.toString("utf8")).slice(-16384);
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (
-            line.includes("SettingChanged") &&
-            line.includes("org.freedesktop.appearance") &&
-            line.includes("accent-color")
-          ) {
-            const parsed = parseLinuxPortalAccent(line);
-            if (parsed) {
-              cachedAccentHex = parsed;
-              onChange(parsed);
-            } else {
-              cachedAccentHex = undefined;
-              void getSystemAccentColor().then(onChange);
-            }
-          }
-        }
-      });
-      monitor.on("error", () => {});
-      return () => monitor.kill();
-    } catch {}
+    // Use Electron's nativeTheme + native fs.watch on kdeglobals instead of
+    // keeping a persistent gdbus monitor child process alive.
+    let disposed = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let removeThemeListener: (() => void) | null = null;
+    let kdeWatcher: fs.FSWatcher | null = null;
+
+    const scheduleRefresh = () => {
+      if (disposed) return;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (disposed) return;
+        const prev = cachedAccentHex;
+        cachedAccentHex = undefined;
+        void getSystemAccentColor().then((next) => {
+          if (!disposed && next !== prev) onChange(next);
+        });
+      }, 250);
+      refreshTimer.unref?.();
+    };
+
+    void loadElectron()
+      .then(({ nativeTheme }) => {
+        if (disposed) return;
+        nativeTheme.on("updated", scheduleRefresh);
+        removeThemeListener = () =>
+          nativeTheme.removeListener("updated", scheduleRefresh);
+      })
+      .catch(() => {});
+
+    const kdePath = resolveKdeGlobalsPath();
+    if (fs.existsSync(kdePath)) {
+      try {
+        kdeWatcher = fs.watch(kdePath, { persistent: false }, scheduleRefresh);
+        kdeWatcher.on("error", () => {
+          kdeWatcher?.close();
+          kdeWatcher = null;
+        });
+      } catch {
+        kdeWatcher = null;
+      }
+    }
+
+    return () => {
+      disposed = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      removeThemeListener?.();
+      kdeWatcher?.close();
+    };
   }
 
   return () => {};

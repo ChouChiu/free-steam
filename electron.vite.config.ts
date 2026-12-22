@@ -20,6 +20,7 @@ export default defineConfig({
     build: {
       externalizeDeps: false,
       minify: true,
+      target: "node24",
       outDir: "out/main",
       rolldownOptions: {
         input: {
@@ -38,6 +39,7 @@ export default defineConfig({
     build: {
       externalizeDeps: false,
       minify: true,
+      target: "node24",
       outDir: "out/preload",
       rolldownOptions: {
         external: ["electron"],
@@ -66,6 +68,8 @@ export default defineConfig({
     build: {
       outDir: path.resolve(import.meta.dirname, "./out/renderer"),
       emptyOutDir: true,
+      target: "chrome134",
+      cssTarget: "chrome134",
       minify: true,
       sourcemap: false,
       cssMinify: true,
@@ -85,7 +89,7 @@ export default defineConfig({
               },
               {
                 name: "vendor-mantine",
-                test: /node_modules[\\/]@mantine[\\/]/,
+                test: /node_modules[\\/]@mantine[\\/](core|hooks|modals|notifications)[\\/].*\.[cm]?js$/,
               },
               {
                 name: "vendor-icons",

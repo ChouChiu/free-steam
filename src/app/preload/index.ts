@@ -1,6 +1,6 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import type { DesktopApi } from "@shared/ipc/contract.ts";
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 function createEventSubscriber(channel: string) {
   return (callback: (payload: unknown) => void) => {
@@ -26,6 +26,7 @@ for (const [namespace, methods] of Object.entries(IPC_CHANNELS)) {
 
 desktopApi.system.getPathForFile = (file: File) =>
   webUtils.getPathForFile(file);
+desktopApi.system.clearRendererCache = () => webFrame.clearCache();
 
 desktopApi.events = Object.fromEntries(
   Object.entries(IPC_CHANNELS.events).map(([eventName, channel]) => [

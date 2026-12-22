@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import type * as Types from "../types/index.ts";
 import type * as Schemas from "./schemas.ts";
 
@@ -102,6 +102,7 @@ export interface DesktopApi {
     openExternalUrl: (url: string) => Promise<void>;
     getAccentColor: () => Promise<string | null>;
     getPathForFile: (file: File) => string;
+    clearRendererCache?: () => void;
   };
   events: {
     onTaskUpdated: EventSubscriber<Types.TaskItem>;

@@ -1,3 +1,4 @@
+import "@mantine/core/styles/Tabs.css";
 import { useInspectorStore } from "@features/inspector/renderer";
 import { useLibraryQuery } from "@features/library/renderer";
 import { useInstallGameMutation } from "@features/tasks/renderer";

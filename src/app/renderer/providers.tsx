@@ -3,12 +3,11 @@ import { useDesktopEvents } from "@features/shell/renderer";
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
-import { ErrorFallback } from "@shared/renderer/components/ui";
+import { ErrorBoundary, ErrorFallback } from "@shared/renderer/components/ui";
 import { I18nProvider } from "@shared/renderer/i18n";
 import { useSystemAccentStore } from "@shared/renderer/lib/utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { ErrorBoundary } from "react-error-boundary";
 import { createAppTheme, cssVariablesResolver } from "./theme";
 
 function AppShellProviders({ children }: { children: ReactNode }) {
@@ -66,7 +65,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { refetchOnWindowFocus: false, retry: 1, gcTime: 120_000 },
+          queries: { refetchOnWindowFocus: false, retry: 1, gcTime: 60_000 },
         },
       }),
   );

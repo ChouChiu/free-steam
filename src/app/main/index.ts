@@ -38,11 +38,6 @@ function configureChromiumFlags(): void {
   for (const switchName of chromiumFlags.switches) {
     app.commandLine.appendSwitch(switchName);
   }
-  if (process.platform === "linux") {
-    for (const switchName of chromiumFlags.linuxSwitches) {
-      app.commandLine.appendSwitch(switchName);
-    }
-  }
   for (const [key, value] of Object.entries(chromiumFlags.valueSwitches)) {
     app.commandLine.appendSwitch(key, value);
   }

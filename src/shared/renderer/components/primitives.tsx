@@ -22,6 +22,7 @@ import type {
   Ref,
 } from "react";
 import type { FallbackProps } from "react-error-boundary";
+import appLogoUrl from "../../../../build/icon.svg";
 
 export type TablerIcon = ComponentType<{
   size?: number | string;
@@ -31,6 +32,20 @@ export type TablerIcon = ComponentType<{
 }>;
 
 export const BRIGHT_TEXT = "var(--mantine-color-bright)";
+
+export function AppLogo({ size = 28 }: { size?: number }) {
+  return (
+    <img
+      src={appLogoUrl}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      style={{ display: "block", flexShrink: 0 }}
+    />
+  );
+}
 
 export function AppIcon({
   icon: Icon,

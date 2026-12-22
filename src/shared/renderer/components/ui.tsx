@@ -8,6 +8,7 @@ export {
   ActionButton,
   type ActionButtonProps,
   AppIcon,
+  AppLogo,
   BRIGHT_TEXT,
   CategoryIcon,
   CopyActionIcon,

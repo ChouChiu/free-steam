@@ -4,6 +4,7 @@ import { PackagesHost } from "@features/packages/renderer";
 import * as M from "@mantine/core";
 import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import {
+  AppLogo,
   BRIGHT_TEXT,
   ErrorFallback,
   Row,
@@ -177,6 +178,7 @@ export function AppShellLayout() {
               size="sm"
               aria-label={t.ariaToggleNav}
             />
+            <AppLogo size={22} />
             <M.Text fw={700} size="sm" c={BRIGHT_TEXT}>
               {t.appTitle}
             </M.Text>

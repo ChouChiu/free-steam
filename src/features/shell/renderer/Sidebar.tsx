@@ -10,8 +10,8 @@ import * as M from "@mantine/core";
 import {
   ActionButton,
   AppIcon,
+  AppLogo,
   BRIGHT_TEXT,
-  CategoryIcon,
   IconButton,
   Row,
   Split,
@@ -25,7 +25,6 @@ import {
 } from "@shared/renderer/lib/utils";
 import type { AppPage } from "@shared/types/index.ts";
 import {
-  IconDeviceGamepad2,
   IconFileImport,
   IconMoon,
   IconPower,
@@ -153,12 +152,7 @@ export function Sidebar({
       <M.Stack gap="sm">
         <Split px="md" py={4}>
           <Row>
-            <CategoryIcon
-              icon={IconDeviceGamepad2}
-              color="brand"
-              size={30}
-              iconSize={18}
-            />
+            <AppLogo size={28} />
             <M.Text fw={700} size="md" c={BRIGHT_TEXT}>
               {t.appTitle}
             </M.Text>

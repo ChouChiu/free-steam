@@ -1,6 +1,7 @@
 import path from "node:path";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { BrowserWindow } from "electron";
+import windowIcon from "../../../build/icon.png?asset";
 
 export interface MainWindowOptions {
   darkTheme: boolean;
@@ -15,6 +16,7 @@ const BLUR_IDLE_TRIM_DELAY_MS = 90_000;
 export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
     title: "Free Steam",
+    ...(process.platform === "darwin" ? {} : { icon: windowIcon }),
     width: 1240,
     height: 780,
     minWidth: 960,

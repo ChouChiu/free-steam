@@ -8,6 +8,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import {
   ActionButton,
   AppIcon,
+  AppLogo,
   BRIGHT_TEXT,
   CopyActionIcon,
   PageFrame,
@@ -26,6 +27,7 @@ import {
 } from "@shared/renderer/lib/utils";
 import type { Language } from "@shared/types/index.ts";
 import {
+  IconBrandGithub,
   IconCheck,
   IconExternalLink,
   IconFolder,
@@ -51,6 +53,8 @@ import {
 
 const GITHUB_TOKEN_URL =
   "https://github.com/settings/tokens/new?description=FreeSteam";
+const REPO_URL = "https://github.com/ChouChiu/free-steam";
+const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 
 function SettingsSection({
   icon,
@@ -456,6 +460,68 @@ export function SettingsPage() {
               </M.SimpleGrid>
             </SettingsSection>
           </M.SimpleGrid>
+
+          <SettingsSection
+            icon={IconBrandGithub}
+            color="brand"
+            title={t.settingsSectionAbout}
+          >
+            <Split gap="sm">
+              <Row gap="sm">
+                <AppLogo size={28} />
+                <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
+                  {t.appTitle}
+                </M.Text>
+                <StatusBadge variant="default">v{__APP_VERSION__}</StatusBadge>
+              </Row>
+              <StatusBadge variant="light" color="brand">
+                AGPL-3.0
+              </StatusBadge>
+            </Split>
+            <M.Divider />
+            <Split gap="sm">
+              <M.Text size="xs" className="no-shrink">
+                {t.settingsAboutRepo}
+              </M.Text>
+              <M.Anchor
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => openExternalLink(REPO_URL, event)}
+                size="xs"
+                ff="monospace"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {REPO_URL}
+                <AppIcon icon={IconExternalLink} size={11} />
+              </M.Anchor>
+            </Split>
+            <M.Divider />
+            <Split gap="sm">
+              <M.Text size="xs" className="no-shrink">
+                {t.settingsAboutLicense}
+              </M.Text>
+              <M.Anchor
+                href={LICENSE_URL}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => openExternalLink(LICENSE_URL, event)}
+                size="xs"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                GNU AGPL-3.0-or-later
+                <AppIcon icon={IconExternalLink} size={11} />
+              </M.Anchor>
+            </Split>
+          </SettingsSection>
         </M.Stack>
       </PageFrame>
     </form>

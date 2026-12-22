@@ -11,7 +11,7 @@ const loadFetchSocks = () => (fetchSocksPromise ??= import("fetch-socks"));
 declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
   typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "1.0.0";
-export const DEFAULT_USER_AGENT = `FreeSteam/${APP_VERSION} (+https://github.com/free-steam)`;
+export const DEFAULT_USER_AGENT = `FreeSteam/${APP_VERSION} (+https://github.com/ChouChiu/free-steam)`;
 
 export const DEFAULT_GITHUB_MIRRORS: readonly string[] =
   endpoints.githubMirrors;

@@ -1,5 +1,11 @@
 [
   {
+    "id": "api-sushitools-jsdelivr",
+    "name": "SushiTools (jsDelivr CDN)",
+    "kind": "http_api",
+    "repo_or_url": "https://cdn.jsdelivr.net/gh/sushi-dev55/sushitools-games-repo@main/{appid}.zip"
+  },
+  {
     "id": "api-valvex-r2",
     "name": "ValveX R2 CDN",
     "kind": "http_api",
@@ -12,28 +18,40 @@
     "repo_or_url": "https://cdn.jsdelivr.net/gh/skyflarefox/Skyapi@main/{appid}.zip"
   },
   {
-    "id": "api-sushitools-jsdelivr",
-    "name": "SushiTools (jsDelivr CDN)",
-    "kind": "http_api",
-    "repo_or_url": "https://cdn.jsdelivr.net/gh/sushi-dev55/sushitools-games-repo@main/{appid}.zip"
-  },
-  {
-    "id": "gh-alifyudha-mau",
-    "name": "alifyudha / ManifestAutoUpdate",
-    "kind": "git_hub_repo",
-    "repo_or_url": "alifyudha/ManifestAutoUpdate"
-  },
-  {
-    "id": "gh-spin0zai-sb-manifest-db",
-    "name": "SPIN0ZAi / SB_manifest_DB",
-    "kind": "git_hub_repo",
-    "repo_or_url": "SPIN0ZAi/SB_manifest_DB"
-  },
-  {
     "id": "gh-zhouchentao-manifesthub",
     "name": "zhouchentao666 / ManifestHubFork",
     "kind": "git_hub_repo",
     "repo_or_url": "zhouchentao666/ManifestHubFork"
+  },
+  {
+    "id": "gh-dc190-manifesthub",
+    "name": "dc190 / ManifestHub",
+    "kind": "git_hub_repo",
+    "repo_or_url": "dc190/ManifestHub"
+  },
+  {
+    "id": "gh-steamtools-manifesthub3",
+    "name": "steamtools-games / ManifestHub3",
+    "kind": "git_hub_repo",
+    "repo_or_url": "steamtools-games/ManifestHub3"
+  },
+  {
+    "id": "gh-steamtoolsapp-manifesthub",
+    "name": "steamtoolsapp / ManifestHub",
+    "kind": "git_hub_repo",
+    "repo_or_url": "steamtoolsapp/ManifestHub"
+  },
+  {
+    "id": "gh-manilua-manifesthub3",
+    "name": "manilua-hub / ManifestHub3",
+    "kind": "git_hub_repo",
+    "repo_or_url": "manilua-hub/ManifestHub3"
+  },
+  {
+    "id": "gh-nsymptotic-manifesthub2",
+    "name": "Nsymptotic / ManifestHub2",
+    "kind": "git_hub_repo",
+    "repo_or_url": "Nsymptotic/ManifestHub2"
   },
   {
     "id": "gh-tymolu233-mau",
@@ -42,10 +60,10 @@
     "repo_or_url": "tymolu233/ManifestAutoUpdate-fix"
   },
   {
-    "id": "gh-satisl-mau",
-    "name": "satisl / MAU",
-    "kind": "git_hub_repo",
-    "repo_or_url": "satisl/MAU"
+    "id": "api-sudama-keys",
+    "name": "Sudama DepotKeys",
+    "kind": "http_api",
+    "repo_or_url": "https://api.993499094.xyz/depotkeys.json"
   },
   {
     "id": "api-depotsdata-jsdelivr",
@@ -54,22 +72,10 @@
     "repo_or_url": "https://cdn.jsdelivr.net/gh/pvzcxw/DepotsData@main/depotkeys.json"
   },
   {
-    "id": "api-sudama-keys",
-    "name": "Sudama DepotKeys",
-    "kind": "http_api",
-    "repo_or_url": "https://api.993499094.xyz/depotkeys.json"
-  },
-  {
     "id": "api-manifesthubfork-keys-jsdelivr",
     "name": "ManifestHubFork Keys (CDN)",
     "kind": "http_api",
     "repo_or_url": "https://cdn.jsdelivr.net/gh/zhouchentao666/ManifestHubFork@main/depotkeys.json"
-  },
-  {
-    "id": "api-manifesthub-keys-jsdelivr",
-    "name": "SteamAutoCracks Keys (CDN)",
-    "kind": "http_api",
-    "repo_or_url": "https://cdn.jsdelivr.net/gh/SteamAutoCracks/ManifestHub@main/depotkeys.json"
   },
   {
     "id": "api-qwe-manifest-hydrator",

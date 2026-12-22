@@ -1,4 +1,3 @@
-import type { AppDatabase } from "@shared/main/db.ts";
 import { AppError, formatError } from "@shared/main/error.ts";
 import type { ManifestBundle } from "@shared/main/manifest.ts";
 import { type HttpClientPool, hedgeRace } from "@shared/main/net.ts";
@@ -6,6 +5,7 @@ import type {
   AppConfig,
   ProbeResult,
   SourceConfig,
+  SourceHealth,
 } from "@shared/types/index.ts";
 import pLimit from "p-limit";
 import {
@@ -20,9 +20,29 @@ import {
   pingGithubRepo,
   pingHttpApi,
 } from "./httpApi.ts";
+import type { SourcesRepo } from "./repo.ts";
 
-export const HEDGE_DELAY_MS = 200;
+export const HEDGE_DELAY_MS = 150;
 export const MAX_CONCURRENT_RACERS = 3;
+
+function adaptiveSourceRank(
+  source: SourceConfig,
+  health: SourceHealth | undefined,
+  now: number,
+): [number, number] {
+  if (health && health.circuit_open_until > now) {
+    return [2, source.priority];
+  }
+  if (!health || health.success_count + health.fail_count === 0) {
+    return [1, source.priority];
+  }
+  const total = health.success_count + health.fail_count;
+  const failPenalty = (health.fail_count / total) * 2000;
+  return [
+    0,
+    Math.round((health.ewma_ms || 800) + failPenalty + source.priority * 4),
+  ];
+}
 
 export async function raceCandidates<T extends { id: string }, R>(
   candidates: T[],
@@ -58,7 +78,7 @@ export async function raceCandidates<T extends { id: string }, R>(
 
 export async function fetchManifestBundle(
   http: HttpClientPool,
-  db: AppDatabase,
+  repo: SourcesRepo,
   config: AppConfig,
   appId: number,
   preferredSourceId: string | null,
@@ -82,15 +102,23 @@ export async function fetchManifestBundle(
   if (!candidates.length) throw AppError.source("没有可用的启用清单源");
 
   const healthById = new Map(
-    db.listSourceHealth().map((entry) => [entry.source_id, entry]),
+    repo.listSourceHealth().map((entry) => [entry.source_id, entry]),
   );
   const now = Date.now();
   const ordered = explicitSourceId
     ? candidates
     : [...candidates].sort((a, b) => {
-        const aOpen = (healthById.get(a.id)?.circuit_open_until ?? 0) > now;
-        const bOpen = (healthById.get(b.id)?.circuit_open_until ?? 0) > now;
-        return Number(aOpen) - Number(bOpen) || a.priority - b.priority;
+        const [tierA, scoreA] = adaptiveSourceRank(
+          a,
+          healthById.get(a.id),
+          now,
+        );
+        const [tierB, scoreB] = adaptiveSourceRank(
+          b,
+          healthById.get(b.id),
+          now,
+        );
+        return tierA - tierB || scoreA - scoreB || a.priority - b.priority;
       });
 
   const bundle = await raceCandidates(
@@ -99,7 +127,7 @@ export async function fetchManifestBundle(
       source.kind === "git_hub_repo"
         ? fetchGithubRepo(http, source, config, appId, signal)
         : isDepotKeysDbSource(source)
-          ? fetchViaDepotKeysDb(http, db, source, config, appId, signal)
+          ? fetchViaDepotKeysDb(http, repo, source, config, appId, signal)
           : fetchHttpApi(http, config, source, appId, signal),
     {
       maxConcurrent: explicitSourceId ? 1 : MAX_CONCURRENT_RACERS,
@@ -110,7 +138,7 @@ export async function fetchManifestBundle(
         onProgress(`正在并发尝试清单源: ${name}`);
       },
       onOutcome: (sourceId, ok, elapsedMs) =>
-        db.recordSourceOutcome(sourceId, ok, elapsedMs),
+        repo.recordSourceOutcome(sourceId, ok, elapsedMs),
     },
   );
 
@@ -139,7 +167,9 @@ export async function fetchManifestBundle(
               );
               depot.manifest_filename = `${depot.depot_id}_${depot.manifest_id}.manifest`;
               break;
-            } catch {}
+            } catch {
+              // Try next hydrator if current depot manifest is unavailable
+            }
           }
         }),
       ),
@@ -151,7 +181,7 @@ export async function fetchManifestBundle(
 
 export async function pingSource(
   http: HttpClientPool,
-  db: AppDatabase,
+  repo: SourcesRepo,
   source: SourceConfig,
   config: AppConfig,
 ): Promise<ProbeResult> {
@@ -159,6 +189,6 @@ export async function pingSource(
     source.kind === "git_hub_repo"
       ? await pingGithubRepo(http, source, config)
       : await pingHttpApi(http, source, config);
-  db.recordSourceOutcome(source.id, result.ok, result.latency_ms);
+  repo.recordSourceOutcome(source.id, result.ok, result.latency_ms);
   return result;
 }

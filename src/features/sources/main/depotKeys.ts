@@ -1,4 +1,3 @@
-import type { AppDatabase } from "@shared/main/db.ts";
 import { AppError } from "@shared/main/error.ts";
 import type { DepotManifest, ManifestBundle } from "@shared/main/manifest.ts";
 import {
@@ -12,6 +11,7 @@ import {
 } from "@shared/steam/steamcmd.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { isDepotKeysDbSource } from "../shared/sourceClassify.ts";
+import type { SourcesRepo } from "./repo.ts";
 
 export { isDepotKeysDbSource };
 
@@ -149,13 +149,13 @@ export function parseSteamcmdDepots(appId: number, payload: unknown) {
 
 export async function ensureDepotKeysSynced(
   http: HttpClientPool,
-  db: AppDatabase,
+  repo: SourcesRepo,
   sourceId: string,
   url: string,
   config: AppConfig,
   signal?: AbortSignal,
 ): Promise<void> {
-  const meta = db.getDepotKeyMeta(sourceId);
+  const meta = repo.getDepotKeyMeta(sourceId);
   if (
     meta &&
     meta.key_count > 0 &&
@@ -180,7 +180,7 @@ export async function ensureDepotKeysSynced(
       });
       if (response.status === 304 && meta?.key_count) {
         await drainResponse(response);
-        db.touchDepotKeyMeta(sourceId, Date.now());
+        repo.touchDepotKeyMeta(sourceId, Date.now());
         return;
       }
       if (!response.ok) {
@@ -193,12 +193,12 @@ export async function ensureDepotKeysSynced(
         updatedAt: Date.now(),
       };
       const keyCount = response.body
-        ? await db.replaceDepotKeysAsync(
+        ? await repo.replaceDepotKeysAsync(
             sourceId,
             iterDepotKeysStream(response.body),
             nextMeta,
           )
-        : db.replaceDepotKeys(
+        : repo.replaceDepotKeys(
             sourceId,
             iterDepotKeysJson(await response.text()),
             nextMeta,
@@ -220,7 +220,7 @@ export async function ensureDepotKeysSynced(
 
 export async function fetchViaDepotKeysDb(
   http: HttpClientPool,
-  db: AppDatabase,
+  repo: SourcesRepo,
   source: SourceConfig,
   config: AppConfig,
   appId: number,
@@ -230,7 +230,7 @@ export async function fetchViaDepotKeysDb(
     fetchSteamcmdAppInfo(http, config, appId, { useMirror: true, signal }),
     ensureDepotKeysSynced(
       http,
-      db,
+      repo,
       source.id,
       source.repo_or_url,
       config,
@@ -248,7 +248,7 @@ export async function fetchViaDepotKeysDb(
     );
   }
 
-  const keysByDepotId = db.getDepotKeysBatch(
+  const keysByDepotId = repo.getDepotKeysBatch(
     source.id,
     publicDepots.map(([depotId]) => depotId),
   );

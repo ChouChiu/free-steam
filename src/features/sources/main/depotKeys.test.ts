@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { AppDatabase } from "@shared/main/db.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
+import { SqliteConnection } from "@shared/main/sqlite.ts";
 import type { AppConfig } from "@shared/types/index.ts";
 import {
   ensureDepotKeysSynced,
   iterDepotKeysStream,
   parseDepotKeysEntries,
 } from "./depotKeys.ts";
+import { SourcesRepo } from "./repo.ts";
 
 const KEY_A = "a".repeat(64);
 const KEY_B = "b".repeat(64);
@@ -41,7 +42,8 @@ describe("SQLite-indexed depotKeys", () => {
   });
 
   test("ingests on 200 and skips re-parsing on HTTP 304", async () => {
-    const db = AppDatabase.openInMemory();
+    const conn = SqliteConnection.openInMemory();
+    const repo = new SourcesRepo(conn);
     let calls = 0;
     let lastIfNoneMatch: string | undefined;
 
@@ -65,27 +67,27 @@ describe("SQLite-indexed depotKeys", () => {
 
     await ensureDepotKeysSynced(
       fakeHttp,
-      db,
+      repo,
       "dk-src",
       "https://example.com/depotkeys.json",
       testCfg,
     );
-    expect(db.getDepotKeysBatch("dk-src", [731]).get(731)).toBe(KEY_A);
-    expect(db.getDepotKeyMeta("dk-src")?.etag).toBe('"etag-1"');
+    expect(repo.getDepotKeysBatch("dk-src", [731]).get(731)).toBe(KEY_A);
+    expect(repo.getDepotKeyMeta("dk-src")?.etag).toBe('"etag-1"');
 
     // Expire updated_at so next call issues conditional request
-    db.touchDepotKeyMeta("dk-src", 0);
+    repo.touchDepotKeyMeta("dk-src", 0);
     await ensureDepotKeysSynced(
       fakeHttp,
-      db,
+      repo,
       "dk-src",
       "https://example.com/depotkeys.json",
       testCfg,
     );
     expect(lastIfNoneMatch).toBe('"etag-1"');
-    expect(db.getDepotKeysBatch("dk-src", [731]).get(731)).toBe(KEY_A);
-    expect(db.getDepotKeyMeta("dk-src")?.updated_at).toBeGreaterThan(0);
-    db.close();
+    expect(repo.getDepotKeysBatch("dk-src", [731]).get(731)).toBe(KEY_A);
+    expect(repo.getDepotKeyMeta("dk-src")?.updated_at).toBeGreaterThan(0);
+    conn.close();
   });
 
   test("iterDepotKeysStream parses pairs split across arbitrary chunk boundaries", async () => {
@@ -118,8 +120,9 @@ describe("SQLite-indexed depotKeys", () => {
   });
 
   test("replaceDepotKeysAsync preserves existing data when stream fails mid-way", async () => {
-    const db = AppDatabase.openInMemory();
-    db.replaceDepotKeys("dk-src", [[731, KEY_A]], {
+    const conn = SqliteConnection.openInMemory();
+    const repo = new SourcesRepo(conn);
+    repo.replaceDepotKeys("dk-src", [[731, KEY_A]], {
       etag: '"v1"',
       lastModified: null,
       updatedAt: 100,
@@ -131,16 +134,16 @@ describe("SQLite-indexed depotKeys", () => {
     }
 
     await expect(
-      db.replaceDepotKeysAsync("dk-src", failingChunks(), {
+      repo.replaceDepotKeysAsync("dk-src", failingChunks(), {
         etag: '"v2"',
         lastModified: null,
         updatedAt: 200,
       }),
     ).rejects.toThrow("network reset");
 
-    expect(db.getDepotKeysBatch("dk-src", [731, 732]).get(731)).toBe(KEY_A);
-    expect(db.getDepotKeysBatch("dk-src", [731, 732]).has(732)).toBe(false);
-    expect(db.getDepotKeyMeta("dk-src")?.etag).toBe('"v1"');
-    db.close();
+    expect(repo.getDepotKeysBatch("dk-src", [731, 732]).get(731)).toBe(KEY_A);
+    expect(repo.getDepotKeysBatch("dk-src", [731, 732]).has(732)).toBe(false);
+    expect(repo.getDepotKeyMeta("dk-src")?.etag).toBe('"v1"');
+    conn.close();
   });
 });

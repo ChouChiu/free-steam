@@ -1,6 +1,5 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { settingsPatchSchema } from "@shared/ipc/schemas.ts";
-import type { AppDatabase } from "@shared/main/db.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import { isSteamEnvValid } from "@shared/steam/detect.ts";
 import { isSteamRunning } from "@shared/steam/process.ts";
@@ -12,9 +11,12 @@ import type {
   SteamEnvironment,
 } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
+import type { SettingsRepo } from "./repo.ts";
+
+export { SettingsRepo } from "./repo.ts";
 
 export interface SettingsIpcDeps {
-  db: AppDatabase;
+  settingsRepo: SettingsRepo;
   http: HttpClientPool;
   configRef: () => Readonly<AppConfig>;
   reloadConfig: () => Readonly<AppConfig>;
@@ -33,7 +35,7 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
 
   ipcMain.handle(channels.save, (_event, rawPatch: unknown) => {
     const previous = deps.configRef();
-    deps.db.saveSettingsPatch(settingsPatchSchema.parse(rawPatch));
+    deps.settingsRepo.saveSettingsPatch(settingsPatchSchema.parse(rawPatch));
     const updated = deps.reloadConfig();
     if (updated.proxy_url !== previous.proxy_url) deps.http.invalidate();
     if (updated.steam_path_override !== previous.steam_path_override) {

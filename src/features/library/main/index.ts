@@ -1,13 +1,16 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { appIdSchema, dlcIdsSchema } from "@shared/ipc/schemas.ts";
-import type { AppDatabase } from "@shared/main/db.ts";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import type {
   AppConfig,
   LibraryItem,
   SteamEnvironment,
+  StoreGameDetail,
 } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
+import type { LibraryRepo } from "./repo.ts";
+
+export { type InstallRecord, LibraryRepo } from "./repo.ts";
 
 const NAME_COLLATOR = new Intl.Collator(undefined, {
   sensitivity: "base",
@@ -15,7 +18,8 @@ const NAME_COLLATOR = new Intl.Collator(undefined, {
 });
 
 export interface LibraryIpcDeps {
-  db: AppDatabase;
+  libraryRepo: LibraryRepo;
+  getMetadataBatch: (appIds: number[]) => Map<number, StoreGameDetail>;
   configRef: () => Readonly<AppConfig>;
   steamEnv: () => SteamEnvironment;
   activeBackend: () => {
@@ -55,10 +59,10 @@ export function registerLibraryIpc(deps: LibraryIpcDeps): void {
       .listInstalled(deps.steamEnv(), config);
     if (!installedGames.length) return [];
 
-    const metadataById = deps.db.getMetadataBatch(
+    const metadataById = deps.getMetadataBatch(
       installedGames.map((game) => game.app_id),
     );
-    const sourceByAppId = deps.db.getInstallSourcesForBackend(
+    const sourceByAppId = deps.libraryRepo.getInstallSourcesForBackend(
       config.active_backend,
     );
 
@@ -101,7 +105,7 @@ export function registerLibraryIpc(deps: LibraryIpcDeps): void {
     const config = deps.configRef() as AppConfig;
     await deps.activeBackend().uninstall(deps.steamEnv(), config, appId);
     try {
-      deps.db.deleteInstallRecord(appId, config.active_backend);
+      deps.libraryRepo.deleteInstallRecord(appId, config.active_backend);
     } catch (error) {
       console.warn(
         `[library] Failed to delete install record for ${appId}:`,

@@ -1,6 +1,5 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { backendIdSchema } from "@shared/ipc/schemas.ts";
-import type { AppDatabase } from "@shared/main/db.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import { restartSteam } from "@shared/steam/process.ts";
 import type {
@@ -23,7 +22,7 @@ export interface BackendsIpcDeps {
   backends: BackendRegistry;
   updateCache: LRUCache<BackendId, BackendUpdateInfo>;
   http: HttpClientPool;
-  db: AppDatabase;
+  setActiveBackend: (backendId: BackendId) => void;
   configRef: () => Readonly<AppConfig>;
   reloadConfig: () => Readonly<AppConfig>;
   steamEnv: () => SteamEnvironment;
@@ -56,7 +55,7 @@ export function registerBackendsIpc(deps: BackendsIpcDeps): void {
   ipcMain.handle(channels.getSteamEnvironment, () => deps.steamEnv());
   ipcMain.handle(channels.redetectSteam, () => deps.redetectSteam());
   ipcMain.handle(channels.activate, (_event, rawBackendId: unknown) => {
-    deps.db.setActiveBackend(backendIdSchema.parse(rawBackendId));
+    deps.setActiveBackend(backendIdSchema.parse(rawBackendId));
     deps.reloadConfig();
     deps.emitLibraryUpdated();
   });

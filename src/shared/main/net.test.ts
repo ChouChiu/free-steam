@@ -4,6 +4,7 @@ import {
   githubCandidateUrls,
   HttpClientPool,
   isOfficialGithubUrl,
+  parseProxyRules,
   rewriteGithubUrl,
 } from "./net.ts";
 
@@ -46,12 +47,24 @@ describe("net", () => {
     ).toBeUndefined();
   });
 
-  test("http client pool reuses and invalidates", async () => {
+  test("parses HTTP/HTTPS/SOCKS proxy rules and rejects invalid schemes", () => {
+    expect(parseProxyRules("http://127.0.0.1:7890")).toEqual({
+      proxyRules: "http://127.0.0.1:7890",
+    });
+    expect(parseProxyRules("socks5h://user:pass@127.0.0.1:10808")).toEqual({
+      proxyRules: "socks5://127.0.0.1:10808",
+      username: "user",
+      password: "pass",
+    });
+    expect(() => parseProxyRules("ftp://127.0.0.1:21")).toThrow();
+  });
+
+  test("http client pool reuses and invalidates transports", async () => {
     const pool = new HttpClientPool();
-    const d1 = await pool.getDispatcher({ proxy_url: null });
-    expect(await pool.getDispatcher({ proxy_url: null })).toBe(d1);
-    const d2 = await pool.getDispatcher({ proxy_url: "http://127.0.0.1:7890" });
-    expect(d2).not.toBe(d1);
+    const t1 = await pool.getTransportByProxy(null);
+    expect(await pool.getTransportByProxy(null)).toBe(t1);
+    const t2 = await pool.getTransportByProxy("http://127.0.0.1:7890");
+    expect(t2).not.toBe(t1);
     pool.invalidate();
   });
 });

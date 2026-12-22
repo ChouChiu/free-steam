@@ -11,7 +11,6 @@ import type {
   BackendStatus,
   SteamEnvironment,
 } from "@shared/types/index.ts";
-import type { Document } from "yaml";
 import backendCatalog from "./backendCatalog.json";
 import { installVdfAndManifests } from "./helpers.ts";
 import {
@@ -19,6 +18,10 @@ import {
   type BackendAdapter,
   makeBackendStatus,
 } from "./types.ts";
+import {
+  readYamlAdditionalApps,
+  writeYamlAdditionalAppsContent,
+} from "./yamlApps.ts";
 
 export const GREENLUMA_MAX_APPIDS = 128;
 
@@ -69,37 +72,9 @@ export async function writeGreenLumaAppList(
   );
 }
 
-let yamlPromise: Promise<typeof import("yaml")> | null = null;
-
-async function readYamlDocument(configPath: string): Promise<Document> {
-  if (!yamlPromise) yamlPromise = import("yaml");
-  const { parseDocument } = await yamlPromise;
-  const content = await fsp.readFile(configPath, "utf8").catch(() => "");
-  return parseDocument(content.trim() ? content : "{}");
-}
-
-function readAdditionalApps(doc: Document): Set<number> {
-  const rawNode = doc.get("AdditionalApps", true);
-  const sequence =
-    rawNode && typeof rawNode === "object" && "toJSON" in rawNode
-      ? (rawNode as { toJSON: () => unknown }).toJSON()
-      : doc.get("AdditionalApps");
-  const appIds = new Set<number>();
-  if (!Array.isArray(sequence)) return appIds;
-
-  for (const item of sequence) {
-    if (typeof item === "number" && Number.isFinite(item) && item >= 0) {
-      appIds.add(Math.trunc(item));
-    } else if (typeof item === "string" && /^\d+$/.test(item.trim())) {
-      appIds.add(Number(item.trim()));
-    }
-  }
-  return appIds;
-}
-
 async function writeYamlAdditionalApps(
   configPath: string,
-  doc: Document,
+  rawContent: string,
   appIds: Set<number>,
 ): Promise<void> {
   const parentDir = path.dirname(configPath);
@@ -112,15 +87,17 @@ async function writeYamlAdditionalApps(
     .then(() =>
       fsp
         .access(backupPath)
-        .catch(() => fsp.copyFile(configPath, backupPath).catch(() => {})),
+        .catch(() =>
+          fsp.copyFile(configPath, backupPath).catch(() => undefined),
+        ),
     )
-    .catch(() => {});
+    .catch(() => undefined);
 
-  doc.set(
-    "AdditionalApps",
-    [...appIds].sort((a, b) => a - b),
+  await writeFileAtomicAsync(
+    configPath,
+    writeYamlAdditionalAppsContent(rawContent, appIds),
+    { ensureDir: false },
   );
-  await writeFileAtomicAsync(configPath, doc.toString(), { ensureDir: false });
 }
 
 interface VdfBackendSpec<State> {
@@ -247,7 +224,7 @@ export const GreenLumaAdapter = createVdfBackend<string>({
 
 export const SlsSteamAdapter = createVdfBackend<{
   configPath: string;
-  doc: Document;
+  rawContent: string;
 }>({
   id: "slssteam",
   platform: "linux",
@@ -276,11 +253,14 @@ export const SlsSteamAdapter = createVdfBackend<{
       if (!root) throw AppError.backend("XDG_CONFIG_HOME / HOME not set");
       configPath = path.join(root, "SLSsteam/config.yaml");
     }
-    const doc = await readYamlDocument(configPath);
-    return { appIds: readAdditionalApps(doc), state: { configPath, doc } };
+    const rawContent = await fsp.readFile(configPath, "utf8").catch(() => "");
+    return {
+      appIds: readYamlAdditionalApps(rawContent),
+      state: { configPath, rawContent },
+    };
   },
-  async save(_env, _config, appIds, { configPath, doc }) {
-    await writeYamlAdditionalApps(configPath, doc, appIds);
+  async save(_env, _config, appIds, { configPath, rawContent }) {
+    await writeYamlAdditionalApps(configPath, rawContent, appIds);
     return `Updated AdditionalApps in ${configPath}`;
   },
 });

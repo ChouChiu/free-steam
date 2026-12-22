@@ -186,9 +186,15 @@ export function LibraryPage({
     });
   }, []);
 
+  const visibleItemsRef = useRef(visibleItems);
+  visibleItemsRef.current = visibleItems;
+  const selectedAppIdRef = useRef(selectedAppId);
+  selectedAppIdRef.current = selectedAppId;
+
   useEffect(() => {
-    if (visibleItems.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const items = visibleItemsRef.current;
+      if (items.length === 0) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -208,23 +214,24 @@ export function LibraryPage({
         return;
       }
       const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+      const curSelected = selectedAppIdRef.current;
       const curIdx =
-        selectedAppId !== null
-          ? visibleItems.findIndex((i) => i.app_id === selectedAppId)
+        curSelected !== null
+          ? items.findIndex((i) => i.app_id === curSelected)
           : -1;
       const nextIdx =
         curIdx === -1
           ? 0
-          : Math.max(0, Math.min(visibleItems.length - 1, curIdx + delta));
-      const next = visibleItems[nextIdx];
-      if (next && next.app_id !== selectedAppId) {
+          : Math.max(0, Math.min(items.length - 1, curIdx + delta));
+      const next = items[nextIdx];
+      if (next && next.app_id !== curSelected) {
         e.preventDefault();
         selectGame(next.app_id);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedAppId, selectGame, visibleItems]);
+  }, [selectGame]);
 
   const installMutate = installGame.mutate;
   const handleQuickUpdate = useCallback(

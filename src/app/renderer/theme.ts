@@ -82,11 +82,7 @@ export function buildBrandPalette(
   }
 }
 
-export function createAppTheme(
-  accentHex?: string | null,
-): MantineThemeOverride {
-  const brand = buildBrandPalette(accentHex);
-
+function buildAppTheme(brand: MantineColorsTuple): MantineThemeOverride {
   return createTheme({
     primaryColor: "brand",
     primaryShade: { light: 6, dark: 5 },
@@ -227,7 +223,25 @@ export function createAppTheme(
   });
 }
 
-export const theme = createAppTheme(DEFAULT_ACCENT_HEX);
+const DEFAULT_THEME: MantineThemeOverride = buildAppTheme(
+  DEFAULT_BRAND_PALETTE,
+);
+
+export function createAppTheme(
+  accentHex?: string | null,
+): MantineThemeOverride {
+  const normalized = accentHex?.trim().toLowerCase();
+  if (
+    !normalized ||
+    !HEX_COLOR_RE.test(normalized) ||
+    normalized === DEFAULT_ACCENT_HEX
+  ) {
+    return DEFAULT_THEME;
+  }
+  return buildAppTheme(buildBrandPalette(normalized));
+}
+
+export const theme = DEFAULT_THEME;
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {

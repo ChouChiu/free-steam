@@ -12,11 +12,12 @@ import { useBackendsStore } from "./store";
 
 export { backendsKeys };
 
-export function useBackendsQuery() {
+export function useBackendsQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: backendsKeys.backends,
     queryFn: () => window.api.backends.list(),
     staleTime: 30_000,
+    enabled: options?.enabled ?? true,
   });
 }
 

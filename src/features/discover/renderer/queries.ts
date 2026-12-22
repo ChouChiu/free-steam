@@ -1,7 +1,7 @@
 import { discoverKeys } from "@shared/renderer/lib/queryKeys";
 import type { Language } from "@shared/types/index.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 export { discoverKeys };
 
@@ -14,16 +14,36 @@ export function useGameDetailQuery(appId: number | null) {
   });
 }
 
+const PREFETCH_DEBOUNCE_MS = 180;
+
 export function usePrefetchGameDetail() {
   const qc = useQueryClient();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
+
   return useCallback(
     (appId: number) => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
       if (appId <= 0) return;
-      void qc.prefetchQuery({
-        queryKey: discoverKeys.gameDetail(appId),
-        queryFn: () => window.api.discover.getGameDetail(appId, false),
-        staleTime: 10 * 60_000,
-      });
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        void qc.prefetchQuery({
+          queryKey: discoverKeys.gameDetail(appId),
+          queryFn: () => window.api.discover.getGameDetail(appId, false),
+          staleTime: 10 * 60_000,
+        });
+      }, PREFETCH_DEBOUNCE_MS);
     },
     [qc],
   );

@@ -149,5 +149,6 @@ export interface DesktopApi {
     onAccentColorChanged: (
       handler: (hex: string | null) => void,
     ) => Unsubscribe;
+    onMemoryTrim: (handler: () => void) => Unsubscribe;
   };
 }

@@ -31,7 +31,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { useIsFetching } from "@tanstack/react-query";
-import { memo } from "react";
+import { memo, useState } from "react";
 import classes from "./StatusFooter.module.css";
 import { useShellStore } from "./store";
 
@@ -122,8 +122,11 @@ const FooterRightRegion = memo(function FooterRightRegion({
 export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
   const t = useI18n();
   const setActivePage = useShellStore((s) => s.setActivePage);
+  const [backendMenuOpened, setBackendMenuOpened] = useState(false);
   const { data: healthReport } = useHealthReportQuery();
-  const { data: backends = [] } = useBackendsQuery();
+  const { data: backends = [] } = useBackendsQuery({
+    enabled: backendMenuOpened,
+  });
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
   const activateBackend = useActivateBackendMutation();
   const restartSteam = useRestartSteamMutation();
@@ -136,6 +139,8 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
     <Group justify="space-between" h="100%" px="sm" gap="sm" wrap="nowrap">
       <Group gap={4} wrap="nowrap" className={classes.leftGroup}>
         <Menu
+          opened={backendMenuOpened}
+          onChange={setBackendMenuOpened}
           position="top-start"
           width={300}
           withinPortal

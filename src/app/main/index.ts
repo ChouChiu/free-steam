@@ -16,6 +16,10 @@ disabledFeatures.add("SpareRendererForSitePerProcess");
 disabledFeatures.add("BackForwardCache");
 disabledFeatures.add("HardwareMediaKeyHandling");
 disabledFeatures.add("AutofillServerCommunication");
+disabledFeatures.add("Translate");
+disabledFeatures.add("OptimizationHints");
+disabledFeatures.add("MediaFeeds");
+disabledFeatures.add("InterestFeedContentSuggestions");
 if (process.platform === "linux") {
   disabledFeatures.add("Vulkan");
 }
@@ -26,6 +30,10 @@ app.commandLine.appendSwitch(
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("disable-component-update");
 app.commandLine.appendSwitch("disable-domain-reliability");
+app.commandLine.appendSwitch("disable-sync");
+app.commandLine.appendSwitch("disable-default-apps");
+app.commandLine.appendSwitch("disable-extensions");
+app.commandLine.appendSwitch("no-pings");
 app.commandLine.appendSwitch("js-flags", "--max-old-space-size=256");
 app.commandLine.appendSwitch("disk-cache-size", String(16 * 1024 * 1024));
 
@@ -70,6 +78,7 @@ function sendEvent(channel: string, payload?: unknown): void {
 function createWindow(
   darkTheme: boolean,
   onIdleTrim: () => void,
+  onFirstShow?: () => void,
 ): BrowserWindow {
   const win = new BrowserWindow({
     title: "Free Steam",
@@ -100,10 +109,15 @@ function createWindow(
       showTimer = null;
     }
   };
+  let firstShowHandled = false;
   const showOnce = () => {
     clearShowTimer();
     if (!win.isDestroyed() && !win.isVisible()) {
       win.show();
+    }
+    if (!firstShowHandled) {
+      firstShowHandled = true;
+      onFirstShow?.();
     }
   };
   win.once("ready-to-show", showOnce);
@@ -122,6 +136,9 @@ function createWindow(
     onIdleTrim();
     if (!win.isDestroyed()) {
       void win.webContents.session.clearCache().catch(() => {});
+      if (!win.webContents.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.events.memoryTrim);
+      }
     }
   };
 
@@ -165,9 +182,13 @@ void app.whenReady().then(() => {
       sendEvent(IPC_CHANNELS.events.accentColorChanged, hex),
   });
 
-  unsubscribeAccent = appContainer.subscribeAccentColor((hex) => {
-    appContainer.emitAccentColorChanged(hex);
-  });
+  const attachAccentSubscription = () => {
+    if (!container || unsubscribeAccent) return;
+    const current = container;
+    unsubscribeAccent = current.subscribeAccentColor((hex) => {
+      current.emitAccentColorChanged(hex);
+    });
+  };
 
   protocol.handle("cover", async (request) => {
     let appId = 0;
@@ -218,15 +239,19 @@ void app.whenReady().then(() => {
   });
 
   registerAllIpc(appContainer, () => mainWindow);
-  mainWindow = createWindow(appContainer.configRef().dark_theme !== false, () =>
-    appContainer.trimMemory(),
+  mainWindow = createWindow(
+    appContainer.configRef().dark_theme !== false,
+    () => appContainer.trimMemory(),
+    attachAccentSubscription,
   );
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0 && container) {
       const current = container;
-      mainWindow = createWindow(current.configRef().dark_theme !== false, () =>
-        current.trimMemory(),
+      mainWindow = createWindow(
+        current.configRef().dark_theme !== false,
+        () => current.trimMemory(),
+        attachAccentSubscription,
       );
     }
   });

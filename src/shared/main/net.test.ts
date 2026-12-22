@@ -46,11 +46,11 @@ describe("net", () => {
     ).toBeUndefined();
   });
 
-  test("http client pool reuses and invalidates", () => {
+  test("http client pool reuses and invalidates", async () => {
     const pool = new HttpClientPool();
-    const d1 = pool.getDispatcher({ proxy_url: null });
-    expect(pool.getDispatcher({ proxy_url: null })).toBe(d1);
-    const d2 = pool.getDispatcher({ proxy_url: "http://127.0.0.1:7890" });
+    const d1 = await pool.getDispatcher({ proxy_url: null });
+    expect(await pool.getDispatcher({ proxy_url: null })).toBe(d1);
+    const d2 = await pool.getDispatcher({ proxy_url: "http://127.0.0.1:7890" });
     expect(d2).not.toBe(d1);
     pool.invalidate();
   });

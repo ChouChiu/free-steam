@@ -12,7 +12,7 @@ import {
 import { GameCard } from "./GameCard";
 import classes from "./LibraryPage.module.css";
 
-const VIRTUALIZE_THRESHOLD = 48;
+const VIRTUALIZE_THRESHOLD = 24;
 
 function computeColumns(width: number): number {
   if (width >= 1040) return 4;

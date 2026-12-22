@@ -19,6 +19,7 @@ export default defineConfig({
     },
     build: {
       externalizeDeps: false,
+      minify: true,
       outDir: "out/main",
       rolldownOptions: {
         input: {
@@ -36,6 +37,7 @@ export default defineConfig({
     },
     build: {
       externalizeDeps: false,
+      minify: true,
       outDir: "out/preload",
       rolldownOptions: {
         external: ["electron"],
@@ -64,6 +66,7 @@ export default defineConfig({
     build: {
       outDir: path.resolve(import.meta.dirname, "./out/renderer"),
       emptyOutDir: true,
+      minify: true,
       sourcemap: false,
       cssMinify: true,
       rolldownOptions: {

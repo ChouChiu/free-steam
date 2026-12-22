@@ -32,6 +32,11 @@ export function useDesktopEvents() {
       }),
     ];
 
+    const unsubTrim = window.api.events.onMemoryTrim?.(() => {
+      queryClient.removeQueries({ type: "inactive" });
+    });
+    if (unsubTrim) unlisteners.push(unsubTrim);
+
     return () => {
       for (const fn of unlisteners) fn();
     };

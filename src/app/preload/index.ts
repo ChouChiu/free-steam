@@ -141,6 +141,8 @@ const api: DesktopApi = {
       bindEvent<void>(IPC_CHANNELS.events.libraryUpdated, () => handler()),
     onAccentColorChanged: (handler) =>
       bindEvent<string | null>(IPC_CHANNELS.events.accentColorChanged, handler),
+    onMemoryTrim: (handler) =>
+      bindEvent<void>(IPC_CHANNELS.events.memoryTrim, () => handler()),
   },
 };
 

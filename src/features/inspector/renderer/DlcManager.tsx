@@ -25,7 +25,14 @@ import {
   IconSearch,
 } from "@tabler/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type CSSProperties, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { setsEqual } from "../shared/mergeDlcs";
 import classes from "./DlcManager.module.css";
 
@@ -44,20 +51,33 @@ export function DlcManager({
 }) {
   const t = useI18n();
   const [filter, setFilter] = useState("");
+  const deferredFilter = useDeferredValue(filter);
   const [onlySelected, setOnlySelected] = useState(false);
   const [checkedIds, setCheckedIds] = useState<number[]>(installedDlcIds);
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
 
+  const indexedDlcs = useMemo(
+    () =>
+      dlcs.map((dlc) => ({
+        dlc,
+        searchKey: `${dlc.name.toLowerCase()}\0${dlc.app_id}`,
+      })),
+    [dlcs],
+  );
+
   const filteredDlcs = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return dlcs.filter((d) => {
-      if (onlySelected && !checkedSet.has(d.app_id)) return false;
-      if (!q) return true;
-      return d.name.toLowerCase().includes(q) || String(d.app_id).includes(q);
-    });
-  }, [checkedSet, dlcs, filter, onlySelected]);
+    const q = deferredFilter.trim().toLowerCase();
+    const out: CachedDlc[] = [];
+    for (let i = 0; i < indexedDlcs.length; i++) {
+      const entry = indexedDlcs[i];
+      if (onlySelected && !checkedSet.has(entry.dlc.app_id)) continue;
+      if (q && !entry.searchKey.includes(q)) continue;
+      out.push(entry.dlc);
+    }
+    return out;
+  }, [checkedSet, deferredFilter, indexedDlcs, onlySelected]);
 
   const isDirty = useMemo(
     () => installed && !setsEqual(checkedIds, installedDlcIds),
@@ -71,11 +91,14 @@ export function DlcManager({
     overscan: 10,
   });
 
-  const toggleDlc = (id: number) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
+  const toggleDlc = useCallback((id: number) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return Array.from(next);
+    });
+  }, []);
 
   const selectAllVisible = () => {
     const visibleIds = filteredDlcs.map((d) => d.app_id);

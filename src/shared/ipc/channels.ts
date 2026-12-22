@@ -66,5 +66,6 @@ export const IPC_CHANNELS = {
     tasksCleared: "events:tasks-cleared",
     libraryUpdated: "events:library-updated",
     accentColorChanged: "events:accent-color-changed",
+    memoryTrim: "events:memory-trim",
   },
 } as const;

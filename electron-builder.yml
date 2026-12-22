@@ -2,6 +2,10 @@ appId: io.freesteam.app
 productName: Free Steam
 asar: true
 compression: maximum
+electronLanguages:
+  - en-US
+  - zh-CN
+afterPack: build/afterPack.mjs
 directories:
   buildResources: build
   output: release
@@ -21,6 +25,8 @@ linux:
     - target: deb
       arch:
         - x64
+deb:
+  compression: xz
 win:
   icon: build/icon.png
   target:

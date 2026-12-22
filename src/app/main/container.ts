@@ -126,6 +126,7 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
   }
 
   const http = new HttpClientPool();
+  void http.warmup(config.proxy_url).catch(() => undefined);
   const covers = new CoverCache(defaultCoverCacheDir());
   const discoverService = new DiscoverService(http, discoverRepo);
   const updateCache = createUpdateCache();

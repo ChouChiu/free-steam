@@ -67,4 +67,33 @@ describe("net", () => {
     expect(t2).not.toBe(t1);
     pool.invalidate();
   });
+
+  test("warmOrigins deduplicates by origin and tracks warm state", async () => {
+    const seenUrls: string[] = [];
+    const pool = new HttpClientPool(async (url) => {
+      seenUrls.push(url);
+      return new Response(null, { status: 200 });
+    });
+
+    await pool.warmOrigins(
+      [
+        "https://cdn.jsdelivr.net/a",
+        "https://cdn.jsdelivr.net/b",
+        "https://github.com/org/repo1",
+        "https://github.com/org/repo2",
+      ],
+      { proxy_url: null },
+    );
+
+    expect(seenUrls).toHaveLength(2);
+    expect(pool.isOriginWarm("https://cdn.jsdelivr.net/c")).toBe(true);
+    expect(pool.isOriginWarm("https://github.com/other")).toBe(true);
+
+    // Calling again while warm sends zero extra requests
+    await pool.warmOrigins(["https://cdn.jsdelivr.net/d"], { proxy_url: null });
+    expect(seenUrls).toHaveLength(2);
+
+    pool.invalidate();
+    expect(pool.isOriginWarm("https://cdn.jsdelivr.net/c")).toBe(false);
+  });
 });

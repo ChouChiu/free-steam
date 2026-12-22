@@ -36,6 +36,22 @@ export function buildApiAuthHeaders(
   return { "X-API-Key": apiKey };
 }
 
+export function resolveSourceProbeUrl(
+  source: SourceConfig,
+  config: Pick<AppConfig, "github_mirror">,
+): string {
+  if (source.kind === "git_hub_repo") {
+    const repo = source.repo_or_url.trim().replace(/^\/+|\/+$/g, "");
+    return rewriteGithubUrl(`https://github.com/${repo}`, config.github_mirror);
+  }
+  const probeUrl = source.repo_or_url
+    .replace("{appid}", "440")
+    .replace("{depotid}", "441")
+    .replace("{manifestid}", "1")
+    .replace("{apikey}", encodeApiKey(source.api_key));
+  return rewriteGithubUrl(probeUrl, config.github_mirror);
+}
+
 export async function pingHead(
   http: HttpClientPool,
   sourceId: string,
@@ -44,25 +60,37 @@ export async function pingHead(
   isHealthyStatus: (status: number) => boolean,
   headers?: Record<string, string>,
 ): Promise<ProbeResult> {
-  const startedAt = Date.now();
-  try {
+  await http.getTransportByProxy(config.proxy_url);
+  const wasWarm = http.isOriginWarm(url);
+  const measureOnce = async () => {
+    const t0 = performance.now();
     const response = await http.request(url, config, {
       method: "HEAD",
       headers,
     });
-    const latencyMs = Date.now() - startedAt;
+    const latencyMs = Math.max(1, Math.round(performance.now() - t0));
     await drainResponse(response);
+    return { status: response.status, latencyMs };
+  };
+
+  const startedAt = performance.now();
+  try {
+    let result = await measureOnce();
+    if (!wasWarm && isHealthyStatus(result.status)) {
+      // First request established DNS/TCP/TLS; measure steady-state HTTP/2 RTT.
+      result = await measureOnce();
+    }
     return {
       source_id: sourceId,
-      ok: isHealthyStatus(response.status),
-      latency_ms: latencyMs,
-      message: `HTTP ${response.status} (${latencyMs}ms)`,
+      ok: isHealthyStatus(result.status),
+      latency_ms: result.latencyMs,
+      message: `HTTP ${result.status} (${result.latencyMs}ms)`,
     };
   } catch (error) {
     return {
       source_id: sourceId,
       ok: false,
-      latency_ms: Date.now() - startedAt,
+      latency_ms: Math.round(performance.now() - startedAt),
       message: formatError(error),
     };
   }
@@ -173,15 +201,10 @@ export function pingHttpApi(
   source: SourceConfig,
   config: AppConfig,
 ): Promise<ProbeResult> {
-  const probeUrl = source.repo_or_url
-    .replace("{appid}", "440")
-    .replace("{depotid}", "441")
-    .replace("{manifestid}", "1")
-    .replace("{apikey}", encodeApiKey(source.api_key));
   return pingHead(
     http,
     source.id,
-    rewriteGithubUrl(probeUrl, config.github_mirror),
+    resolveSourceProbeUrl(source, config),
     config,
     (status) => status < 500,
     buildApiAuthHeaders(source),
@@ -226,11 +249,10 @@ export function pingGithubRepo(
   source: SourceConfig,
   config: AppConfig,
 ): Promise<ProbeResult> {
-  const repo = source.repo_or_url.trim().replace(/^\/+|\/+$/g, "");
   return pingHead(
     http,
     source.id,
-    rewriteGithubUrl(`https://github.com/${repo}`, config.github_mirror),
+    resolveSourceProbeUrl(source, config),
     config,
     (status) => status >= 200 && status < 400,
   );

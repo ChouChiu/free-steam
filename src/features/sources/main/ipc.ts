@@ -15,6 +15,7 @@ import pLimit from "p-limit";
 import { isDepotHydrator } from "../shared/sourceClassify.ts";
 import { pingSource } from "./aggregator.ts";
 import { getDefaultSources } from "./defaults.ts";
+import { resolveSourceProbeUrl } from "./httpApi.ts";
 import type { SourcesRepo } from "./repo.ts";
 
 function autoSortSourcesByHealth(repo: SourcesRepo): SourceConfig[] {
@@ -152,8 +153,12 @@ export function registerSourcesIpc(deps: SourcesIpcDeps): void {
     if (!source) throw AppError.notFound("Source not found");
     return pingSource(deps.http, deps.sourcesRepo, source, config as AppConfig);
   });
-  ipcMain.handle(channels.pingAll, () => {
+  ipcMain.handle(channels.pingAll, async () => {
     const config = deps.configRef() as AppConfig;
+    await deps.http.warmOrigins(
+      config.sources.map((source) => resolveSourceProbeUrl(source, config)),
+      config,
+    );
     const limit = pLimit(6);
     return Promise.all(
       config.sources.map((source) =>

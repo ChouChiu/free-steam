@@ -21,6 +21,15 @@ export const APP_VERSION =
 export const DEFAULT_USER_AGENT = `FreeSteam/${APP_VERSION} (+https://github.com/ChouChiu/free-steam)`;
 
 const NET_PARTITION = "freesteam-net";
+const ORIGIN_WARM_TTL_MS = 25_000;
+
+function extractOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
 
 export interface HttpFetchOptions {
   method?: string;
@@ -114,9 +123,53 @@ export class HttpClientPool {
   private authHookRegistered = false;
   private generation = 0;
   private readonly customFetch?: FetchLike;
+  private readonly warmOriginsMap = new Map<string, number>();
 
   constructor(customFetch?: FetchLike) {
     this.customFetch = customFetch;
+  }
+
+  isOriginWarm(url: string, now = Date.now()): boolean {
+    const origin = extractOrigin(url);
+    if (!origin) return false;
+    const ts = this.warmOriginsMap.get(origin);
+    return ts !== undefined && now - ts < ORIGIN_WARM_TTL_MS;
+  }
+
+  markOriginWarm(url: string, now = Date.now()): void {
+    const origin = extractOrigin(url);
+    if (origin) this.warmOriginsMap.set(origin, now);
+  }
+
+  async warmup(proxyUrl: string | null | undefined): Promise<void> {
+    await this.getTransportByProxy(proxyUrl);
+  }
+
+  async warmOrigins(
+    urls: string[],
+    config: Pick<AppConfig, "proxy_url">,
+    timeoutMs = 3_500,
+  ): Promise<void> {
+    await this.getTransportByProxy(config.proxy_url);
+    const seen = new Set<string>();
+    const coldUrls: string[] = [];
+    const now = Date.now();
+    for (const url of urls) {
+      const origin = extractOrigin(url);
+      if (!origin || seen.has(origin) || this.isOriginWarm(url, now)) continue;
+      seen.add(origin);
+      coldUrls.push(url);
+    }
+    if (!coldUrls.length) return;
+    await Promise.allSettled(
+      coldUrls.map(async (url) => {
+        const res = await this.request(url, config, {
+          method: "HEAD",
+          timeoutMs,
+        });
+        await drainResponse(res);
+      }),
+    );
   }
 
   private async getElectronSession(): Promise<ElectronNetSession | null> {
@@ -196,6 +249,7 @@ export class HttpClientPool {
     this.activeTransport = null;
     this.pendingTransport = null;
     this.proxyAuth = null;
+    this.warmOriginsMap.clear();
     if (closeConnections) {
       void this.electronSession?.closeAllConnections?.().catch(() => undefined);
     }
@@ -216,12 +270,14 @@ export class HttpClientPool {
       : timeoutSignal;
 
     try {
-      return await fetchFn(url, {
+      const response = await fetchFn(url, {
         method: options.method ?? "GET",
         headers: { "User-Agent": DEFAULT_USER_AGENT, ...options.headers },
         signal,
         redirect: "follow",
       });
+      this.markOriginWarm(url);
+      return response;
     } catch (error) {
       throw AppError.http(formatError(error));
     }

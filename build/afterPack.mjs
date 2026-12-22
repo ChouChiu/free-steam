@@ -68,7 +68,13 @@ export default async function afterPack(context) {
   );
 
   if (electronPlatformName === "linux") {
-    // App explicitly disables Vulkan on Linux; retain SwiftShader and libffmpeg.so fallback.
-    await removeIfExists(path.join(appOutDir, "libvulkan.so.1"));
+    // App disables Vulkan & WebGL on Linux and does not use Crashpad reporting;
+    // keep libffmpeg.so which is a DT_NEEDED ELF dependency of the Electron binary.
+    await Promise.all([
+      removeIfExists(path.join(appOutDir, "libvulkan.so.1")),
+      removeIfExists(path.join(appOutDir, "libvk_swiftshader.so")),
+      removeIfExists(path.join(appOutDir, "vk_swiftshader_icd.json")),
+      removeIfExists(path.join(appOutDir, "chrome_crashpad_handler")),
+    ]);
   }
 }

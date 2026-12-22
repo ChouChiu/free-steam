@@ -23,6 +23,7 @@ import {
 import { useIsFetching } from "@tanstack/react-query";
 import { memo, useState } from "react";
 import { useShellStore } from ".";
+import classes from "./StatusFooter.module.css";
 
 function StatusDot({ colorVar }: { colorVar: string }) {
   return (
@@ -31,7 +32,7 @@ function StatusDot({ colorVar }: { colorVar: string }) {
       withShadow={false}
       color={`var(--mantine-color-${colorVar})`}
       aria-hidden="true"
-      className="no-shrink"
+      className={classes.noShrink}
     />
   );
 }
@@ -55,7 +56,7 @@ const FooterShortcutsOrTasks = memo(function FooterShortcutsOrTasks({
     return (
       <M.UnstyledButton
         type="button"
-        className="fs-footer-btn"
+        className={classes.footerBtn}
         onClick={() => setActivePage("tasks")}
         aria-live="polite"
       >
@@ -99,12 +100,12 @@ const FooterShortcutsOrTasks = memo(function FooterShortcutsOrTasks({
   ];
 
   return (
-    <Row gap={4} className="no-shrink" visibleFrom="sm">
+    <Row gap={4} className={classes.noShrink} visibleFrom="sm">
       {quickHints.map((hint) => (
         <M.UnstyledButton
           key={hint.key}
           type="button"
-          className="fs-footer-btn"
+          className={classes.footerBtn}
           onClick={hint.onClick}
         >
           {hint.leading}
@@ -134,7 +135,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
 
   return (
     <Split h="100%" px="sm" gap="sm">
-      <Row gap={4} flex={1} miw={0} style={{ overflow: "hidden" }}>
+      <Row gap={4} flex={1} miw={0} className={classes.leftTrack}>
         <M.Menu
           opened={menuOpened}
           onChange={setMenuOpened}
@@ -147,13 +148,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
           <M.Menu.Target>
             <M.UnstyledButton
               type="button"
-              className="fs-footer-btn"
-              style={{
-                maxWidth: "100%",
-                minWidth: 0,
-                flexShrink: 1,
-                overflow: "hidden",
-              }}
+              className={`${classes.footerBtn} ${classes.backendBtn}`}
               aria-label={`${t.footerSwitchBackend}: ${backendLabel}`}
             >
               <StatusDot
@@ -164,7 +159,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
               <IconServer
                 size={13}
                 stroke={1.8}
-                className="no-shrink"
+                className={classes.noShrink}
                 aria-hidden="true"
               />
               <M.Text size="xs" truncate="end" miw={0} span>
@@ -173,8 +168,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
               <IconChevronUp
                 size={12}
                 stroke={1.8}
-                className="no-shrink"
-                style={{ opacity: 0.65 }}
+                className={classes.chevron}
                 aria-hidden="true"
               />
             </M.UnstyledButton>
@@ -223,7 +217,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
         >
           <M.UnstyledButton
             type="button"
-            className="fs-footer-btn"
+            className={classes.footerBtn}
             disabled={restartSteam.isPending}
             onClick={() => restartSteam.mutate()}
             visibleFrom="xs"
@@ -244,7 +238,7 @@ export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
             <M.Divider orientation="vertical" my={6} visibleFrom="sm" />
             <M.UnstyledButton
               type="button"
-              className="fs-footer-btn"
+              className={classes.footerBtn}
               onClick={() => setActivePage("sources")}
               visibleFrom="sm"
             >

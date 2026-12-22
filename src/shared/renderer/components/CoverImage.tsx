@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import classes from "./CoverImage.module.css";
 import { BRIGHT_TEXT, Split } from "./primitives";
 
 function CoverImageInner({
@@ -26,7 +27,7 @@ function CoverImageInner({
 
   if (failed || !currentSrc) {
     return (
-      <M.Center className="fs-cover-fb" style={cssVars}>
+      <M.Center className={classes.coverFallback} style={cssVars}>
         <IconDeviceGamepad2
           size={28}
           stroke={1.5}
@@ -41,7 +42,7 @@ function CoverImageInner({
   }
 
   return (
-    <M.Box pos="relative" className="fs-cover-box" style={cssVars}>
+    <M.Box className={classes.coverBox} style={cssVars}>
       <M.Image
         src={currentSrc}
         alt={alt}
@@ -56,7 +57,7 @@ function CoverImageInner({
             ? setCurrentSrc(fallbackSrc)
             : setFailed(true)
         }
-        className={`fs-cover-img ${loaded ? "fs-cover-loaded" : ""}`}
+        className={`${classes.coverImg} ${loaded ? classes.coverLoaded : ""}`}
       />
     </M.Box>
   );
@@ -123,17 +124,20 @@ export function GameCoverCard({
   metaRight?: ReactNode;
 }) {
   return (
-    <M.Box className="fs-gcard-wrap" onMouseEnter={onHover}>
+    <M.Box className={classes.cardWrap} onMouseEnter={onHover}>
       <M.UnstyledButton
         type="button"
         onClick={onClick}
-        className="fs-gcard-btn"
+        className={classes.cardButton}
         aria-pressed={selected}
       >
-        <M.Card p="sm" className={`fs-gcard ${selected ? "fs-gcard-sel" : ""}`}>
-          <M.Card.Section className="fs-gcard-cover">
+        <M.Card
+          p="sm"
+          className={`${classes.card} ${selected ? classes.cardSelected : ""}`}
+        >
+          <M.Card.Section className={classes.cardCover}>
             <CoverImage appId={appId} src={headerUrl} alt={name} />
-            {topRight}
+            {topRight && <div className={classes.cardTopRight}>{topRight}</div>}
           </M.Card.Section>
           <M.Stack gap={6} pt="xs">
             <M.Text fw={600} size="sm" lineClamp={1} c={BRIGHT_TEXT}>
@@ -148,9 +152,9 @@ export function GameCoverCard({
           </M.Stack>
         </M.Card>
       </M.UnstyledButton>
-      {topLeft && <div className="fs-gcard-tl">{topLeft}</div>}
+      {topLeft && <div className={classes.cardTopLeft}>{topLeft}</div>}
       {quickActions && (
-        <M.Group gap={4} className="fs-gcard-qa">
+        <M.Group gap={4} className={classes.cardQuickActions}>
           {quickActions}
         </M.Group>
       )}
@@ -164,7 +168,7 @@ export function CoverCardSkeletonGrid({ count = 8 }: { count?: number }) {
       {Array.from({ length: count }, (_, index) => index).map((index) => (
         <M.Card key={`sk-${index}`} p="sm">
           <M.Card.Section>
-            <M.Skeleton w="100%" radius={0} className="cover-skeleton" />
+            <M.Skeleton w="100%" radius={0} className={classes.coverSkeleton} />
           </M.Card.Section>
           <M.Stack gap={6} pt="xs">
             <M.Skeleton height={15} width="78%" />

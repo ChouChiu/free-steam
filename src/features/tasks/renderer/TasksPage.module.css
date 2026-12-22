@@ -1,0 +1,7 @@
+.noShrink {
+  flex-shrink: 0;
+}
+
+.preWrap {
+  white-space: pre-wrap;
+}

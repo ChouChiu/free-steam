@@ -1,0 +1,47 @@
+.card {
+  background-color: var(--mantine-color-surface-panel);
+  transition:
+    opacity var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-base) var(--motion-ease-out);
+
+  &:hover:not(.dimmed) {
+    border-color: light-dark(
+      var(--mantine-color-gray-4),
+      var(--mantine-color-dark-3)
+    );
+  }
+}
+
+.dimmed {
+  opacity: var(--mantine-disabled-opacity);
+}
+
+.dragging {
+  z-index: 10;
+  opacity: 0.92;
+  box-shadow: var(--mantine-shadow-lg);
+  border-color: var(--mantine-color-brand-filled);
+}
+
+.dragHandle {
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.mainCol {
+  flex: 1 1 240px;
+}
+
+.actionsCol {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.noShrink {
+  flex-shrink: 0;
+}

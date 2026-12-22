@@ -1,3 +1,18 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { usePackagesStore } from "@features/packages/renderer";
 import * as M from "@mantine/core";
 import {
@@ -17,14 +32,12 @@ import {
   IconBolt,
   IconCheck,
   IconExternalLink,
-  IconKey,
   IconPlus,
   IconRotate,
   IconUpload,
   IconWorld,
 } from "@tabler/icons-react";
-import { type DragEvent, useCallback, useMemo, useState } from "react";
-import { sourceNeedsApiKey } from "../shared/sourceClassify";
+import { useCallback, useMemo, useState } from "react";
 import {
   useAutoSortSourcesMutation,
   useMoveSourceMutation,
@@ -40,9 +53,10 @@ import {
 } from ".";
 import { SourceModal } from "./SourceModal";
 import { SourceRow } from "./SourceRow";
+import classes from "./SourcesPage.module.css";
 import { EXTERNAL_MANIFEST_SITES } from "./sourceGuides";
 
-type SourceFilter = "all" | "enabled" | "circuit_open" | "needs_key";
+type SourceFilter = "all" | "enabled" | "circuit_open";
 
 export function SourcesPage() {
   const t = useI18n();
@@ -63,8 +77,13 @@ export function SourcesPage() {
   const [modalOpened, setModalOpened] = useState(false);
   const [editingSource, setEditingSource] = useState<SourceConfig | null>(null);
   const [filter, setFilter] = useState<SourceFilter>("all");
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   const healthById = useMemo(
     () => new Map(healthList.map((entry) => [entry.source_id, entry])),
@@ -79,7 +98,6 @@ export function SourcesPage() {
     const now = Date.now();
     return {
       enabled: sources.filter((source) => source.enabled).length,
-      needsKey: sources.filter(sourceNeedsApiKey).length,
       circuitOpen: sources.filter(
         (source) => (healthById.get(source.id)?.circuit_open_until ?? 0) > now,
       ).length,
@@ -100,7 +118,6 @@ export function SourcesPage() {
     const now = Date.now();
     return sources.filter((source) => {
       if (filter === "enabled") return source.enabled;
-      if (filter === "needs_key") return sourceNeedsApiKey(source);
       if (filter === "circuit_open") {
         return (healthById.get(source.id)?.circuit_open_until ?? 0) > now;
       }
@@ -108,38 +125,19 @@ export function SourcesPage() {
     });
   }, [filter, healthById, sources]);
 
-  const handleDragOver = useCallback(
-    (event: DragEvent<HTMLDivElement>, sourceId: string) => {
-      event.preventDefault();
-      if (draggingId && draggingId !== sourceId) setDropTargetId(sourceId);
-    },
-    [draggingId],
-  );
-
-  const handleDragLeave = useCallback(() => setDropTargetId(null), []);
-
-  const handleDragEnd = useCallback(() => {
-    setDraggingId(null);
-    setDropTargetId(null);
-  }, []);
-
   const { mutate: reorderMutate } = reorderSources;
-  const handleDrop = useCallback(
-    (event: DragEvent<HTMLDivElement>, targetId: string) => {
-      event.preventDefault();
-      const sourceId = draggingId;
-      setDraggingId(null);
-      setDropTargetId(null);
-      if (!sourceId || sourceId === targetId) return;
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over || active.id === over.id) return;
       const orderedIds = sources.map((source) => source.id);
-      const fromIndex = orderedIds.indexOf(sourceId);
-      const toIndex = orderedIds.indexOf(targetId);
+      const fromIndex = orderedIds.indexOf(String(active.id));
+      const toIndex = orderedIds.indexOf(String(over.id));
       if (fromIndex !== -1 && toIndex !== -1) {
-        orderedIds.splice(toIndex, 0, ...orderedIds.splice(fromIndex, 1));
-        reorderMutate(orderedIds);
+        reorderMutate(arrayMove(orderedIds, fromIndex, toIndex));
       }
     },
-    [draggingId, reorderMutate, sources],
+    [reorderMutate, sources],
   );
 
   const { mutate: toggleMutate } = toggleSource;
@@ -184,7 +182,6 @@ export function SourcesPage() {
       icon={IconWorld}
       color="teal"
       title={t.sourcesTitle}
-      subtitle={t.sourcesSubtitle}
       actions={
         <>
           <ActionButton
@@ -249,13 +246,6 @@ export function SourcesPage() {
                 color: "red",
                 icon: IconBolt,
               },
-              {
-                key: "needs_key",
-                label: t.sourcesSummaryNeedsKey,
-                value: summary.needsKey,
-                color: "orange",
-                icon: IconKey,
-              },
             ]}
           />
         )
@@ -300,49 +290,50 @@ export function SourcesPage() {
         <EmptyState icon={IconWorld} color="teal" title={t.sourcesNoMatch} />
       ) : (
         <M.Stack gap="xs" pb="md">
-          {visibleSources.map((source) => (
-            <SourceRow
-              key={source.id}
-              source={source}
-              index={indexById.get(source.id) ?? 0}
-              totalCount={sources.length}
-              probe={pings[source.id]}
-              health={healthById.get(source.id)}
-              isPinging={
-                pingSource.isPending && pingSource.variables === source.id
-              }
-              dragDisabled={filter !== "all"}
-              isDragging={draggingId === source.id}
-              isDropTarget={dropTargetId === source.id}
-              onDragStart={setDraggingId}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onDragEnd={handleDragEnd}
-              onToggle={handleToggle}
-              onMove={handleMove}
-              onEdit={handleEdit}
-              onRemove={handleRemove}
-              onPing={handlePing}
-            />
-          ))}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={visibleSources.map((s) => s.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {visibleSources.map((source) => (
+                <SourceRow
+                  key={source.id}
+                  source={source}
+                  index={indexById.get(source.id) ?? 0}
+                  totalCount={sources.length}
+                  probe={pings[source.id]}
+                  health={healthById.get(source.id)}
+                  isPinging={
+                    pingSource.isPending && pingSource.variables === source.id
+                  }
+                  dragDisabled={filter !== "all"}
+                  onToggle={handleToggle}
+                  onMove={handleMove}
+                  onEdit={handleEdit}
+                  onRemove={handleRemove}
+                  onPing={handlePing}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
 
           <M.Paper withBorder p="md" mt="xs">
             <M.Stack gap="sm">
               <M.Group justify="space-between" gap="sm">
                 <Row gap="sm" miw={0} flex={1}>
                   <CategoryIcon icon={IconExternalLink} color="indigo" />
-                  <M.Stack gap={2} miw={0}>
-                    <M.Text fw={600} size="sm">
-                      {t.sourcesExternalTitle}
-                    </M.Text>
-                    <M.Text size="xs">{t.sourcesExternalDesc}</M.Text>
-                  </M.Stack>
+                  <M.Text fw={600} size="sm">
+                    {t.sourcesExternalTitle}
+                  </M.Text>
                 </Row>
                 <ActionButton
                   secondary
                   size="sm"
-                  className="no-shrink"
+                  className={classes.noShrink}
                   icon={IconUpload}
                   iconSize={14}
                   onClick={() => openImportWizard()}

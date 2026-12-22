@@ -1,0 +1,22 @@
+.form {
+  height: 100%;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.noShrink {
+  flex-shrink: 0;
+}
+
+.externalAnchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shortcutChip {
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-surface-sunken);
+}

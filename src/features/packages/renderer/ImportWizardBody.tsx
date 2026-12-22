@@ -22,6 +22,7 @@ import {
 } from "@tabler/icons-react";
 import { type DragEvent, useCallback, useEffect, useState } from "react";
 import { useImportPackagePathMutation, useInspectPackageMutation } from ".";
+import classes from "./PackagesHost.module.css";
 
 export function ImportWizardBody({
   initialPath,
@@ -99,7 +100,7 @@ export function ImportWizardBody({
             setIsDragHover(false);
           }}
           onDrop={handleDrop}
-          className={`fs-drop-zone ${isDragHover ? "fs-drop-active" : ""}`}
+          className={`${classes.dropZone} ${isDragHover ? classes.dropZoneActive : ""}`}
         >
           <M.Stack align="center" gap="sm">
             <CategoryIcon
@@ -166,7 +167,7 @@ export function ImportWizardBody({
           <M.Stack gap="md">
             <M.Paper withBorder p="sm">
               <Row gap="md" align="flex-start">
-                <M.Box w={140} className="no-shrink">
+                <M.Box w={140} className={classes.noShrink}>
                   <CoverImage
                     src={steamHeaderUrl(preview.app_id)}
                     alt={`App ${preview.app_id}`}
@@ -200,14 +201,14 @@ export function ImportWizardBody({
                 { label: t.pkgPreviewManifests, value: preview.manifest_count },
                 { label: t.pkgPreviewDlcs, value: preview.dlc_ids.length },
               ].map((metric) => (
-                <M.Box key={metric.label} className="fs-stat-box">
+                <M.Box key={metric.label} className={classes.statBox}>
                   <M.Text size="xs">{metric.label}</M.Text>
                   <M.Text fw={600} size="sm" ff="monospace" c={BRIGHT_TEXT}>
                     {metric.value}
                   </M.Text>
                 </M.Box>
               ))}
-              <M.Box className="fs-stat-box">
+              <M.Box className={classes.statBox}>
                 <M.Text size="xs">{t.pkgPreviewKeys}</M.Text>
                 <StatusBadge
                   color={preview.has_decryption_keys ? "teal" : "yellow"}
@@ -236,7 +237,9 @@ export function ImportWizardBody({
                   try {
                     setInstallReport(await importPackage.mutateAsync(filePath));
                     setStep(2);
-                  } catch {}
+                  } catch {
+                    // Mutation onError already surfaces toast notification
+                  }
                 }}
               >
                 {t.pkgConfirmImport}

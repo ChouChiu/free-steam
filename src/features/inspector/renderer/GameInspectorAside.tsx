@@ -42,6 +42,7 @@ import { formatReleaseDate } from "../shared/formatReleaseDate";
 import { mergeDlcs } from "../shared/mergeDlcs";
 import { useInspectorStore } from ".";
 import { DlcManager } from "./DlcManager";
+import classes from "./GameInspectorAside.module.css";
 
 export function GameInspectorAside() {
   const t = useI18n();
@@ -122,11 +123,7 @@ export function GameInspectorAside() {
 
   return (
     <M.Stack h="100%" gap={0}>
-      <Split
-        px="md"
-        py="xs"
-        style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
-      >
+      <Split px="md" py="xs" className={classes.header}>
         <Row miw={0}>
           <M.Text size="sm" fw={600} c={BRIGHT_TEXT}>
             {t.inspTitle}
@@ -136,7 +133,7 @@ export function GameInspectorAside() {
           </StatusBadge>
         </Row>
         <M.Tooltip.Group openDelay={350} closeDelay={120}>
-          <Row gap={4} className="no-shrink">
+          <Row gap={4} className={classes.noShrink}>
             <IconButton
               size="sm"
               icon={IconExternalLink}
@@ -183,15 +180,9 @@ export function GameInspectorAside() {
         </M.Tooltip.Group>
       </Split>
 
-      <div key={selectedAppId} className="fs-insp-body">
+      <div key={selectedAppId} className={classes.body}>
         <M.Stack pt="md" px="md" pb={0} gap="sm" flex={1} mih={0}>
-          <M.Box
-            style={{
-              overflow: "hidden",
-              borderRadius: "var(--mantine-radius-md)",
-              border: "1px solid var(--mantine-color-border)",
-            }}
-          >
+          <M.Box className={classes.coverFrame}>
             <CoverImage
               appId={selectedAppId}
               src={headerUrl}
@@ -215,7 +206,7 @@ export function GameInspectorAside() {
                 size="sm"
                 variant="dot"
                 color={isInstalled ? "teal" : "gray"}
-                className="no-shrink"
+                className={classes.noShrink}
               >
                 {isInstalled ? t.badgeInstalled : t.badgeNotInstalled}
               </StatusBadge>
@@ -231,7 +222,7 @@ export function GameInspectorAside() {
                       size="sm"
                       variant="outline"
                       color={copied ? "teal" : "gray"}
-                      className="clickable-badge"
+                      className={classes.clickableBadge}
                       aria-label={`${t.ariaCopyAppId} ${selectedAppId}`}
                       rightSection={
                         <AppIcon
@@ -290,7 +281,7 @@ export function GameInspectorAside() {
               <M.Divider my={6} />
               <M.Tooltip label={sourceDisplayName} openDelay={350}>
                 <Split>
-                  <Row gap={6} className="no-shrink">
+                  <Row gap={6} className={classes.noShrink}>
                     <AppIcon icon={IconWorld} size={14} color="teal" />
                     <M.Text size="xs">{t.inspSourceUsed}</M.Text>
                   </Row>

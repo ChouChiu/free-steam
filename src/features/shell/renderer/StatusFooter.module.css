@@ -1,0 +1,50 @@
+.noShrink {
+  flex-shrink: 0;
+}
+
+.leftTrack {
+  overflow: hidden;
+}
+
+.footerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1;
+  color: var(--mantine-color-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--motion-spring-snappy),
+    background-color var(--motion-fast) ease;
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  &:hover {
+    background-color: var(--mantine-color-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-filled);
+    outline-offset: -1px;
+  }
+}
+
+.backendBtn {
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+
+.chevron {
+  opacity: 0.65;
+  flex-shrink: 0;
+}

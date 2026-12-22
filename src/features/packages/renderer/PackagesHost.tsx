@@ -5,6 +5,7 @@ import { showToast } from "@shared/renderer/lib/utils";
 import { IconFileImport } from "@tabler/icons-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { usePackagesStore } from ".";
+import classes from "./PackagesHost.module.css";
 
 const PackageWizardModal = lazy(() =>
   import("./PackageWizardModal").then((mod) => ({
@@ -88,17 +89,18 @@ export function PackagesHost() {
         timingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
       >
         {(styles) => (
-          <div className="fs-drop-overlay" style={styles} aria-live="polite">
+          <div
+            className={classes.dropOverlay}
+            style={styles}
+            aria-live="polite"
+          >
             <M.Paper
               p="xl"
               maw={440}
               w="100%"
               shadow="lg"
               radius="lg"
-              style={{
-                border: "2px dashed var(--mantine-color-blue-filled)",
-                backgroundColor: "var(--mantine-color-body)",
-              }}
+              className={classes.dropCard}
             >
               <M.Stack align="center" gap="sm">
                 <CategoryIcon

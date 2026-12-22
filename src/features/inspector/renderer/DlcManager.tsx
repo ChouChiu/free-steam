@@ -20,6 +20,7 @@ import {
 } from "@tabler/icons-react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { setsEqual } from "../shared/mergeDlcs";
+import classes from "./GameInspectorAside.module.css";
 
 export function DlcManager({
   dlcs,
@@ -191,7 +192,7 @@ export function DlcManager({
               mb="var(--mantine-spacing-md)"
               getKey={(dlc) => dlc.app_id}
               renderItem={(dlc) => (
-                <label htmlFor={`dlc-${dlc.app_id}`} className="fs-dlc-row">
+                <label htmlFor={`dlc-${dlc.app_id}`} className={classes.dlcRow}>
                   <M.Checkbox
                     id={`dlc-${dlc.app_id}`}
                     size="xs"
@@ -211,7 +212,7 @@ export function DlcManager({
                     size="xs"
                     ff="monospace"
                     ta="right"
-                    className="no-shrink"
+                    className={classes.noShrink}
                   >
                     {dlc.app_id}
                   </M.Text>

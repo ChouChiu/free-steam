@@ -1,0 +1,58 @@
+.title {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: 700;
+}
+
+.card,
+.paper {
+  background-color: var(--mantine-color-surface-panel);
+  transition:
+    transform var(--motion-base) var(--motion-spring-gentle),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-base) var(--motion-ease-out);
+}
+
+.badge {
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.button,
+.actionIcon {
+  transition:
+    transform var(--motion-fast) var(--motion-spring-snappy),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+.actionIcon:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.navLink {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.tooltip {
+  background-color: var(--mantine-color-surface-panel);
+  color: var(--mantine-color-bright);
+  border: 1px solid var(--mantine-color-border);
+  box-shadow: var(--mantine-shadow-sm);
+  font-weight: 500;
+}
+
+.tooltipArrow {
+  border-color: var(--mantine-color-border);
+}
+
+.dropdown {
+  background-color: var(--mantine-color-surface-page);
+  border: 1px solid var(--mantine-color-border);
+  box-shadow: var(--mantine-shadow-md);
+}

@@ -27,6 +27,7 @@ import {
   IconSparkles,
 } from "@tabler/icons-react";
 import { memo } from "react";
+import classes from "./BackendCard.module.css";
 
 const PLATFORM_LABELS: Record<BackendPlatform, string> = {
   linux: "Linux",
@@ -89,7 +90,7 @@ export const BackendCard = memo(function BackendCard({
     <M.Card
       p="md"
       h="100%"
-      className={`card-hover ${isActive ? "ring-active" : ""}`}
+      className={`${classes.card} ${isActive ? classes.active : ""}`}
     >
       <M.Stack gap="sm" h="100%" justify="space-between">
         <M.Stack gap="xs">
@@ -105,7 +106,7 @@ export const BackendCard = memo(function BackendCard({
                 {backend.display_name}
               </M.Text>
             </Row>
-            <Row gap={6} className="no-shrink">
+            <Row gap={6} className={classes.noShrink}>
               {isActive && (
                 <StatusBadge
                   variant="filled"

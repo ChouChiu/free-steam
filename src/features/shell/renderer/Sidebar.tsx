@@ -34,13 +34,14 @@ import {
 } from "@tabler/icons-react";
 import { memo } from "react";
 import { NAV_ITEMS, type NavItem, useShellStore } from ".";
+import classes from "./Sidebar.module.css";
 import { useModifierHold } from "./useModifierHold";
 
 function ShortcutHint({ visible, label }: { visible: boolean; label: string }) {
   return (
     <M.Kbd
       size="xs"
-      className={`fs-kbd-hint ${visible ? "fs-kbd-hint-on" : ""}`}
+      className={`${classes.kbdHint} ${visible ? classes.kbdHintVisible : ""}`}
       aria-hidden="true"
     >
       {label}
@@ -97,7 +98,7 @@ export function Sidebar({
     const isActive = activePage === page;
     const shortcutLabel = formatShortcut(shortcut);
     return (
-      <div key={page} className="fs-nav-wrap">
+      <div key={page} className={classes.navWrap}>
         <M.NavLink
           component="button"
           type="button"
@@ -105,7 +106,7 @@ export function Sidebar({
           size="md"
           color="brand"
           active={isActive}
-          classNames={{ root: "fs-nav-link" }}
+          classNames={{ root: classes.navLink }}
           aria-current={isActive ? "page" : undefined}
           label={
             <M.Text
@@ -208,7 +209,9 @@ export function Sidebar({
             size="sm"
             flex={1}
             justify="flex-start"
-            className={activePage === "settings" ? "ring-active" : undefined}
+            className={
+              activePage === "settings" ? classes.activeRing : undefined
+            }
             icon={IconSettings}
             iconSize={16}
             iconColor={activePage === "settings" ? "brand" : "indigo"}

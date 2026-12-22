@@ -1,17 +1,15 @@
 import * as M from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { ActionButton, AppIcon } from "@shared/renderer/components/ui";
-import { useI18n, useLang } from "@shared/renderer/i18n";
-import { openExternalLink } from "@shared/renderer/lib/utils";
+import { useI18n } from "@shared/renderer/i18n";
 import type { SourceConfig, SourceKind } from "@shared/types/index.ts";
-import { IconAlertCircle, IconExternalLink } from "@tabler/icons-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   createSourceValidator,
   type SourceFormValues,
 } from "../shared/sourceSchema";
 import { useAddSourceMutation, useUpdateSourceMutation } from ".";
-import { findApiKeyGuide } from "./sourceGuides";
 
 const EMPTY_FORM_VALUES: SourceFormValues = {
   kind: "git_hub_repo",
@@ -32,21 +30,18 @@ export function SourceModal({
   editingSource: SourceConfig | null;
 }) {
   const t = useI18n();
-  const lang = useLang();
   const addSource = useAddSourceMutation();
   const updateSource = useUpdateSourceMutation();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [kind, setKind] = useState<SourceKind>("git_hub_repo");
-  const [watchedUrl, setWatchedUrl] = useState("");
 
   const validate = useMemo(() => createSourceValidator(t), [t]);
   const form = useForm<SourceFormValues>({
-    mode: "uncontrolled",
+    name: "source-editor",
     initialValues: EMPTY_FORM_VALUES,
     validate,
   });
-  form.watch("url", ({ value }) => setWatchedUrl(value));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync form only when modal opens or target source changes
   useEffect(() => {
@@ -61,13 +56,9 @@ export function SourceModal({
         }
       : EMPTY_FORM_VALUES;
     setKind(values.kind);
-    setWatchedUrl(values.url);
     form.setValues(values);
     form.resetDirty();
   }, [opened, editingSource]);
-
-  const guide =
-    kind === "http_api" ? findApiKeyGuide(editingSource?.id, watchedUrl) : null;
 
   const handleSubmit = form.onSubmit(async (values) => {
     setSubmitError(null);
@@ -138,28 +129,7 @@ export function SourceModal({
           {kind === "http_api" && (
             <M.PasswordInput
               label={t.sourcesApiKey}
-              placeholder="sk-..."
-              description={
-                guide && (
-                  <M.Group gap={6} component="span">
-                    <M.Text size="xs" component="span">
-                      {lang === "zh-cn" ? guide.hintZh : guide.hintEn}
-                    </M.Text>
-                    <M.Anchor
-                      href={guide.docsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(event) =>
-                        openExternalLink(guide.docsUrl, event)
-                      }
-                      size="xs"
-                    >
-                      {t.sourcesGetKey} ({guide.providerName}){" "}
-                      <AppIcon icon={IconExternalLink} size={11} />
-                    </M.Anchor>
-                  </M.Group>
-                )
-              }
+              placeholder="Optional API key"
               {...form.getInputProps("apiKey")}
             />
           )}

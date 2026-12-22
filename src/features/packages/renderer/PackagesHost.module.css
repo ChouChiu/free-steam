@@ -1,0 +1,50 @@
+.dropOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mantine-spacing-xl);
+  pointer-events: none;
+  background-color: color-mix(
+    in srgb,
+    var(--mantine-color-body) 84%,
+    transparent
+  );
+  backdrop-filter: blur(6px);
+}
+
+.dropCard {
+  border: 2px dashed var(--mantine-color-brand-filled);
+  background-color: var(--mantine-color-body);
+}
+
+.dropZone {
+  border-radius: var(--mantine-radius-md);
+  border: 2px dashed var(--mantine-color-border);
+  background-color: var(--mantine-color-surface-sunken);
+  transition:
+    border-color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+
+  &:hover {
+    border-color: var(--mantine-color-brand-filled);
+    background-color: var(--mantine-color-hover);
+  }
+}
+
+.dropZoneActive {
+  border-color: var(--mantine-color-brand-filled);
+  background-color: var(--mantine-color-hover);
+}
+
+.noShrink {
+  flex-shrink: 0;
+}
+
+.statBox {
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--mantine-color-border);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}

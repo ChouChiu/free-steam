@@ -14,6 +14,7 @@ import { useRefreshAll } from "@shared/renderer/lib/query";
 import { type ComponentType, lazy, Suspense, useCallback, useRef } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { NAV_ITEMS, useShellStore } from ".";
+import classes from "./AppShellLayout.module.css";
 import { HealthBanner } from "./HealthBanner";
 import { Sidebar } from "./Sidebar";
 import { StatusFooter } from "./StatusFooter";
@@ -130,7 +131,7 @@ export function AppShellLayout() {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
+      <a href="#main-content" className={classes.skipLink}>
         {t.skipToMain}
       </a>
 
@@ -163,12 +164,7 @@ export function AppShellLayout() {
         padding={0}
       >
         <M.AppShell.Header
-          className="fs-shell-surface"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            paddingInline: "var(--mantine-spacing-sm)",
-          }}
+          className={`${classes.shellSurface} ${classes.header}`}
           hiddenFrom="sm"
         >
           <Row>
@@ -185,7 +181,7 @@ export function AppShellLayout() {
           </Row>
         </M.AppShell.Header>
 
-        <M.AppShell.Navbar className="fs-shell-surface">
+        <M.AppShell.Navbar className={classes.shellSurface}>
           <Sidebar
             compact={isCompact}
             onNavigate={() => setMobileNavOpened(false)}
@@ -196,31 +192,16 @@ export function AppShellLayout() {
           id="main-content"
           tabIndex={-1}
           h="100vh"
-          style={{
-            overflow: "hidden",
-            outline: "none",
-            backgroundColor: "var(--mantine-color-surface-page)",
-          }}
+          className={classes.main}
         >
-          <M.Stack gap={0} className="fs-shell-stack">
+          <M.Stack gap={0} className={classes.shellStack}>
             <HealthBanner />
-            <div
-              style={{
-                overflow: "hidden",
-                position: "relative",
-                flex: 1,
-                minHeight: 0,
-              }}
-            >
+            <div className={classes.contentViewport}>
               <ErrorBoundary
                 FallbackComponent={ErrorFallback}
                 resetKeys={[activePage]}
               >
-                <div
-                  key={activePage}
-                  className="anim-enter"
-                  style={{ height: "100%", minHeight: 0 }}
-                >
+                <div key={activePage} className={classes.pageTransition}>
                   <Suspense fallback={<PageLoadingFallback />}>
                     {pageContent[activePage]}
                   </Suspense>
@@ -232,7 +213,7 @@ export function AppShellLayout() {
 
         <M.AppShell.Aside
           aria-label={t.ariaGameInspector}
-          className="fs-shell-surface"
+          className={classes.shellSurface}
           visibleFrom="sm"
         >
           {!useInspectorDrawer && showInspector && inspectorNode}
@@ -240,7 +221,7 @@ export function AppShellLayout() {
 
         <M.AppShell.Footer
           aria-label={t.ariaStatusFooter}
-          className="fs-shell-surface"
+          className={classes.shellSurface}
         >
           <StatusFooter onFocusSearch={focusSearchInput} />
         </M.AppShell.Footer>

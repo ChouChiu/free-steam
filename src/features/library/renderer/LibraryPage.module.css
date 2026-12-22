@@ -1,0 +1,62 @@
+.searchField {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.controlsGroup {
+  flex-shrink: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.virtualGridRow {
+  display: grid;
+  grid-template-columns: repeat(var(--lib-cols, 4), minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+.listRowWrap {
+  position: relative;
+  contain: layout style;
+}
+
+.listRow {
+  cursor: pointer;
+  background-color: var(--mantine-color-surface-panel);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) ease;
+
+  &:hover {
+    background-color: var(--mantine-color-hover);
+    border-color: light-dark(
+      var(--mantine-color-gray-4),
+      var(--mantine-color-dark-3)
+    );
+  }
+}
+
+.listRowSelected {
+  border-color: var(--mantine-color-brand-filled);
+  box-shadow: inset 0 0 0 1px var(--mantine-color-brand-filled);
+
+  &:hover {
+    border-color: var(--mantine-color-brand-filled);
+  }
+}
+
+.listRowQuickActions {
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+
+.listRowWrap:hover .listRowQuickActions,
+.listRowWrap:focus-within .listRowQuickActions {
+  opacity: 1;
+}
+
+.noShrink {
+  flex-shrink: 0;
+}

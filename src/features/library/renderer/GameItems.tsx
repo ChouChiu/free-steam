@@ -13,6 +13,7 @@ import { useI18n } from "@shared/renderer/i18n";
 import type { LibraryItem } from "@shared/types/index.ts";
 import { IconBox, IconFileZip, IconRefresh } from "@tabler/icons-react";
 import { type KeyboardEvent, memo } from "react";
+import classes from "./LibraryPage.module.css";
 
 export interface LibraryItemProps {
   item: LibraryItem;
@@ -145,7 +146,7 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
 
   return (
     <M.Box
-      className="fs-lrow-wrap"
+      className={classes.listRowWrap}
       onMouseEnter={() => onPrefetch?.(item.app_id)}
     >
       <M.Paper
@@ -159,12 +160,12 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
         onClick={activate}
         onFocus={() => onPrefetch?.(item.app_id)}
         onKeyDown={handleKeyDown}
-        className={`fs-lrow ${isHighlighted ? "ring-active" : ""}`}
+        className={`${classes.listRow} ${isHighlighted ? classes.listRowSelected : ""}`}
       >
         <Split gap="sm">
           <Row gap="sm" miw={0} flex={1}>
             {batchMode && <SelectionCheckbox {...props} />}
-            <M.Box w={86} className="no-shrink">
+            <M.Box w={86} className={classes.noShrink}>
               <CoverImage
                 appId={item.app_id}
                 src={item.header_url}
@@ -184,9 +185,9 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
             </M.Box>
           </Row>
 
-          <Row gap={6} className="no-shrink">
+          <Row gap={6} className={classes.noShrink}>
             {!batchMode && (
-              <Row gap={4} className="fs-lrow-qa">
+              <Row gap={4} className={classes.listRowQuickActions}>
                 <QuickActions {...props} />
               </Row>
             )}

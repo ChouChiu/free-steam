@@ -115,7 +115,6 @@ export function BackendsPage() {
       icon={IconServer}
       color="orange"
       title={t.backendsTitle}
-      subtitle={t.backendsSubtitle}
       maw={1120}
       actions={
         <>

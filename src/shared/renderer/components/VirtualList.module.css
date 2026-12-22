@@ -1,0 +1,19 @@
+.list {
+  position: relative;
+  width: 100%;
+  height: var(--vl-total-h);
+  margin-bottom: var(--vl-mb, 0);
+  contain: layout style;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--vl-row-h, auto);
+  transform: translate3d(0, var(--vl-row-y, 0px), 0);
+  padding-inline: var(--vl-row-px, 0px);
+  padding-bottom: var(--vl-row-pb, 0px);
+  contain: layout style;
+}

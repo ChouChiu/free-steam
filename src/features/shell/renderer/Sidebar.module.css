@@ -1,0 +1,27 @@
+.navWrap {
+  position: relative;
+}
+
+.kbdHint {
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+
+.kbdHintVisible {
+  opacity: 1;
+}
+
+.navWrap:hover .kbdHint,
+.navWrap:focus-within .kbdHint {
+  opacity: 0.85;
+}
+
+.navLink {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.activeRing {
+  border-color: var(--mantine-color-brand-filled);
+  box-shadow: inset 0 0 0 1px var(--mantine-color-brand-filled);
+}

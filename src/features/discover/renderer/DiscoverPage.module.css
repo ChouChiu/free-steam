@@ -1,0 +1,13 @@
+.searchField {
+  flex: 1 1 200px;
+}
+
+.noShrink {
+  flex-shrink: 0;
+}
+
+.gridItem {
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: 210px;
+}

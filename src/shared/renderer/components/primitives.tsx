@@ -5,24 +5,10 @@ import {
   iconColor,
   openExternalLink,
 } from "@shared/renderer/lib/utils";
-import {
-  IconAlertCircle,
-  IconCheck,
-  IconCopy,
-  IconExternalLink,
-  IconFolderOpen,
-  IconRefresh,
-  IconSearch,
-} from "@tabler/icons-react";
-import type {
-  ComponentType,
-  CSSProperties,
-  MouseEvent,
-  ReactNode,
-  Ref,
-} from "react";
-import type { FallbackProps } from "react-error-boundary";
+import { IconCheck, IconCopy, IconExternalLink } from "@tabler/icons-react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import appLogoUrl from "../../../../build/icon.svg";
+import classes from "./primitives.module.css";
 
 export type TablerIcon = ComponentType<{
   size?: number | string;
@@ -42,7 +28,7 @@ export function AppLogo({ size = 28 }: { size?: number }) {
       width={size}
       height={size}
       draggable={false}
-      style={{ display: "block", flexShrink: 0 }}
+      className={classes.logo}
     />
   );
 }
@@ -178,180 +164,6 @@ export function IconButton({
   );
 }
 
-export function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
-  const t = useI18n();
-  const message = error instanceof Error ? error.message : String(error);
-  return (
-    <M.Center h="100%" p="lg">
-      <M.Paper withBorder p="lg" maw={520} w="100%">
-        <M.Stack gap="md">
-          <M.Alert
-            color="red"
-            variant="outline"
-            icon={<AppIcon icon={IconAlertCircle} size={18} />}
-            title={t.errorBoundaryTitle}
-          >
-            <M.Text size="sm">{t.errorBoundaryDesc}</M.Text>
-          </M.Alert>
-          {message && (
-            <M.Code block className="selectable">
-              {message}
-            </M.Code>
-          )}
-          <ActionButton icon={IconRefresh} onClick={resetErrorBoundary}>
-            {t.errorBoundaryRetry}
-          </ActionButton>
-        </M.Stack>
-      </M.Paper>
-    </M.Center>
-  );
-}
-
-export function EmptyState({
-  icon,
-  title,
-  description,
-  actions,
-  color = "brand",
-}: {
-  icon: TablerIcon;
-  title: string;
-  description?: string;
-  actions?: ReactNode;
-  color?: CategoryColorName;
-}) {
-  return (
-    <M.Center py={56} px="md" role="status">
-      <M.Paper withBorder p="xl" w="100%" maw={440} className="anim-enter">
-        <M.Stack align="center" gap="sm">
-          <CategoryIcon
-            icon={icon}
-            color={color}
-            size={56}
-            iconSize={26}
-            radius="xl"
-          />
-          <M.Text fw={600} size="md" ta="center" mt={4} c={BRIGHT_TEXT}>
-            {title}
-          </M.Text>
-          {description && (
-            <M.Text size="sm" ta="center" maw={420} lh={1.55}>
-              {description}
-            </M.Text>
-          )}
-          {actions && (
-            <M.Group mt="xs" justify="center" gap="xs">
-              {actions}
-            </M.Group>
-          )}
-        </M.Stack>
-      </M.Paper>
-    </M.Center>
-  );
-}
-
-export interface StatFilterItem<K extends string> {
-  key: K;
-  label: string;
-  value: string | number;
-  color: CategoryColorName;
-  icon: TablerIcon;
-  active?: boolean;
-}
-
-export function StatFilterRow<K extends string>({
-  items,
-  activeKey,
-  onSelect,
-}: {
-  items: ReadonlyArray<StatFilterItem<K>>;
-  activeKey: K;
-  onSelect: (key: K) => void;
-}) {
-  return (
-    <M.SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
-      {items.map((item) => {
-        const isActive = item.active ?? activeKey === item.key;
-        return (
-          <M.UnstyledButton
-            key={item.key}
-            type="button"
-            aria-pressed={isActive}
-            onClick={() => onSelect(item.key)}
-            w="100%"
-            style={{ borderRadius: "var(--mantine-radius-md)" }}
-          >
-            <M.Paper
-              withBorder
-              px="sm"
-              py="xs"
-              className={`card-hover ${isActive ? "ring-active" : ""}`}
-              style={
-                {
-                  "--ring-color": `var(--mantine-color-${item.color}-filled)`,
-                } as CSSProperties
-              }
-            >
-              <M.Stat size="sm">
-                <M.Stat.Icon>
-                  <CategoryIcon
-                    icon={item.icon}
-                    color={item.color}
-                    variant={isActive ? "filled" : "default"}
-                  />
-                </M.Stat.Icon>
-                <M.Stat.Label>{item.label}</M.Stat.Label>
-                <M.Stat.Value ff="monospace">{item.value}</M.Stat.Value>
-              </M.Stat>
-            </M.Paper>
-          </M.UnstyledButton>
-        );
-      })}
-    </M.SimpleGrid>
-  );
-}
-
-export function PathPickerInput({
-  value = "",
-  onChange,
-  label,
-  ...rest
-}: Omit<M.TextInputProps, "value" | "onChange" | "rightSection"> & {
-  value?: string;
-  onChange: (value: string) => void;
-}) {
-  const t = useI18n();
-  const browseAriaLabel =
-    typeof label === "string" && label
-      ? `${t.settingsBrowseDir}: ${label}`
-      : t.settingsBrowseDir;
-
-  return (
-    <M.TextInput
-      {...rest}
-      label={label}
-      value={value}
-      onChange={(event) => onChange(event.currentTarget.value)}
-      rightSection={
-        <IconButton
-          icon={IconFolderOpen}
-          label={browseAriaLabel}
-          tooltip={t.settingsBrowseDir}
-          onClick={() =>
-            void window.api.system
-              .openDialog({
-                multiple: false,
-                directory: true,
-                defaultPath: value || undefined,
-              })
-              .then((selected) => selected && onChange(selected))
-          }
-        />
-      }
-    />
-  );
-}
-
 export function CopyActionIcon({
   value,
   label,
@@ -377,52 +189,17 @@ export function CopyActionIcon({
           label={copied ? resolvedCopiedLabel : label}
           tooltip
           onClick={copy}
-          className="no-shrink"
+          className={classes.noShrink}
         />
       )}
     </M.CopyButton>
   );
 }
 
-export function SearchInput({
-  value,
-  onChange,
-  onClear,
-  inputRef,
-  ...rest
-}: Omit<M.TextInputProps, "value" | "onChange"> & {
-  value: string;
-  onChange: (value: string) => void;
-  onClear?: () => void;
-  inputRef?: Ref<HTMLInputElement>;
-}) {
-  const t = useI18n();
-  return (
-    <M.TextInput
-      ref={inputRef}
-      value={value}
-      onChange={(event) => onChange(event.currentTarget.value)}
-      leftSection={<AppIcon icon={IconSearch} />}
-      rightSection={
-        value && (
-          <M.CloseButton
-            size="sm"
-            aria-label={t.ariaClearSearch}
-            onClick={() => {
-              onChange("");
-              onClear?.();
-            }}
-          />
-        )
-      }
-      {...rest}
-    />
-  );
-}
-
 export function ExternalLinkBadge({
   href,
   children,
+  className,
   ...rest
 }: Omit<M.BadgeProps, "component"> & { href: string; children: ReactNode }) {
   return (
@@ -436,7 +213,11 @@ export function ExternalLinkBadge({
         void openExternalLink(href, event);
       }}
       rightSection={<AppIcon icon={IconExternalLink} size={11} />}
-      className="clickable-badge"
+      className={
+        className
+          ? `${classes.clickableBadge} ${className}`
+          : classes.clickableBadge
+      }
       {...rest}
     >
       {children}

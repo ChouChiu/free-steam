@@ -37,6 +37,7 @@ import {
   useRetryTaskMutation,
   useTasksQuery,
 } from "./queries";
+import classes from "./TasksPage.module.css";
 
 const TASK_STATUS_COLORS: Record<TaskStatus, string> = {
   succeeded: "teal",
@@ -89,7 +90,7 @@ const TaskCard = memo(function TaskCard({
             )}
           </M.Group>
 
-          <Row className="no-shrink">
+          <Row className={classes.noShrink}>
             {durationLabel && (
               <Row gap={4}>
                 <AppIcon icon={IconClock} size={12} />
@@ -124,8 +125,7 @@ const TaskCard = memo(function TaskCard({
               <Split align="flex-start">
                 <M.Text
                   size="xs"
-                  className="selectable"
-                  style={{ whiteSpace: "pre-wrap" }}
+                  className={`selectable ${classes.preWrap}`}
                   flex={1}
                 >
                   {task.message}
@@ -138,11 +138,7 @@ const TaskCard = memo(function TaskCard({
               </Split>
             </M.Alert>
           ) : (
-            <M.Text
-              size="xs"
-              className="selectable"
-              style={{ whiteSpace: "pre-wrap" }}
-            >
+            <M.Text size="xs" className={`selectable ${classes.preWrap}`}>
               {task.message}
             </M.Text>
           ))}
@@ -228,7 +224,6 @@ export function TasksPage() {
       icon={IconChecklist}
       color="violet"
       title={t.tasksTitle}
-      subtitle={t.tasksSubtitle}
       scrollRef={scrollRef}
       badge={
         activeTaskCount > 0 ? (
@@ -310,7 +305,7 @@ export function TasksPage() {
           overscan={6}
           measure
           mb="var(--mantine-spacing-md)"
-          rowStyle={{ paddingBottom: "var(--mantine-spacing-xs)" }}
+          rowPaddingBottom="var(--mantine-spacing-xs)"
           getKey={(task) => task.id}
           renderItem={renderTaskCard}
         />

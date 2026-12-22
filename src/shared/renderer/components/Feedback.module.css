@@ -1,0 +1,49 @@
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.emptyCard {
+  animation: enter-up 180ms var(--motion-ease-out) both;
+}
+
+.statButton {
+  width: 100%;
+  border-radius: var(--mantine-radius-md);
+}
+
+.statCard {
+  background-color: var(--mantine-color-surface-panel);
+  transition:
+    transform var(--motion-base) var(--motion-spring-gentle),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-base) var(--motion-ease-out);
+
+  &:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow: var(--mantine-shadow-sm);
+    border-color: light-dark(
+      var(--mantine-color-gray-4),
+      var(--mantine-color-dark-3)
+    );
+  }
+}
+
+.statCardActive {
+  border-color: var(--ring-color, var(--mantine-color-brand-filled));
+  box-shadow: inset 0 0 0 1px
+    var(--ring-color, var(--mantine-color-brand-filled));
+
+  &:hover {
+    border-color: var(--ring-color, var(--mantine-color-brand-filled));
+    box-shadow:
+      inset 0 0 0 1px var(--ring-color, var(--mantine-color-brand-filled)),
+      var(--mantine-shadow-sm);
+  }
+}

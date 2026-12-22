@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { CSSProperties, ReactNode, RefObject } from "react";
+import classes from "./VirtualList.module.css";
 
 export function VirtualList<T>({
   items,
@@ -9,7 +10,8 @@ export function VirtualList<T>({
   paddingStart = 0,
   paddingEnd = 0,
   measure = false,
-  rowStyle,
+  rowPaddingInline,
+  rowPaddingBottom,
   mb,
   getKey,
   renderItem,
@@ -21,7 +23,8 @@ export function VirtualList<T>({
   paddingStart?: number;
   paddingEnd?: number;
   measure?: boolean;
-  rowStyle?: CSSProperties;
+  rowPaddingInline?: string;
+  rowPaddingBottom?: string;
   mb?: string;
   getKey: (item: T, index: number) => string | number;
   renderItem: (item: T, index: number) => ReactNode;
@@ -37,8 +40,13 @@ export function VirtualList<T>({
 
   return (
     <div
-      className="v-list"
-      style={{ height: virtualizer.getTotalSize(), marginBottom: mb }}
+      className={classes.list}
+      style={
+        {
+          "--vl-total-h": `${virtualizer.getTotalSize()}px`,
+          "--vl-mb": mb ?? "0px",
+        } as CSSProperties
+      }
     >
       {virtualizer.getVirtualItems().map((virtualRow) => {
         const item = items[virtualRow.index];
@@ -48,12 +56,15 @@ export function VirtualList<T>({
             key={getKey(item, virtualRow.index)}
             data-index={measure ? virtualRow.index : undefined}
             ref={measure ? virtualizer.measureElement : undefined}
-            className="v-row"
-            style={{
-              transform: `translate3d(0, ${virtualRow.start}px, 0)`,
-              height: measure ? undefined : virtualRow.size,
-              ...rowStyle,
-            }}
+            className={classes.row}
+            style={
+              {
+                "--vl-row-y": `${virtualRow.start}px`,
+                "--vl-row-h": measure ? "auto" : `${virtualRow.size}px`,
+                "--vl-row-px": rowPaddingInline ?? "0px",
+                "--vl-row-pb": rowPaddingBottom ?? "0px",
+              } as CSSProperties
+            }
           >
             {renderItem(item, virtualRow.index)}
           </div>

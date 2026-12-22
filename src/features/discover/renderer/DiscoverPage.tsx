@@ -47,6 +47,7 @@ import {
   useSearchHistoryQuery,
   useStoreSearchQuery,
 } from ".";
+import classes from "./DiscoverPage.module.css";
 
 type FeaturedTab = "top_sellers" | "new_releases" | "specials" | "coming_soon";
 
@@ -162,7 +163,7 @@ export function DiscoverPage({
           t.discFree,
         );
         return (
-          <M.Box key={item.app_id} miw={0}>
+          <div key={item.app_id} className={classes.gridItem}>
             <GameCoverCard
               appId={item.app_id}
               name={item.name}
@@ -172,11 +173,7 @@ export function DiscoverPage({
               onHover={() => prefetchDetail(item.app_id)}
               topRight={
                 item.discount_percent && item.discount_percent > 0 ? (
-                  <StatusBadge
-                    variant="filled"
-                    color="teal"
-                    className="fs-gcard-tr"
-                  >
+                  <StatusBadge variant="filled" color="teal">
                     -{item.discount_percent}%
                   </StatusBadge>
                 ) : undefined
@@ -208,7 +205,7 @@ export function DiscoverPage({
                 ) : undefined
               }
             />
-          </M.Box>
+          </div>
         );
       })}
     </M.SimpleGrid>
@@ -223,7 +220,6 @@ export function DiscoverPage({
       icon={IconCompass}
       color="cyan"
       title={t.navDiscover}
-      subtitle={t.discSubtitle}
       badge={
         isSearching && !searchQuery.isFetching && !searchQuery.isError ? (
           <M.Badge variant="outline" color="brand" aria-live="polite">
@@ -262,11 +258,11 @@ export function DiscoverPage({
                 }
                 placeholder={t.discSearchPlaceholder}
                 aria-label={t.discSearchPlaceholder}
-                style={{ flex: "1 1 200px" }}
+                className={classes.searchField}
               />
               <ActionButton
                 size="sm"
-                className="no-shrink"
+                className={classes.noShrink}
                 icon={IconSearch}
                 loading={searchQuery.isFetching}
                 onClick={() => submitSearch(queryInput)}

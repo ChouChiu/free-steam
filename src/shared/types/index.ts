@@ -4,16 +4,18 @@ export type Language = (typeof LANGUAGES)[number];
 export type AppPage =
   "library" | "discover" | "tasks" | "sources" | "backends" | "settings";
 
-// --- Library ---
 export interface CachedDlc {
   app_id: number;
   name: string;
 }
 
-export interface LibraryItem {
+export interface StoreGameSummary {
   app_id: number;
   name: string;
   header_url: string;
+}
+
+export interface LibraryItem extends StoreGameSummary {
   short_description: string;
   release_date: string;
   depot_count: number;
@@ -23,17 +25,7 @@ export interface LibraryItem {
   source_id: string;
 }
 
-// --- Discover ---
-export interface StoreGameSummary {
-  app_id: number;
-  name: string;
-  header_url: string;
-}
-
-export interface FeaturedGameItem {
-  app_id: number;
-  name: string;
-  header_url: string;
+export interface FeaturedGameItem extends StoreGameSummary {
   discount_percent: number;
   original_price: number | null;
   final_price: number | null;
@@ -47,16 +39,12 @@ export interface FeaturedFeed {
   coming_soon: FeaturedGameItem[];
 }
 
-export interface StoreGameDetail {
-  app_id: number;
-  name: string;
-  header_url: string;
+export interface StoreGameDetail extends StoreGameSummary {
   short_description: string;
   release_date: string;
   dlcs: CachedDlc[];
 }
 
-// --- Backends ---
 export const BACKEND_IDS = [
   "slsteam_moon",
   "slssteam",
@@ -65,7 +53,6 @@ export const BACKEND_IDS = [
   "greenluma",
   "manual_export",
 ] as const;
-
 export type BackendId = (typeof BACKEND_IDS)[number];
 
 export type BackendPlatform = "linux" | "windows" | "cross_platform";
@@ -78,10 +65,10 @@ export interface BackendStatus {
   ready: boolean;
   summary: string;
   details: string;
+  install_hint: string;
   local_version: string | null;
   upstream_repo: string | null;
   can_auto_install: boolean;
-  install_hint: string;
 }
 
 export interface BackendUpdateInfo {
@@ -107,11 +94,11 @@ export interface BackendInstallResult {
 
 export interface SteamEnvironment {
   root_dir: string;
-  is_flatpak: boolean;
   depotcache_dir: string;
   config_depotcache_dir: string;
   config_vdf_path: string;
   stplugin_dir: string;
+  is_flatpak: boolean;
   slssteam_dir: string | null;
   slssteam_wrapper: string | null;
   slssteam_so: string | null;
@@ -121,9 +108,7 @@ export interface SteamEnvironment {
   millennium_plugins_dir: string | null;
 }
 
-// --- Tasks ---
 export type TaskStatus = "pending" | "running" | "succeeded" | "failed";
-
 export type TaskStage =
   "queued" | "fetching_manifest" | "writing_backend" | "completed" | "failed";
 
@@ -152,7 +137,6 @@ export interface BatchInstallInput {
   dlc_ids?: number[];
 }
 
-// --- Packages ---
 export interface InstallReport {
   app_id: number;
   backend_id: string;
@@ -179,7 +163,6 @@ export interface BatchExportItemResult {
   error: string | null;
 }
 
-// --- Sources ---
 export const SOURCE_KINDS = ["git_hub_repo", "http_api"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
@@ -211,7 +194,14 @@ export interface ProbeResult {
   message: string;
 }
 
-// --- Settings ---
+export type SettingsStrKey =
+  | "steam_path_override"
+  | "greenluma_dir"
+  | "export_dir"
+  | "proxy_url"
+  | "github_mirror"
+  | "github_token";
+
 export interface AppConfig {
   active_backend: BackendId;
   steam_path_override: string | null;

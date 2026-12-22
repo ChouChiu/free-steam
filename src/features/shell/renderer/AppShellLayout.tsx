@@ -1,150 +1,131 @@
 import { useInspectorStore } from "@features/inspector/renderer";
 import { LibraryPage } from "@features/library/renderer";
 import { PackagesHost } from "@features/packages/renderer";
+import * as M from "@mantine/core";
+import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import {
-  AppShell,
-  Burger,
-  Center,
-  Drawer,
-  Group,
-  Loader,
-  Stack,
-  Text,
-} from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
-import { ErrorFallback } from "@shared/renderer/components/ErrorFallback";
+  BRIGHT_TEXT,
+  ErrorFallback,
+  Row,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import { lazy, Suspense, useCallback, useRef } from "react";
+import { useRefreshAll } from "@shared/renderer/lib/query";
+import { type ComponentType, lazy, Suspense, useCallback, useRef } from "react";
 import { ErrorBoundary } from "react-error-boundary";
-import classes from "./AppShellLayout.module.css";
+import { NAV_ITEMS, useShellStore } from ".";
 import { HealthBanner } from "./HealthBanner";
 import { Sidebar } from "./Sidebar";
 import { StatusFooter } from "./StatusFooter";
-import { useShellStore } from "./store";
-import { useGlobalShortcuts } from "./useGlobalShortcuts";
-import { useModifierHold } from "./useModifierHold";
 
-const GlobalSpotlight = lazy(() =>
-  import("./GlobalSpotlight").then((mod) => ({
-    default: mod.GlobalSpotlight,
-  })),
-);
-const GameInspectorAside = lazy(() =>
-  import("@features/inspector/renderer/GameInspectorAside").then((mod) => ({
-    default: mod.GameInspectorAside,
-  })),
-);
-const DiscoverPage = lazy(() =>
-  import("@features/discover/renderer/DiscoverPage").then((mod) => ({
-    default: mod.DiscoverPage,
-  })),
-);
-const TasksPage = lazy(() =>
-  import("@features/tasks/renderer/TasksPage").then((mod) => ({
-    default: mod.TasksPage,
-  })),
-);
-const SourcesPage = lazy(() =>
-  import("@features/sources/renderer/SourcesPage").then((mod) => ({
-    default: mod.SourcesPage,
-  })),
-);
-const BackendsPage = lazy(() =>
-  import("@features/backends/renderer/BackendsPage").then((mod) => ({
-    default: mod.BackendsPage,
-  })),
-);
-const SettingsPage = lazy(() =>
-  import("@features/settings/renderer/SettingsPage").then((mod) => ({
-    default: mod.SettingsPage,
-  })),
-);
-
-function PageFallback() {
-  return (
-    <Center h="100%">
-      <Loader size="sm" />
-    </Center>
-  );
+function lazyNamed<K extends string, Props>(
+  loader: () => Promise<Record<K, ComponentType<Props>>>,
+  exportName: K,
+) {
+  return lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
 }
 
-function SidebarWithShortcuts({
-  isCompact,
-  onNavigate,
-}: {
-  isCompact: boolean;
-  onNavigate: () => void;
-}) {
-  const heldModifier = useModifierHold();
+const GlobalSpotlight = lazyNamed(
+  () => import("./GlobalSpotlight"),
+  "GlobalSpotlight",
+);
+const GameInspectorAside = lazyNamed(
+  () => import("@features/inspector/renderer/GameInspectorAside"),
+  "GameInspectorAside",
+);
+const DiscoverPage = lazyNamed(
+  () => import("@features/discover/renderer/DiscoverPage"),
+  "DiscoverPage",
+);
+const TasksPage = lazyNamed(
+  () => import("@features/tasks/renderer/TasksPage"),
+  "TasksPage",
+);
+const SourcesPage = lazyNamed(
+  () => import("@features/sources/renderer/SourcesPage"),
+  "SourcesPage",
+);
+const BackendsPage = lazyNamed(
+  () => import("@features/backends/renderer/BackendsPage"),
+  "BackendsPage",
+);
+const SettingsPage = lazyNamed(
+  () => import("@features/settings/renderer/SettingsPage"),
+  "SettingsPage",
+);
+
+function PageLoadingFallback() {
   return (
-    <Sidebar
-      showShortcuts={!isCompact && heldModifier !== null}
-      onNavigate={onNavigate}
-    />
+    <M.Center h="100%">
+      <M.Loader size="sm" />
+    </M.Center>
   );
 }
 
 export function AppShellLayout() {
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
-  const isInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
+  const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
 
-  const activePage = useShellStore((s) => s.activePage);
-  const mobileNavOpened = useShellStore((s) => s.mobileNavOpened);
-  const spotlightMounted = useShellStore((s) => s.spotlightMounted);
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const toggleMobileNav = useShellStore((s) => s.toggleMobileNav);
-  const setMobileNavOpened = useShellStore((s) => s.setMobileNavOpened);
-
-  const inspectorOpen = useInspectorStore((s) => s.inspectorOpen);
-  const selectedAppId = useInspectorStore((s) => s.selectedAppId);
-  const closeInspector = useInspectorStore((s) => s.closeInspector);
+  const {
+    activePage,
+    mobileNavOpened,
+    spotlightMounted,
+    setActivePage,
+    toggleMobileNav,
+    setMobileNavOpened,
+    openSpotlight,
+  } = useShellStore();
+  const { inspectorOpen, selectedAppId, closeInspector } = useInspectorStore();
+  const refreshAll = useRefreshAll();
 
   const librarySearchRef = useRef<HTMLInputElement | null>(null);
   const discoverSearchRef = useRef<HTMLInputElement | null>(null);
 
-  const focusSearch = useCallback(() => {
+  const focusSearchInput = useCallback(() => {
     if (useShellStore.getState().activePage === "discover") {
       discoverSearchRef.current?.focus();
-    } else {
-      setActivePage("library");
-      setTimeout(() => librarySearchRef.current?.focus(), 0);
+      return;
     }
+    setActivePage("library");
+    setTimeout(() => librarySearchRef.current?.focus(), 0);
   }, [setActivePage]);
 
-  const handleNavigate = useCallback(() => {
-    setMobileNavOpened(false);
-  }, [setMobileNavOpened]);
+  useHotkeys(
+    [
+      ...NAV_ITEMS.map(
+        ({ page, shortcut }) =>
+          [`mod+${shortcut}`, () => setActivePage(page)] as [
+            string,
+            () => void,
+          ],
+      ),
+      ["mod+K", openSpotlight],
+      ["mod+F", focusSearchInput],
+      ["mod+R", () => void refreshAll()],
+    ],
+    [],
+  );
+  useHotkeys([["Escape", closeInspector]]);
 
-  useGlobalShortcuts({ librarySearchRef, discoverSearchRef });
-
-  const inspectorAllowed =
-    activePage === "library" || activePage === "discover";
-  const showDesktopAside =
-    !isInspectorDrawer &&
+  const showInspector =
     inspectorOpen &&
     selectedAppId !== null &&
-    inspectorAllowed;
-  const showDrawerInspector =
-    isInspectorDrawer &&
-    inspectorOpen &&
-    selectedAppId !== null &&
-    inspectorAllowed;
+    (activePage === "library" || activePage === "discover");
 
-  const pageNode =
-    activePage === "library" ? (
-      <LibraryPage searchInputRef={librarySearchRef} />
-    ) : activePage === "discover" ? (
-      <DiscoverPage searchInputRef={discoverSearchRef} />
-    ) : activePage === "tasks" ? (
-      <TasksPage />
-    ) : activePage === "sources" ? (
-      <SourcesPage />
-    ) : activePage === "backends" ? (
-      <BackendsPage />
-    ) : (
-      <SettingsPage />
-    );
+  const pageContent = {
+    library: <LibraryPage searchInputRef={librarySearchRef} />,
+    discover: <DiscoverPage searchInputRef={discoverSearchRef} />,
+    tasks: <TasksPage />,
+    sources: <SourcesPage />,
+    backends: <BackendsPage />,
+    settings: <SettingsPage />,
+  };
+
+  const inspectorNode = (
+    <Suspense fallback={<PageLoadingFallback />}>
+      <GameInspectorAside />
+    </Suspense>
+  );
 
   return (
     <>
@@ -152,14 +133,15 @@ export function AppShellLayout() {
         {t.skipToMain}
       </a>
 
-      {spotlightMounted ? (
+      {spotlightMounted && (
         <Suspense fallback={null}>
           <GlobalSpotlight />
         </Suspense>
-      ) : null}
+      )}
+
       <PackagesHost />
 
-      <AppShell
+      <M.AppShell
         header={{ height: 48, collapsed: !isCompact }}
         navbar={{
           width: 244,
@@ -169,77 +151,101 @@ export function AppShellLayout() {
         aside={{
           width: 380,
           breakpoint: "sm",
-          collapsed: { desktop: !showDesktopAside, mobile: true },
+          collapsed: {
+            desktop: !(!useInspectorDrawer && showInspector),
+            mobile: true,
+          },
         }}
         footer={{ height: 36 }}
         transitionDuration={200}
         transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
         padding={0}
       >
-        <AppShell.Header className={classes.mobileHeader} hiddenFrom="sm">
-          <Group gap="xs" wrap="nowrap">
-            <Burger
+        <M.AppShell.Header
+          className="fs-shell-surface"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            paddingInline: "var(--mantine-spacing-sm)",
+          }}
+          hiddenFrom="sm"
+        >
+          <Row>
+            <M.Burger
               opened={mobileNavOpened}
               onClick={toggleMobileNav}
               size="sm"
               aria-label={t.ariaToggleNav}
             />
-            <Text fw={700} size="sm" c="var(--mantine-color-bright)">
+            <M.Text fw={700} size="sm" c={BRIGHT_TEXT}>
               {t.appTitle}
-            </Text>
-          </Group>
-        </AppShell.Header>
+            </M.Text>
+          </Row>
+        </M.AppShell.Header>
 
-        <AppShell.Navbar className={classes.navbar}>
-          <SidebarWithShortcuts
-            isCompact={isCompact}
-            onNavigate={handleNavigate}
+        <M.AppShell.Navbar className="fs-shell-surface">
+          <Sidebar
+            compact={isCompact}
+            onNavigate={() => setMobileNavOpened(false)}
           />
-        </AppShell.Navbar>
+        </M.AppShell.Navbar>
 
-        <AppShell.Main
+        <M.AppShell.Main
           id="main-content"
           tabIndex={-1}
           h="100vh"
-          className={classes.main}
+          style={{
+            overflow: "hidden",
+            outline: "none",
+            backgroundColor: "var(--mantine-color-surface-page)",
+          }}
         >
-          <Stack gap={0} className={classes.mainStack}>
+          <M.Stack gap={0} className="fs-shell-stack">
             <HealthBanner />
-            <div className={classes.content}>
+            <div
+              style={{
+                overflow: "hidden",
+                position: "relative",
+                flex: 1,
+                minHeight: 0,
+              }}
+            >
               <ErrorBoundary
                 FallbackComponent={ErrorFallback}
                 resetKeys={[activePage]}
               >
-                <div key={activePage} className={classes.pageMotion}>
-                  <Suspense fallback={<PageFallback />}>{pageNode}</Suspense>
+                <div
+                  key={activePage}
+                  className="anim-enter"
+                  style={{ height: "100%", minHeight: 0 }}
+                >
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    {pageContent[activePage]}
+                  </Suspense>
                 </div>
               </ErrorBoundary>
             </div>
-          </Stack>
-        </AppShell.Main>
+          </M.Stack>
+        </M.AppShell.Main>
 
-        <AppShell.Aside
+        <M.AppShell.Aside
           aria-label={t.ariaGameInspector}
-          className={classes.aside}
+          className="fs-shell-surface"
           visibleFrom="sm"
         >
-          {showDesktopAside ? (
-            <Suspense fallback={<PageFallback />}>
-              <GameInspectorAside />
-            </Suspense>
-          ) : null}
-        </AppShell.Aside>
+          {!useInspectorDrawer && showInspector && inspectorNode}
+        </M.AppShell.Aside>
 
-        <AppShell.Footer
+        <M.AppShell.Footer
           aria-label={t.ariaStatusFooter}
-          className={classes.footer}
+          className="fs-shell-surface"
         >
-          <StatusFooter onFocusSearch={focusSearch} />
-        </AppShell.Footer>
-      </AppShell>
+          <StatusFooter onFocusSearch={focusSearchInput} />
+        </M.AppShell.Footer>
+      </M.AppShell>
 
-      <Drawer
-        opened={showDrawerInspector}
+      <M.Drawer
+        opened={useInspectorDrawer && showInspector}
         onClose={closeInspector}
         position="right"
         size={isCompact ? "100%" : 400}
@@ -247,12 +253,8 @@ export function AppShellLayout() {
         padding={0}
         aria-label={t.ariaGameInspector}
       >
-        {showDrawerInspector ? (
-          <Suspense fallback={<PageFallback />}>
-            <GameInspectorAside />
-          </Suspense>
-        ) : null}
-      </Drawer>
+        {useInspectorDrawer && showInspector && inspectorNode}
+      </M.Drawer>
     </>
   );
 }

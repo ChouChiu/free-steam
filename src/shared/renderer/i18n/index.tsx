@@ -5,49 +5,33 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
 } from "react";
+import enUs from "./locales/en-us.json";
+import zhCn from "./locales/zh-cn.json";
 
-// Generic dictionary shape defined structurally without importing any feature slice
-export type I18nDict = Record<string, string>;
+export type I18nKey = keyof typeof zhCn;
+export type I18nDict = Record<I18nKey, string>;
 
-let defaultDict: I18nDict = {};
-let cachedEn: I18nDict | null = null;
-let enLoader: (() => Promise<I18nDict>) | null = null;
+// Compile-time guard: every locale file must contain the exact same keys as zh-cn.json.
+type AssertExactKeys<T extends Record<I18nKey, string>> =
+  Exclude<keyof T, I18nKey> extends never ? T : never;
 
-export function configureI18n(options: {
-  zhDict: I18nDict;
-  loadEnDict: () => Promise<I18nDict>;
-}): void {
-  defaultDict = options.zhDict;
-  enLoader = options.loadEnDict;
-}
+export const ZH_DICT: I18nDict = zhCn satisfies AssertExactKeys<typeof zhCn>;
+export const EN_DICT: I18nDict = enUs satisfies AssertExactKeys<typeof enUs>;
 
-export function getI18nDict(language: Language): I18nDict {
-  if (language === "en-us" && cachedEn) {
-    return cachedEn;
-  }
-  return defaultDict;
-}
-
-export async function loadI18nDict(language: Language): Promise<I18nDict> {
-  if (language === "en-us" && enLoader) {
-    if (!cachedEn) {
-      cachedEn = await enLoader();
-    }
-    return cachedEn;
-  }
-  return defaultDict;
-}
+export const LOCALES: Record<Language, I18nDict> = {
+  "zh-cn": ZH_DICT,
+  "en-us": EN_DICT,
+};
 
 interface I18nContextValue {
   dict: I18nDict;
-  lang: Language;
+  language: Language;
 }
 
 const I18nContext = createContext<I18nContextValue>({
-  dict: defaultDict,
-  lang: "zh-cn",
+  dict: ZH_DICT,
+  language: "zh-cn",
 });
 
 export function I18nProvider({
@@ -57,35 +41,20 @@ export function I18nProvider({
   language: Language;
   children: ReactNode;
 }) {
-  const [dict, setDict] = useState<I18nDict>(() => getI18nDict(language));
-
   useEffect(() => {
     document.documentElement.lang = language === "en-us" ? "en" : "zh-CN";
-    let cancelled = false;
-    void loadI18nDict(language).then((loaded) => {
-      if (!cancelled) {
-        setDict(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
   }, [language]);
 
-  const contextValue = useMemo(
-    () => ({ dict, lang: language }),
-    [dict, language],
+  const value = useMemo<I18nContextValue>(
+    () => ({
+      dict: LOCALES[language] ?? ZH_DICT,
+      language,
+    }),
+    [language],
   );
 
-  return (
-    <I18nContext.Provider value={contextValue}>{children}</I18nContext.Provider>
-  );
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-export function useI18n<T extends I18nDict = I18nDict>(): T {
-  return useContext(I18nContext).dict as T;
-}
-
-export function useLang(): Language {
-  return useContext(I18nContext).lang;
-}
+export const useI18n = () => useContext(I18nContext).dict;
+export const useLang = () => useContext(I18nContext).language;

@@ -13,15 +13,13 @@ import { ipcMain } from "electron";
 import type { LRUCache } from "lru-cache";
 import pLimit from "p-limit";
 import type { BackendRegistry } from "./registry.ts";
-import { installOrUpdateBackend } from "./updates/installer.ts";
 import {
   checkBackendUpdate,
+  installOrUpdateBackend,
   upstreamRepoFor,
-} from "./updates/releaseChecker.ts";
+} from "./updates.ts";
 
-const UPDATE_CHECK_CONCURRENCY = 4;
-
-export interface BackendsIpcContext {
+export interface BackendsIpcDeps {
   backends: BackendRegistry;
   updateCache: LRUCache<BackendId, BackendUpdateInfo>;
   http: HttpClientPool;
@@ -33,87 +31,69 @@ export interface BackendsIpcContext {
   emitLibraryUpdated: () => void;
 }
 
-export function registerBackendsIpc(ctx: BackendsIpcContext): void {
-  ipcMain.handle(IPC_CHANNELS.backends.list, () =>
-    ctx.backends.detectAll(ctx.steamEnv(), ctx.configRef() as AppConfig),
-  );
+export function registerBackendsIpc(deps: BackendsIpcDeps): void {
+  const channels = IPC_CHANNELS.backends;
 
-  ipcMain.handle(IPC_CHANNELS.backends.getSteamEnvironment, () =>
-    ctx.steamEnv(),
-  );
+  const checkSingleUpdate = async (
+    backendId: BackendId,
+    forceRefresh = false,
+  ): Promise<BackendUpdateInfo> => {
+    const cached = !forceRefresh ? deps.updateCache.get(backendId) : undefined;
+    if (cached) return cached;
+    const info = await checkBackendUpdate(
+      deps.http,
+      backendId,
+      deps.steamEnv(),
+      deps.configRef() as AppConfig,
+    );
+    if (!info.error) deps.updateCache.set(backendId, info);
+    return info;
+  };
 
-  ipcMain.handle(IPC_CHANNELS.backends.redetectSteam, () =>
-    ctx.redetectSteam(),
+  ipcMain.handle(channels.list, () =>
+    deps.backends.detectAll(deps.steamEnv(), deps.configRef() as AppConfig),
   );
-
+  ipcMain.handle(channels.getSteamEnvironment, () => deps.steamEnv());
+  ipcMain.handle(channels.redetectSteam, () => deps.redetectSteam());
+  ipcMain.handle(channels.activate, (_event, rawBackendId: unknown) => {
+    deps.db.setActiveBackend(backendIdSchema.parse(rawBackendId));
+    deps.reloadConfig();
+    deps.emitLibraryUpdated();
+  });
+  ipcMain.handle(channels.restartSteam, () =>
+    restartSteam(deps.steamEnv(), deps.configRef()),
+  );
   ipcMain.handle(
-    IPC_CHANNELS.backends.activate,
-    (_event, rawBackendId: unknown) => {
-      const backendId = backendIdSchema.parse(rawBackendId);
-      ctx.db.setActiveBackend(backendId);
-      ctx.reloadConfig();
-      ctx.emitLibraryUpdated();
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.backends.restartSteam, () =>
-    restartSteam(ctx.steamEnv(), ctx.configRef()),
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.backends.checkUpdate,
-    async (_event, rawBackendId: unknown, forceRefresh = false) => {
-      const backendId = backendIdSchema.parse(rawBackendId);
-      if (!forceRefresh) {
-        const cached = ctx.updateCache.get(backendId);
-        if (cached) return cached;
-      }
-      const info = await checkBackendUpdate(
-        ctx.http,
-        backendId,
-        ctx.steamEnv(),
-        ctx.configRef() as AppConfig,
-      );
-      if (!info.error) ctx.updateCache.set(backendId, info);
-      return info;
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.backends.checkAllUpdates, async () => {
-    const cfg = ctx.configRef() as AppConfig;
-    const env = ctx.steamEnv();
-    const ids = ctx.backends
-      .supportedIds()
-      .filter((id) => upstreamRepoFor(id) !== null);
-    const limit = pLimit(UPDATE_CHECK_CONCURRENCY);
-    return Promise.all(
-      ids.map((id) =>
-        limit(async () => {
-          const cached = ctx.updateCache.get(id);
-          if (cached) return cached;
-          const info = await checkBackendUpdate(ctx.http, id, env, cfg);
-          if (!info.error) ctx.updateCache.set(id, info);
-          return info;
-        }),
+    channels.checkUpdate,
+    (_event, rawBackendId: unknown, forceRefresh = false) =>
+      checkSingleUpdate(
+        backendIdSchema.parse(rawBackendId),
+        Boolean(forceRefresh),
       ),
+  );
+  ipcMain.handle(channels.checkAllUpdates, () => {
+    const limit = pLimit(4);
+    return Promise.all(
+      deps.backends
+        .supportedIds()
+        .filter((id) => upstreamRepoFor(id))
+        .map((id) => limit(() => checkSingleUpdate(id))),
     );
   });
-
   ipcMain.handle(
-    IPC_CHANNELS.backends.installOrUpdate,
+    channels.installOrUpdate,
     async (_event, rawBackendId: unknown) => {
       const backendId = backendIdSchema.parse(rawBackendId);
-      const cached = ctx.updateCache.get(backendId);
       const result = await installOrUpdateBackend(
-        ctx.http,
+        deps.http,
         backendId,
-        ctx.steamEnv(),
-        ctx.configRef() as AppConfig,
-        cached,
+        deps.steamEnv(),
+        deps.configRef() as AppConfig,
+        deps.updateCache.get(backendId),
       );
-      ctx.updateCache.delete(backendId);
-      ctx.redetectSteam();
-      ctx.emitLibraryUpdated();
+      deps.updateCache.delete(backendId);
+      deps.redetectSteam();
+      deps.emitLibraryUpdated();
       return result;
     },
   );

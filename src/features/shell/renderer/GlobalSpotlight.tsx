@@ -9,392 +9,260 @@ import {
   useSourcesStore,
 } from "@features/sources/renderer";
 import { useInstallGameMutation } from "@features/tasks/renderer";
-import { Loader, ThemeIcon } from "@mantine/core";
+import { Loader } from "@mantine/core";
 import {
   Spotlight,
-  type SpotlightActionData,
   type SpotlightActionGroupData,
   spotlight,
 } from "@mantine/spotlight";
-import { useRefreshAll } from "@shared/renderer/hooks/useRefreshAll";
+import { AppIcon, CategoryIcon } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import {
-  iconColor,
-  PAGE_ICON_COLOR,
-} from "@shared/renderer/lib/categoryColors";
+import { useRefreshAll } from "@shared/renderer/lib/query";
+import { PAGE_ICON_COLOR } from "@shared/renderer/lib/utils";
 import { parseSmartQuery, steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import type { LibraryItem } from "@shared/types/index.ts";
 import {
   IconActivity,
   IconBolt,
   IconBooks,
-  IconChecklist,
-  IconCompass,
   IconDownload,
   IconFileImport,
   IconFileZip,
   IconPower,
   IconRefresh,
   IconSearch,
-  IconServer,
-  IconSettings,
   IconSunMoon,
-  IconWorld,
 } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
-import { useShellStore } from "./store";
+import { NAV_ITEMS, useShellStore } from ".";
 
 const EMPTY_LIBRARY: LibraryItem[] = [];
-const MAX_DISPLAYED_LIBRARY_ACTIONS = 40;
+const loadingSpinner = (active: boolean) =>
+  active ? <Loader size="xs" /> : undefined;
 
 export function GlobalSpotlight() {
   const t = useI18n();
-  const { data: libraryItems = EMPTY_LIBRARY, isFetching: libraryFetching } =
+  const { data: library = EMPTY_LIBRARY, isFetching: libraryFetching } =
     useLibraryQuery();
-  const pingingAll = useSourcesStore((s) => s.pingingAll);
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const spotlightOpenSeq = useShellStore((s) => s.spotlightOpenSeq);
-
-  useEffect(() => {
-    if (spotlightOpenSeq > 0) {
-      spotlight.open();
-    }
-  }, [spotlightOpenSeq]);
-  const selectGame = useInspectorStore((s) => s.selectGame);
-  const openImportWizard = usePackagesStore((s) => s.openImportWizard);
-  const openExportWizard = usePackagesStore((s) => s.openExportWizard);
+  const pingingAll = useSourcesStore((state) => state.pingingAll);
+  const { setActivePage, spotlightOpenSeq } = useShellStore();
+  const selectGame = useInspectorStore((state) => state.selectGame);
+  const { openImportWizard, openExportWizard } = usePackagesStore();
 
   const refreshAll = useRefreshAll();
-  const { mutate: pingAllMutate, isPending: pingAllPending } =
-    usePingAllSourcesMutation();
-  const { mutate: restartSteamMutate, isPending: restartSteamPending } =
-    useRestartSteamMutation();
-  const { mutate: toggleThemeMutate, isPending: toggleThemePending } =
-    useToggleThemeMutation();
-  const { mutate: installGameMutate, isPending: installPending } =
-    useInstallGameMutation();
+  const pingAllSources = usePingAllSourcesMutation();
+  const restartSteam = useRestartSteamMutation();
+  const toggleTheme = useToggleThemeMutation();
+  const installGame = useInstallGameMutation();
 
   const [query, setQuery] = useState("");
-  const smart = useMemo(() => parseSmartQuery(query), [query]);
 
-  // Pre-compute lowercase search keys once per library update instead of per keystroke
-  const indexedLibrary = useMemo(
+  useEffect(() => {
+    if (spotlightOpenSeq > 0) spotlight.open();
+  }, [spotlightOpenSeq]);
+
+  const smartQuery = useMemo(() => parseSmartQuery(query), [query]);
+  const searchIndex = useMemo(
     () =>
-      libraryItems.map((item) => ({
+      library.map((item) => ({
         item,
-        searchName: item.name.toLowerCase(),
-        searchId: String(item.app_id),
+        searchable: `${item.name.toLowerCase()}\0${item.app_id}`,
       })),
-    [libraryItems],
+    [library],
   );
 
-  const navGroup = useMemo<SpotlightActionGroupData>(
-    () => ({
-      group: t.spotlightGroupNav,
-      actions: [
-        {
-          id: "nav-library",
-          label: t.navLibrary,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconBooks size={16} color={iconColor(PAGE_ICON_COLOR.library)} />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("library"),
-        },
-        {
-          id: "nav-discover",
-          label: t.navDiscover,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconCompass
-                size={16}
-                color={iconColor(PAGE_ICON_COLOR.discover)}
-              />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("discover"),
-        },
-        {
-          id: "nav-tasks",
-          label: t.navTasks,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconChecklist
-                size={16}
-                color={iconColor(PAGE_ICON_COLOR.tasks)}
-              />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("tasks"),
-        },
-        {
-          id: "nav-sources",
-          label: t.navSources,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconWorld size={16} color={iconColor(PAGE_ICON_COLOR.sources)} />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("sources"),
-        },
-        {
-          id: "nav-backends",
-          label: t.navBackends,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconServer
-                size={16}
-                color={iconColor(PAGE_ICON_COLOR.backends)}
-              />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("backends"),
-        },
-        {
-          id: "nav-settings",
-          label: t.navSettings,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconSettings
-                size={16}
-                color={iconColor(PAGE_ICON_COLOR.settings)}
-              />
-            </ThemeIcon>
-          ),
-          onClick: () => setActivePage("settings"),
-        },
-      ],
-    }),
-    [setActivePage, t],
-  );
+  const actionGroups = useMemo<SpotlightActionGroupData[]>(() => {
+    const groups: SpotlightActionGroupData[] = [];
 
-  const actionsGroup = useMemo<SpotlightActionGroupData>(
-    () => ({
-      group: t.spotlightGroupActions,
-      actions: [
-        {
-          id: "act-refresh",
-          label: t.actionRefresh,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconRefresh size={16} color={iconColor("cyan")} />
-            </ThemeIcon>
-          ),
-          rightSection: libraryFetching ? <Loader size="xs" /> : undefined,
-          onClick: () => void refreshAll(),
-        },
-        {
-          id: "act-ping-all",
-          label: t.actionPingAll,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconActivity size={16} color={iconColor("teal")} />
-            </ThemeIcon>
-          ),
-          rightSection:
-            pingingAll || pingAllPending ? <Loader size="xs" /> : undefined,
-          onClick: () => {
-            setActivePage("sources");
-            pingAllMutate();
+    if (smartQuery.kind === "appid") {
+      const description = query.trim();
+      groups.push({
+        group: t.spotlightGroupQuick,
+        actions: [
+          {
+            id: `quick-inspect-${smartQuery.appId}`,
+            label: `${t.spotlightDirectInspect} ${smartQuery.appId}`,
+            description,
+            leftSection: (
+              <CategoryIcon icon={IconBolt} color="cyan" iconSize={16} />
+            ),
+            onClick: () => {
+              setActivePage("discover");
+              selectGame(smartQuery.appId, {
+                app_id: smartQuery.appId,
+                name: `App ${smartQuery.appId}`,
+                header_url: steamHeaderUrl(smartQuery.appId),
+              });
+            },
           },
-        },
-        {
-          id: "act-import",
-          label: t.actionImport,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconFileImport size={16} color={iconColor("blue")} />
-            </ThemeIcon>
-          ),
-          onClick: () => openImportWizard(),
-        },
-        ...(libraryItems.length > 0
-          ? [
-              {
-                id: "act-export-wizard",
-                label: t.actionExportWizard,
-                leftSection: (
-                  <ThemeIcon size={28} variant="default" aria-hidden="true">
-                    <IconFileZip size={16} color={iconColor("indigo")} />
-                  </ThemeIcon>
-                ),
-                onClick: () =>
-                  openExportWizard(libraryItems.map((i) => i.app_id)),
-              },
-            ]
-          : []),
-        {
-          id: "act-restart-steam",
-          label: t.actionRestartSteam,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconPower size={16} color={iconColor("orange")} />
-            </ThemeIcon>
-          ),
-          rightSection: restartSteamPending ? <Loader size="xs" /> : undefined,
-          onClick: () => restartSteamMutate(),
-        },
-        {
-          id: "act-theme",
-          label: t.actionToggleTheme,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconSunMoon size={16} color={iconColor("grape")} />
-            </ThemeIcon>
-          ),
-          rightSection: toggleThemePending ? <Loader size="xs" /> : undefined,
-          onClick: () => toggleThemeMutate(),
-        },
-      ],
-    }),
-    [
-      libraryFetching,
-      libraryItems,
-      openExportWizard,
-      openImportWizard,
-      pingAllMutate,
-      pingAllPending,
-      pingingAll,
-      refreshAll,
-      restartSteamMutate,
-      restartSteamPending,
-      setActivePage,
-      t,
-      toggleThemeMutate,
-      toggleThemePending,
-    ],
-  );
-
-  const quickGroup = useMemo<SpotlightActionGroupData | null>(() => {
-    if (smart.kind !== "appid") return null;
-    const trimmed = query.trim();
-    return {
-      group: t.spotlightGroupQuick,
-      actions: [
-        {
-          id: `quick-inspect-${smart.appId}`,
-          label: `${t.spotlightDirectInspect} ${smart.appId}`,
-          description: trimmed,
-          leftSection: (
-            <ThemeIcon size={28} variant="default" aria-hidden="true">
-              <IconBolt size={16} color={iconColor("cyan")} />
-            </ThemeIcon>
-          ),
-          onClick: () => {
-            setActivePage("discover");
-            selectGame(smart.appId, {
-              app_id: smart.appId,
-              name: `App ${smart.appId}`,
-              header_url: steamHeaderUrl(smart.appId),
-            });
+          {
+            id: `quick-install-${smartQuery.appId}`,
+            label: `${t.spotlightDirectInstall} ${smartQuery.appId}`,
+            description,
+            leftSection: (
+              <CategoryIcon icon={IconDownload} color="brand" iconSize={16} />
+            ),
+            rightSection: loadingSpinner(installGame.isPending),
+            onClick: () =>
+              installGame.mutate({
+                appId: smartQuery.appId,
+                gameName: `App ${smartQuery.appId}`,
+                action: "install",
+              }),
           },
-        },
-        {
-          id: `quick-install-${smart.appId}`,
-          label: `${t.spotlightDirectInstall} ${smart.appId}`,
-          description: trimmed,
-          leftSection: (
-            <ThemeIcon
-              size={28}
-              variant="default"
-              color="brand"
-              aria-hidden="true"
-            >
-              <IconDownload size={16} color={iconColor("brand")} />
-            </ThemeIcon>
-          ),
-          rightSection: installPending ? <Loader size="xs" /> : undefined,
-          onClick: () => {
-            installGameMutate({
-              appId: smart.appId,
-              gameName: `App ${smart.appId}`,
-              action: "install",
-            });
-          },
-        },
-      ],
-    };
-  }, [
-    installGameMutate,
-    installPending,
-    query,
-    selectGame,
-    setActivePage,
-    smart,
-    t,
-  ]);
-
-  const libraryGroup = useMemo<SpotlightActionGroupData | null>(() => {
-    if (indexedLibrary.length === 0) return null;
-    const needle = query.trim().toLowerCase();
-    const matched: LibraryItem[] = [];
-    for (const entry of indexedLibrary) {
-      if (
-        !needle ||
-        entry.searchName.includes(needle) ||
-        entry.searchId.includes(needle)
-      ) {
-        matched.push(entry.item);
-        if (matched.length >= MAX_DISPLAYED_LIBRARY_ACTIONS) break;
-      }
+        ],
+      });
     }
-    if (matched.length === 0) return null;
 
-    return {
-      group: t.spotlightGroupLibrary,
-      actions: matched.map((item) => ({
+    groups.push(
+      {
+        group: t.spotlightGroupNav,
+        actions: NAV_ITEMS.map(({ page, labelKey, icon }) => ({
+          id: `nav-${page}`,
+          label: t[labelKey],
+          leftSection: (
+            <CategoryIcon
+              icon={icon}
+              color={PAGE_ICON_COLOR[page]}
+              iconSize={16}
+            />
+          ),
+          onClick: () => setActivePage(page),
+        })),
+      },
+      {
+        group: t.spotlightGroupActions,
+        actions: [
+          {
+            id: "act-refresh",
+            label: t.actionRefresh,
+            leftSection: (
+              <CategoryIcon icon={IconRefresh} color="cyan" iconSize={16} />
+            ),
+            rightSection: loadingSpinner(libraryFetching),
+            onClick: () => void refreshAll(),
+          },
+          {
+            id: "act-ping-all",
+            label: t.actionPingAll,
+            leftSection: (
+              <CategoryIcon icon={IconActivity} color="teal" iconSize={16} />
+            ),
+            rightSection: loadingSpinner(
+              pingingAll || pingAllSources.isPending,
+            ),
+            onClick: () => {
+              setActivePage("sources");
+              pingAllSources.mutate();
+            },
+          },
+          {
+            id: "act-import",
+            label: t.actionImport,
+            leftSection: (
+              <CategoryIcon icon={IconFileImport} color="blue" iconSize={16} />
+            ),
+            onClick: () => openImportWizard(),
+          },
+          ...(library.length
+            ? [
+                {
+                  id: "act-export-wizard",
+                  label: t.actionExportWizard,
+                  leftSection: (
+                    <CategoryIcon
+                      icon={IconFileZip}
+                      color="indigo"
+                      iconSize={16}
+                    />
+                  ),
+                  onClick: () =>
+                    openExportWizard(library.map((item) => item.app_id)),
+                },
+              ]
+            : []),
+          {
+            id: "act-restart-steam",
+            label: t.actionRestartSteam,
+            leftSection: (
+              <CategoryIcon icon={IconPower} color="orange" iconSize={16} />
+            ),
+            rightSection: loadingSpinner(restartSteam.isPending),
+            onClick: () => restartSteam.mutate(),
+          },
+          {
+            id: "act-theme",
+            label: t.actionToggleTheme,
+            leftSection: (
+              <CategoryIcon icon={IconSunMoon} color="grape" iconSize={16} />
+            ),
+            rightSection: loadingSpinner(toggleTheme.isPending),
+            onClick: () => toggleTheme.mutate(),
+          },
+        ],
+      },
+    );
+
+    const keyword = query.trim().toLowerCase();
+    const matchedGames = (
+      keyword
+        ? searchIndex.filter((entry) => entry.searchable.includes(keyword))
+        : searchIndex
+    )
+      .slice(0, 40)
+      .map(({ item }) => ({
         id: `lib-${item.app_id}`,
         label: item.name,
         description: `AppID ${item.app_id}`,
-        leftSection: (
-          <ThemeIcon size={28} variant="default" aria-hidden="true">
-            <IconBooks size={15} color={iconColor("blue")} />
-          </ThemeIcon>
-        ),
+        leftSection: <CategoryIcon icon={IconBooks} color="blue" />,
         onClick: () => {
           setActivePage("library");
           selectGame(item.app_id);
         },
-      })),
-    };
+      }));
+
+    if (matchedGames.length) {
+      groups.push({ group: t.spotlightGroupLibrary, actions: matchedGames });
+    }
+    return groups;
   }, [
-    indexedLibrary,
+    installGame,
+    library,
+    libraryFetching,
+    openExportWizard,
+    openImportWizard,
+    pingAllSources,
+    pingingAll,
     query,
+    refreshAll,
+    restartSteam,
+    searchIndex,
     selectGame,
     setActivePage,
-    t.spotlightGroupLibrary,
+    smartQuery,
+    t,
+    toggleTheme,
   ]);
 
-  const actions = useMemo<(SpotlightActionGroupData | SpotlightActionData)[]>(
-    () => [
-      ...(quickGroup ? [quickGroup] : []),
-      navGroup,
-      actionsGroup,
-      ...(libraryGroup ? [libraryGroup] : []),
-    ],
-    [actionsGroup, libraryGroup, navGroup, quickGroup],
-  );
-
-  const busy =
-    installPending ||
-    restartSteamPending ||
+  const isBusy =
+    installGame.isPending ||
+    restartSteam.isPending ||
     pingingAll ||
-    pingAllPending ||
-    toggleThemePending ||
+    pingAllSources.isPending ||
+    toggleTheme.isPending ||
     libraryFetching;
 
   return (
     <Spotlight
-      actions={actions}
+      actions={actionGroups}
       query={query}
       onQueryChange={setQuery}
       nothingFound={t.spotlightEmpty}
       highlightQuery
       shortcut={["mod + K"]}
       searchProps={{
-        leftSection: <IconSearch size={18} aria-hidden="true" />,
-        rightSection: busy ? <Loader size="xs" /> : undefined,
+        leftSection: <AppIcon icon={IconSearch} size={18} />,
+        rightSection: loadingSpinner(isBusy),
         placeholder: t.spotlightTrigger,
       }}
     />

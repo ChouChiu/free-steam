@@ -6,32 +6,21 @@ import {
   useBatchInstallGamesMutation,
   useInstallGameMutation,
 } from "@features/tasks/renderer";
-import {
-  ActionBar,
-  Badge,
-  Button,
-  Card,
-  CloseButton,
-  Group,
-  Loader,
-  Paper,
-  SegmentedControl,
-  Select,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-  VisuallyHidden,
-} from "@mantine/core";
+import * as M from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
-import { EmptyState } from "@shared/renderer/components/EmptyState";
-import { PageHeader } from "@shared/renderer/components/PageHeader";
-import { SmoothScrollArea } from "@shared/renderer/components/SmoothScrollArea";
+import {
+  ActionButton,
+  AppIcon,
+  CoverCardSkeletonGrid,
+  EmptyState,
+  PageFrame,
+  Row,
+  SearchInput,
+  Split,
+  VirtualList,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import { iconColor } from "@shared/renderer/lib/categoryColors";
+import { openConfirmModal } from "@shared/renderer/lib/query";
 import type { LibraryItem } from "@shared/types/index.ts";
 import {
   IconBooks,
@@ -57,65 +46,19 @@ import {
   useState,
 } from "react";
 import { filterAndSortLibrary } from "../shared/libraryFilters";
-import classes from "./LibraryPage.module.css";
-import { useBatchUninstallGamesMutation, useLibraryQuery } from "./queries";
 import {
   type LibraryFilterKey,
   type LibrarySortKey,
   type LibraryViewMode,
+  useBatchUninstallGamesMutation,
+  useLibraryQuery,
   useLibraryStore,
-} from "./store";
-import { VirtualizedLibraryGrid } from "./VirtualizedLibraryGrid";
-import { VirtualizedLibraryList } from "./VirtualizedLibraryList";
-
-function LibrarySkeleton({ viewMode }: { viewMode: LibraryViewMode }) {
-  if (viewMode === "list") {
-    return (
-      <Stack gap="xs" pb="md" aria-hidden="true">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholders
-          <Paper key={idx} withBorder p="xs">
-            <Group justify="space-between" wrap="nowrap" gap="sm">
-              <Group wrap="nowrap" gap="sm" flex={1}>
-                <Skeleton h={40} w={86} radius={4} />
-                <Stack gap={6} flex={1}>
-                  <Skeleton h={14} w="45%" />
-                  <Skeleton h={10} w="25%" />
-                </Stack>
-              </Group>
-              <Skeleton h={18} w={96} />
-            </Group>
-          </Paper>
-        ))}
-      </Stack>
-    );
-  }
-
-  return (
-    <SimpleGrid
-      cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-      spacing="sm"
-      pb="md"
-      aria-hidden="true"
-    >
-      {Array.from({ length: 8 }).map((_, idx) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholders
-        <Card key={idx} p="sm" withBorder>
-          <Card.Section>
-            <Skeleton w="100%" className={classes.coverSkeleton} radius={0} />
-          </Card.Section>
-          <Stack gap={8} mt="sm">
-            <Skeleton h={14} w="75%" />
-            <Group justify="space-between">
-              <Skeleton h={10} w={54} />
-              <Skeleton h={16} w={42} />
-            </Group>
-          </Stack>
-        </Card>
-      ))}
-    </SimpleGrid>
-  );
-}
+} from ".";
+import { GameCard, GameRow, type LibraryItemProps } from "./GameItems";
+import {
+  useLibraryKeyboardNav,
+  useVirtualizedGridLayout,
+} from "./useLibraryNavigation";
 
 export function LibraryPage({
   searchInputRef,
@@ -124,61 +67,44 @@ export function LibraryPage({
 }) {
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
-  const { data: libraryItems = [], isLoading, isFetching } = useLibraryQuery();
+  const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
+
+  const { data: library = [], isLoading, isFetching } = useLibraryQuery();
   const installGame = useInstallGameMutation();
   const batchInstall = useBatchInstallGamesMutation();
   const batchUninstall = useBatchUninstallGamesMutation();
 
-  const isInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
-  const inspectorOpen = useInspectorStore((s) => s.inspectorOpen);
-  const selectedAppId = useInspectorStore((s) => s.selectedAppId);
-  const showDesktopAside =
-    !isInspectorDrawer && inspectorOpen && selectedAppId !== null;
-  const selectGame = useInspectorStore((s) => s.selectGame);
+  const { inspectorOpen, selectedAppId, selectGame } = useInspectorStore();
   const prefetchDetail = usePrefetchGameDetail();
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const openImportWizard = usePackagesStore((s) => s.openImportWizard);
-  const openExportWizard = usePackagesStore((s) => s.openExportWizard);
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const { openImportWizard, openExportWizard } = usePackagesStore();
+  const { viewMode, setViewMode, sortBy, setSortBy, filterBy, setFilterBy } =
+    useLibraryStore();
 
-  const viewMode = useLibraryStore((s) => s.viewMode);
-  const setViewMode = useLibraryStore((s) => s.setViewMode);
-  const sortBy = useLibraryStore((s) => s.sortBy);
-  const setSortBy = useLibraryStore((s) => s.setSortBy);
-  const filterBy = useLibraryStore((s) => s.filterBy);
-  const setFilterBy = useLibraryStore((s) => s.setFilterBy);
-
-  const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [batchMode, setBatchMode] = useState(false);
-  const [checkedSet, setCheckedSet] = useState<Set<number>>(() => new Set());
+  const [checkedIds, setCheckedIds] = useState<Set<number>>(() => new Set());
+  const [lastBatchCount, setLastBatchCount] = useState(0);
 
-  const visibleItems = useMemo(
+  const visibleGames = useMemo(
     () =>
-      filterAndSortLibrary(libraryItems, {
-        query: deferredQuery,
-        filterBy,
-        sortBy,
-      }),
-    [deferredQuery, filterBy, libraryItems, sortBy],
+      filterAndSortLibrary(library, { query: deferredQuery, filterBy, sortBy }),
+    [deferredQuery, filterBy, library, sortBy],
   );
 
-  const hasFilters = query.trim().length > 0 || filterBy !== "all";
-  const [lastCheckedCount, setLastCheckedCount] = useState(0);
   useEffect(() => {
-    if (batchMode) {
-      setLastCheckedCount(checkedSet.size);
-    }
-  }, [batchMode, checkedSet.size]);
-  const displayedCheckedCount = batchMode ? checkedSet.size : lastCheckedCount;
+    if (batchMode) setLastBatchCount(checkedIds.size);
+  }, [batchMode, checkedIds.size]);
 
-  const handleSelectGame = useCallback(
-    (appId: number) => selectGame(appId),
-    [selectGame],
-  );
+  const { shouldVirtualize, columns, rows, estimatedRowHeight } =
+    useVirtualizedGridLayout(scrollRef, visibleGames, viewMode === "grid");
 
-  const handleToggleCheck = useCallback((appId: number) => {
-    setCheckedSet((prev) => {
+  useLibraryKeyboardNav(visibleGames, selectedAppId, selectGame);
+
+  const toggleChecked = useCallback((appId: number) => {
+    setCheckedIds((prev) => {
       const next = new Set(prev);
       if (next.has(appId)) next.delete(appId);
       else next.add(appId);
@@ -186,343 +112,352 @@ export function LibraryPage({
     });
   }, []);
 
-  const visibleItemsRef = useRef(visibleItems);
-  visibleItemsRef.current = visibleItems;
-  const selectedAppIdRef = useRef(selectedAppId);
-  selectedAppIdRef.current = selectedAppId;
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const items = visibleItemsRef.current;
-      if (items.length === 0) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (
-        e.key !== "ArrowRight" &&
-        e.key !== "ArrowLeft" &&
-        e.key !== "ArrowDown" &&
-        e.key !== "ArrowUp"
-      ) {
-        return;
-      }
-      const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
-      const curSelected = selectedAppIdRef.current;
-      const curIdx =
-        curSelected !== null
-          ? items.findIndex((i) => i.app_id === curSelected)
-          : -1;
-      const nextIdx =
-        curIdx === -1
-          ? 0
-          : Math.max(0, Math.min(items.length - 1, curIdx + delta));
-      const next = items[nextIdx];
-      if (next && next.app_id !== curSelected) {
-        e.preventDefault();
-        selectGame(next.app_id);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectGame]);
-
-  const installMutate = installGame.mutate;
-  const handleQuickUpdate = useCallback(
-    (item: LibraryItem) => {
+  const { mutate: installMutate } = installGame;
+  const quickUpdate = useCallback(
+    (item: LibraryItem) =>
       installMutate({
         appId: item.app_id,
         gameName: item.name,
         action: "update",
         preferredSourceId: item.source_id || null,
         dlcIds: item.installed_dlc_ids,
-      });
-    },
+      }),
     [installMutate],
   );
 
-  const handleQuickExport = useCallback(
+  const quickExport = useCallback(
     (appId: number) => openExportWizard([appId]),
     [openExportWizard],
   );
 
   const exitBatchMode = useCallback(() => {
     setBatchMode(false);
-    setCheckedSet(new Set());
+    setCheckedIds(new Set());
   }, []);
 
-  const handleBatchUpdate = () => {
-    const selected = libraryItems.filter((i) => checkedSet.has(i.app_id));
-    if (selected.length === 0) return;
-    batchInstall.mutate({
-      action: "update",
-      items: selected.map((i) => ({
-        app_id: i.app_id,
-        game_name: i.name,
-        preferred_source_id: i.source_id || null,
-        dlc_ids: i.installed_dlc_ids,
-      })),
-    });
-    exitBatchMode();
-  };
+  const buildItemProps = (item: LibraryItem): LibraryItemProps => ({
+    item,
+    selected: item.app_id === selectedAppId,
+    batchMode,
+    checked: checkedIds.has(item.app_id),
+    onSelect: selectGame,
+    onPrefetch: prefetchDetail,
+    onToggleCheck: toggleChecked,
+    onQuickUpdate: quickUpdate,
+    onQuickExport: quickExport,
+  });
 
-  const handleBatchUninstall = () => {
-    if (checkedSet.size === 0) return;
-    const targets = Array.from(checkedSet);
-    modals.openConfirmModal({
-      title: `${t.libBatchUninstallTitle} (${targets.length})`,
-      children: <Text size="sm">{t.libBatchUninstallBody}</Text>,
-      labels: { confirm: t.inspConfirmRemove, cancel: t.inspCancel },
-      confirmProps: { color: "red" },
-      onConfirm: () => {
-        batchUninstall.mutate(targets, { onSuccess: exitBatchMode });
-      },
-    });
-  };
+  const displayedBatchCount = batchMode ? checkedIds.size : lastBatchCount;
+
+  const renderViewOption = (
+    value: LibraryViewMode,
+    label: string,
+    Icon: typeof IconLayoutGrid,
+  ) => ({
+    value,
+    label: (
+      <M.Tooltip label={label}>
+        <Row gap={4}>
+          <AppIcon icon={Icon} />
+          <M.VisuallyHidden>{label}</M.VisuallyHidden>
+        </Row>
+      </M.Tooltip>
+    ),
+  });
 
   return (
-    <Stack h="100%" gap="md" pt="md" px="md" pb={0}>
-      <PageHeader
-        icon={<IconBooks size={18} color={iconColor("blue")} />}
-        color="blue"
-        title={t.navLibrary}
-        subtitle={t.libSubtitle}
-        badge={
-          <Group gap="xs" wrap="nowrap">
-            <Badge variant="outline" color="brand" aria-live="polite">
-              {visibleItems.length} {t.libCountSuffix}
-            </Badge>
-            {isFetching && libraryItems.length > 0 ? (
-              <Loader size="xs" color="brand" />
-            ) : null}
-          </Group>
-        }
-        actions={
-          libraryItems.length > 0 ? (
-            <Button
+    <PageFrame
+      icon={IconBooks}
+      color="blue"
+      title={t.navLibrary}
+      subtitle={t.libSubtitle}
+      scrollRef={scrollRef}
+      badge={
+        <Row>
+          <M.Badge variant="outline" color="brand" aria-live="polite">
+            {visibleGames.length} {t.libCountSuffix}
+          </M.Badge>
+          {isFetching && library.length > 0 && (
+            <M.Loader size="xs" color="brand" />
+          )}
+        </Row>
+      }
+      actions={
+        library.length > 0 && (
+          <ActionButton
+            size="sm"
+            variant={batchMode ? "filled" : "default"}
+            icon={IconChecklist}
+            onClick={() => (batchMode ? exitBatchMode() : setBatchMode(true))}
+          >
+            {batchMode ? t.libBatchExit : t.libBatchMode}
+          </ActionButton>
+        )
+      }
+      top={
+        <M.Group gap="xs" align="center" wrap="wrap">
+          <SearchInput
+            inputRef={searchInputRef}
+            value={query}
+            onChange={setQuery}
+            placeholder={t.libSearchPlaceholder}
+            aria-label={t.libSearchPlaceholder}
+            style={{ flex: "1 1 220px", minWidth: 180 }}
+          />
+          <M.Group gap="xs" align="center" wrap="wrap" className="no-shrink">
+            <M.SegmentedControl
               size="sm"
-              variant={batchMode ? "filled" : "default"}
-              leftSection={<IconChecklist size={15} aria-hidden="true" />}
-              onClick={() => (batchMode ? exitBatchMode() : setBatchMode(true))}
-            >
-              {batchMode ? t.libBatchExit : t.libBatchMode}
-            </Button>
-          ) : null
-        }
-      />
-
-      <div className={classes.toolbar}>
-        <TextInput
-          ref={searchInputRef}
-          className={classes.searchInput}
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-          placeholder={t.libSearchPlaceholder}
-          aria-label={t.libSearchPlaceholder}
-          leftSection={<IconSearch size={16} aria-hidden="true" />}
-          rightSection={
-            query ? (
-              <CloseButton
-                size="sm"
-                aria-label={t.ariaClearSearch}
-                onClick={() => setQuery("")}
-              />
-            ) : null
+              aria-label={t.ariaLibraryFilter}
+              value={filterBy}
+              onChange={(value) => setFilterBy(value as LibraryFilterKey)}
+              data={[
+                { label: t.libFilterAll, value: "all" },
+                { label: t.libFilterWithDlc, value: "with_dlc" },
+              ]}
+            />
+            <M.Select
+              w={128}
+              aria-label={t.ariaLibrarySort}
+              value={sortBy}
+              onChange={(value) =>
+                setSortBy((value as LibrarySortKey) ?? "name")
+              }
+              data={[
+                { label: t.libSortName, value: "name" },
+                { label: t.libSortAppId, value: "appid" },
+                { label: t.libSortDlc, value: "dlc" },
+              ]}
+            />
+            <M.SegmentedControl
+              size="sm"
+              aria-label={t.ariaLibraryView}
+              value={viewMode}
+              onChange={(value) => setViewMode(value as LibraryViewMode)}
+              data={[
+                renderViewOption("grid", t.libViewGrid, IconLayoutGrid),
+                renderViewOption("list", t.libViewList, IconList),
+              ]}
+            />
+          </M.Group>
+        </M.Group>
+      }
+      footer={
+        <M.ActionBar
+          opened={batchMode}
+          onClose={exitBatchMode}
+          closeOnEscape
+          shadow="md"
+          position={{
+            bottom: 52,
+            left: isCompact ? 0 : 244,
+            right:
+              !useInspectorDrawer && inspectorOpen && selectedAppId !== null
+                ? 380
+                : 0,
+          }}
+          aria-label={t.libBatchMode}
+          announcement={`${displayedBatchCount} ${t.libBatchSelected}`}
+        >
+          <M.Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
+            {displayedBatchCount} {t.libBatchSelected}
+          </M.Text>
+          <ActionButton
+            secondary
+            size="compact-sm"
+            onClick={() =>
+              setCheckedIds(new Set(visibleGames.map((item) => item.app_id)))
+            }
+          >
+            {t.libBatchSelectAll}
+          </ActionButton>
+          <M.ActionBar.Divider />
+          <ActionButton
+            secondary
+            size="compact-sm"
+            icon={IconRefresh}
+            iconSize={14}
+            disabled={!checkedIds.size}
+            loading={batchInstall.isPending}
+            onClick={() => {
+              const items = library
+                .filter((item) => checkedIds.has(item.app_id))
+                .map((item) => ({
+                  app_id: item.app_id,
+                  game_name: item.name,
+                  preferred_source_id: item.source_id || null,
+                  dlc_ids: item.installed_dlc_ids,
+                }));
+              if (!items.length) return;
+              batchInstall.mutate({ action: "update", items });
+              exitBatchMode();
+            }}
+          >
+            {t.libBatchUpdate}
+          </ActionButton>
+          <ActionButton
+            secondary
+            size="compact-sm"
+            icon={IconFileZip}
+            iconSize={14}
+            disabled={!checkedIds.size}
+            onClick={() => openExportWizard([...checkedIds])}
+          >
+            {t.libBatchExport}
+          </ActionButton>
+          <ActionButton
+            secondary
+            size="compact-sm"
+            c="red"
+            icon={IconTrash}
+            iconSize={14}
+            disabled={!checkedIds.size}
+            loading={batchUninstall.isPending}
+            onClick={() => {
+              const ids = [...checkedIds];
+              if (!ids.length) return;
+              openConfirmModal({
+                title: `${t.libBatchUninstallTitle} (${ids.length})`,
+                message: t.libBatchUninstallBody,
+                confirmLabel: t.inspConfirmRemove,
+                cancelLabel: t.inspCancel,
+                confirmColor: "red",
+                onConfirm: () =>
+                  batchUninstall.mutate(ids, { onSuccess: exitBatchMode }),
+              });
+            }}
+          >
+            {t.libBatchUninstall}
+          </ActionButton>
+          <M.ActionBar.CloseButton aria-label={t.libBatchExit} />
+        </M.ActionBar>
+      }
+    >
+      {isLoading && !library.length ? (
+        viewMode === "grid" ? (
+          <CoverCardSkeletonGrid count={8} />
+        ) : (
+          <M.Stack gap="xs" pb="md" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5].map((index) => (
+              <M.Paper key={index} withBorder p="xs">
+                <Split gap="sm">
+                  <Row gap="sm" flex={1}>
+                    <M.Skeleton h={40} w={86} radius={4} />
+                    <M.Stack gap={6} flex={1}>
+                      <M.Skeleton h={14} w="45%" />
+                      <M.Skeleton h={10} w="25%" />
+                    </M.Stack>
+                  </Row>
+                  <M.Skeleton h={18} w={96} />
+                </Split>
+              </M.Paper>
+            ))}
+          </M.Stack>
+        )
+      ) : !library.length ? (
+        <EmptyState
+          icon={IconPackageOff}
+          color="blue"
+          title={t.libEmptyTitle}
+          description={t.libEmptyDesc}
+          actions={
+            <>
+              <ActionButton
+                icon={IconCompass}
+                onClick={() => setActivePage("discover")}
+              >
+                {t.libGoDiscover}
+              </ActionButton>
+              <ActionButton
+                secondary
+                icon={IconFileImport}
+                onClick={() => openImportWizard()}
+              >
+                {t.actionImport}
+              </ActionButton>
+            </>
           }
         />
-        <div className={classes.toolbarControls}>
-          <SegmentedControl
-            size="sm"
-            aria-label={t.ariaLibraryFilter}
-            value={filterBy}
-            onChange={(v) => setFilterBy(v as LibraryFilterKey)}
-            data={[
-              { label: t.libFilterAll, value: "all" },
-              { label: t.libFilterWithDlc, value: "with_dlc" },
-            ]}
-          />
-          <Select
-            w={128}
-            aria-label={t.ariaLibrarySort}
-            value={sortBy}
-            onChange={(v) => setSortBy((v as LibrarySortKey) ?? "name")}
-            data={[
-              { label: t.libSortName, value: "name" },
-              { label: t.libSortAppId, value: "appid" },
-              { label: t.libSortDlc, value: "dlc" },
-            ]}
-          />
-          <SegmentedControl
-            size="sm"
-            aria-label={t.ariaLibraryView}
-            value={viewMode}
-            onChange={(v) => setViewMode(v as LibraryViewMode)}
-            data={[
-              {
-                value: "grid",
-                label: (
-                  <Tooltip label={t.libViewGrid}>
-                    <Group gap={4} wrap="nowrap">
-                      <IconLayoutGrid size={15} aria-hidden="true" />
-                      <VisuallyHidden>{t.libViewGrid}</VisuallyHidden>
-                    </Group>
-                  </Tooltip>
-                ),
-              },
-              {
-                value: "list",
-                label: (
-                  <Tooltip label={t.libViewList}>
-                    <Group gap={4} wrap="nowrap">
-                      <IconList size={15} aria-hidden="true" />
-                      <VisuallyHidden>{t.libViewList}</VisuallyHidden>
-                    </Group>
-                  </Tooltip>
-                ),
-              },
-            ]}
-          />
-        </div>
-      </div>
-
-      <SmoothScrollArea viewportRef={scrollViewportRef} flex={1} mih={0}>
-        {isLoading && libraryItems.length === 0 ? (
-          <LibrarySkeleton viewMode={viewMode} />
-        ) : libraryItems.length === 0 ? (
-          <EmptyState
-            icon={<IconPackageOff size={26} color={iconColor("blue")} />}
-            title={t.libEmptyTitle}
-            description={t.libEmptyDesc}
-            actions={
-              <>
-                <Button
-                  leftSection={<IconCompass size={16} aria-hidden="true" />}
-                  onClick={() => setActivePage("discover")}
-                >
-                  {t.libGoDiscover}
-                </Button>
-                <Button
-                  variant="default"
-                  leftSection={<IconFileImport size={16} aria-hidden="true" />}
-                  onClick={() => openImportWizard()}
-                >
-                  {t.actionImport}
-                </Button>
-              </>
-            }
-          />
-        ) : visibleItems.length === 0 ? (
-          <EmptyState
-            icon={<IconSearch size={24} color={iconColor("blue")} />}
-            title={t.libNoMatch}
-            actions={
-              hasFilters ? (
-                <Button
-                  variant="default"
-                  leftSection={<IconRotate2 size={15} aria-hidden="true" />}
-                  onClick={() => {
-                    setQuery("");
-                    setFilterBy("all");
-                  }}
-                >
-                  {t.libResetFilters}
-                </Button>
-              ) : null
-            }
-          />
-        ) : viewMode === "grid" ? (
-          <VirtualizedLibraryGrid
-            scrollRef={scrollViewportRef}
-            items={visibleItems}
-            selectedAppId={selectedAppId}
-            batchMode={batchMode}
-            checkedSet={checkedSet}
-            onSelect={handleSelectGame}
-            onPrefetch={prefetchDetail}
-            onToggleCheck={handleToggleCheck}
-            onQuickUpdate={handleQuickUpdate}
-            onQuickExport={handleQuickExport}
-          />
-        ) : (
-          <VirtualizedLibraryList
-            scrollRef={scrollViewportRef}
-            items={visibleItems}
-            selectedAppId={selectedAppId}
-            batchMode={batchMode}
-            checkedSet={checkedSet}
-            onSelect={handleSelectGame}
-            onPrefetch={prefetchDetail}
-            onToggleCheck={handleToggleCheck}
-            onQuickUpdate={handleQuickUpdate}
-            onQuickExport={handleQuickExport}
-          />
-        )}
-      </SmoothScrollArea>
-
-      <ActionBar
-        opened={batchMode}
-        onClose={exitBatchMode}
-        closeOnEscape
-        shadow="md"
-        position={{
-          bottom: 52,
-          left: isCompact ? 0 : 244,
-          right: showDesktopAside ? 380 : 0,
-        }}
-        aria-label={t.libBatchMode}
-        announcement={`${displayedCheckedCount} ${t.libBatchSelected}`}
-      >
-        <Text size="sm" fw={500} className={classes.actionBarText}>
-          {displayedCheckedCount} {t.libBatchSelected}
-        </Text>
-        <Button
-          size="compact-sm"
-          variant="default"
-          onClick={() =>
-            setCheckedSet(new Set(visibleItems.map((i) => i.app_id)))
+      ) : !visibleGames.length ? (
+        <EmptyState
+          icon={IconSearch}
+          color="blue"
+          title={t.libNoMatch}
+          actions={
+            (query.trim() || filterBy !== "all") && (
+              <ActionButton
+                secondary
+                icon={IconRotate2}
+                onClick={() => {
+                  setQuery("");
+                  setFilterBy("all");
+                }}
+              >
+                {t.libResetFilters}
+              </ActionButton>
+            )
           }
-        >
-          {t.libBatchSelectAll}
-        </Button>
-        <ActionBar.Divider />
-        <Button
-          size="compact-sm"
-          variant="default"
-          disabled={checkedSet.size === 0}
-          loading={batchInstall.isPending}
-          leftSection={<IconRefresh size={14} aria-hidden="true" />}
-          onClick={handleBatchUpdate}
-        >
-          {t.libBatchUpdate}
-        </Button>
-        <Button
-          size="compact-sm"
-          variant="default"
-          disabled={checkedSet.size === 0}
-          leftSection={<IconFileZip size={14} aria-hidden="true" />}
-          onClick={() => openExportWizard(Array.from(checkedSet))}
-        >
-          {t.libBatchExport}
-        </Button>
-        <Button
-          size="compact-sm"
-          variant="default"
-          c="red"
-          disabled={checkedSet.size === 0}
-          loading={batchUninstall.isPending}
-          leftSection={<IconTrash size={14} aria-hidden="true" />}
-          onClick={handleBatchUninstall}
-        >
-          {t.libBatchUninstall}
-        </Button>
-        <ActionBar.CloseButton aria-label={t.libBatchExit} />
-      </ActionBar>
-    </Stack>
+        />
+      ) : viewMode === "grid" ? (
+        !shouldVirtualize ? (
+          <M.SimpleGrid
+            cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
+            spacing="sm"
+            px={2}
+            pt={6}
+            pb={batchMode ? 88 : "md"}
+          >
+            {visibleGames.map((item) => (
+              <GameCard key={item.app_id} {...buildItemProps(item)} />
+            ))}
+          </M.SimpleGrid>
+        ) : (
+          <VirtualList
+            key={`g-${columns}-${estimatedRowHeight}`}
+            items={rows}
+            scrollRef={scrollRef}
+            estimateSize={estimatedRowHeight}
+            overscan={2}
+            paddingStart={6}
+            paddingEnd={batchMode ? 88 : 24}
+            mb="var(--mantine-spacing-lg)"
+            rowStyle={{
+              paddingInline: 2,
+              paddingBottom: "var(--mantine-spacing-sm)",
+            }}
+            getKey={(_, rowIndex) => rowIndex}
+            renderItem={(rowItems) => (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  gap: "var(--mantine-spacing-sm)",
+                }}
+              >
+                {rowItems.map((item) => (
+                  <GameCard key={item.app_id} {...buildItemProps(item)} />
+                ))}
+              </div>
+            )}
+          />
+        )
+      ) : (
+        <VirtualList
+          items={visibleGames}
+          scrollRef={scrollRef}
+          estimateSize={74}
+          overscan={2}
+          paddingStart={6}
+          paddingEnd={batchMode ? 88 : 24}
+          measure
+          mb="var(--mantine-spacing-lg)"
+          rowStyle={{
+            paddingInline: 2,
+            paddingBottom: "var(--mantine-spacing-sm)",
+          }}
+          getKey={(item) => item.app_id}
+          renderItem={(item) => <GameRow {...buildItemProps(item)} />}
+        />
+      )}
+    </PageFrame>
   );
 }

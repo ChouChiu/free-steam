@@ -5,40 +5,41 @@ import { tasksKeys, upsertTaskInList } from "@features/tasks/renderer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-/**
- * Bridges Electron main-process incremental events into TanStack Query cache.
- */
-export function useDesktopEvents() {
+const LIBRARY_INVALIDATION_KEYS = [
+  libraryKeys.library,
+  backendsKeys.backends,
+  backendsKeys.steamEnv,
+  settingsKeys.healthReport,
+];
+
+export function useDesktopEvents(): void {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const unlisteners = [
-      window.api.events.onTaskUpdated((task) => {
+    const events = window.api.events;
+    const unsubscribers = [
+      events.onTaskUpdated((updatedTask) =>
         queryClient.setQueryData(
           tasksKeys.tasks,
-          (prev: (typeof task)[] | undefined) => upsertTaskInList(prev, task),
-        );
+          (prev: (typeof updatedTask)[] | undefined) =>
+            upsertTaskInList(prev, updatedTask),
+        ),
+      ),
+      events.onTasksCleared((remaining) =>
+        queryClient.setQueryData(tasksKeys.tasks, remaining),
+      ),
+      events.onLibraryUpdated(() => {
+        for (const queryKey of LIBRARY_INVALIDATION_KEYS) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
       }),
-      window.api.events.onTasksCleared((remaining) => {
-        queryClient.setQueryData(tasksKeys.tasks, remaining);
-      }),
-      window.api.events.onLibraryUpdated(() => {
-        void queryClient.invalidateQueries({ queryKey: libraryKeys.library });
-        void queryClient.invalidateQueries({ queryKey: backendsKeys.backends });
-        void queryClient.invalidateQueries({ queryKey: backendsKeys.steamEnv });
-        void queryClient.invalidateQueries({
-          queryKey: settingsKeys.healthReport,
-        });
-      }),
+      events.onMemoryTrim?.(() =>
+        queryClient.removeQueries({ type: "inactive" }),
+      ),
     ];
 
-    const unsubTrim = window.api.events.onMemoryTrim?.(() => {
-      queryClient.removeQueries({ type: "inactive" });
-    });
-    if (unsubTrim) unlisteners.push(unsubTrim);
-
     return () => {
-      for (const fn of unlisteners) fn();
+      for (const unsubscribe of unsubscribers) unsubscribe?.();
     };
   }, [queryClient]);
 }

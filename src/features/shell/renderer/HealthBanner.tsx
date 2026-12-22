@@ -1,66 +1,56 @@
 import { useHealthReportQuery } from "@features/settings/renderer";
+import * as M from "@mantine/core";
 import {
-  Alert,
-  Button,
-  CloseButton,
-  Collapse,
-  Group,
-  Text,
-} from "@mantine/core";
+  ActionButton,
+  AppIcon,
+  Row,
+  Split,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import type { HealthIssue } from "@shared/types/index.ts";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { useShellStore } from "./store";
-
-interface BannerSnapshot {
-  first: HealthIssue;
-  total: number;
-}
+import { useShellStore } from ".";
 
 export function HealthBanner() {
   const t = useI18n();
-  const { data: healthReport } = useHealthReportQuery();
-  const activePage = useShellStore((s) => s.activePage);
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<BannerSnapshot | null>(null);
+  const issues = useHealthReportQuery().data?.issues ?? [];
+  const { activePage, setActivePage } = useShellStore();
 
-  const issues = healthReport?.issues ?? [];
-  const issueKey = issues.map((i) => `${i.kind}:${i.detail}`).join("|");
-  const first = issues[0] ?? null;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<{
+    issue: HealthIssue;
+    total: number;
+  } | null>(null);
+
+  const issueSignature = issues
+    .map((issue) => `${issue.kind}:${issue.detail}`)
+    .join("|");
+  const primaryIssue = issues[0] ?? null;
   const visible =
-    first !== null &&
-    dismissedKey !== issueKey &&
-    activePage !== first.target_page;
+    primaryIssue !== null &&
+    dismissedKey !== issueSignature &&
+    activePage !== primaryIssue.target_page;
 
   useEffect(() => {
-    if (visible && first) {
-      setSnapshot({ first, total: issues.length });
+    if (visible && primaryIssue) {
+      setSnapshot({ issue: primaryIssue, total: issues.length });
     }
-  }, [visible, first, issues.length]);
+  }, [visible, primaryIssue, issues.length]);
 
-  const shown = visible && first ? { first, total: issues.length } : snapshot;
-
-  const labelFor = (issue: HealthIssue): string => {
-    switch (issue.kind) {
-      case "steam_not_found":
-        return t.healthSteamMissing;
-      case "backend_not_ready":
-        return `${t.healthBackendNotReady}: ${issue.detail}`;
-      case "no_enabled_sources":
-        return t.healthNoSources;
-    }
-  };
+  const displayed =
+    visible && primaryIssue
+      ? { issue: primaryIssue, total: issues.length }
+      : snapshot;
 
   return (
-    <Collapse
+    <M.Collapse
       expanded={visible}
       transitionDuration={200}
       transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
     >
-      {shown ? (
-        <Alert
+      {displayed && (
+        <M.Alert
           role="status"
           aria-live="polite"
           variant="outline"
@@ -68,30 +58,34 @@ export function HealthBanner() {
           radius={0}
           py="xs"
           px="md"
-          icon={<IconAlertTriangle size={16} aria-hidden="true" />}
+          icon={<AppIcon icon={IconAlertTriangle} size={16} />}
         >
-          <Group justify="space-between" wrap="nowrap">
-            <Text size="xs" fw={500} lineClamp={1}>
-              {labelFor(shown.first)}
-              {shown.total > 1 ? ` (+${shown.total - 1})` : ""}
-            </Text>
-            <Group gap="xs" wrap="nowrap">
-              <Button
+          <Split>
+            <M.Text size="xs" fw={500} lineClamp={1}>
+              {displayed.issue.kind === "steam_not_found"
+                ? t.healthSteamMissing
+                : displayed.issue.kind === "no_enabled_sources"
+                  ? t.healthNoSources
+                  : `${t.healthBackendNotReady}: ${displayed.issue.detail}`}
+              {displayed.total > 1 ? ` (+${displayed.total - 1})` : ""}
+            </M.Text>
+            <Row>
+              <ActionButton
+                secondary
                 size="compact-xs"
-                variant="default"
-                onClick={() => setActivePage(shown.first.target_page)}
+                onClick={() => setActivePage(displayed.issue.target_page)}
               >
                 {t.healthGoFix}
-              </Button>
-              <CloseButton
+              </ActionButton>
+              <M.CloseButton
                 size="sm"
                 aria-label={t.healthDismiss}
-                onClick={() => setDismissedKey(issueKey)}
+                onClick={() => setDismissedKey(issueSignature)}
               />
-            </Group>
-          </Group>
-        </Alert>
-      ) : null}
-    </Collapse>
+            </Row>
+          </Split>
+        </M.Alert>
+      )}
+    </M.Collapse>
   );
 }

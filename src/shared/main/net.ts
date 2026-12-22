@@ -1,36 +1,32 @@
 import type { Dispatcher } from "undici";
 import type { AppConfig } from "../types/index.ts";
-import { AppError } from "./error.ts";
+import endpoints from "./endpoints.json";
+import { AppError, formatError } from "./error.ts";
 
 let undiciPromise: Promise<typeof import("undici")> | null = null;
 let fetchSocksPromise: Promise<typeof import("fetch-socks")> | null = null;
-
-function loadUndici(): Promise<typeof import("undici")> {
-  if (!undiciPromise) undiciPromise = import("undici");
-  return undiciPromise;
-}
-
-function loadFetchSocks(): Promise<typeof import("fetch-socks")> {
-  if (!fetchSocksPromise) fetchSocksPromise = import("fetch-socks");
-  return fetchSocksPromise;
-}
+const loadUndici = () => (undiciPromise ??= import("undici"));
+const loadFetchSocks = () => (fetchSocksPromise ??= import("fetch-socks"));
 
 declare const __APP_VERSION__: string | undefined;
-
 export const APP_VERSION =
   typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.2.0";
-
 export const DEFAULT_USER_AGENT = `FreeSteam/${APP_VERSION} (+https://github.com/free-steam)`;
 
-export const DEFAULT_GITHUB_MIRRORS: readonly string[] = [
-  "https://gh-proxy.org/",
-  "https://ghfast.top/",
-  "https://gh-proxy.com/",
-];
+export const DEFAULT_GITHUB_MIRRORS: readonly string[] =
+  endpoints.githubMirrors;
 
-const DEFAULT_TIMEOUT_MS = 20_000;
-const RESILIENT_CANDIDATE_TIMEOUT_MS = 10_000;
-const MIRROR_HEDGE_DELAY_MS = 350;
+const GITHUB_DOWNLOAD_PREFIXES: readonly string[] =
+  endpoints.githubDownloadPrefixes;
+
+const POOL_OPTIONS = {
+  connect: { timeout: 10_000 },
+  keepAliveTimeout: 30_000,
+  keepAliveMaxTimeout: 60_000,
+  headersTimeout: 15_000,
+  bodyTimeout: 30_000,
+  connections: 16,
+};
 
 let preferredMirrorPrefix: string | null = null;
 
@@ -42,15 +38,13 @@ export interface HttpFetchOptions {
 }
 
 export async function drainResponse(
-  resp: Response | null | undefined,
+  response: Response | null | undefined,
 ): Promise<void> {
-  if (!resp?.body) return;
-  await resp.body.cancel().catch(() => {});
+  await response?.body?.cancel().catch(() => {});
 }
 
 export function validateExternalUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  const parsed = new URL(trimmed);
+  const parsed = new URL(rawUrl.trim());
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw AppError.config(
       `Unsupported external URL protocol: ${parsed.protocol}`,
@@ -60,9 +54,9 @@ export function validateExternalUrl(rawUrl: string): string {
 }
 
 export class HttpClientPool {
-  private cachedProxy: string | null | undefined = undefined;
-  private dispatcher: Dispatcher | null = null;
-  private pendingProxy: string | null | undefined = undefined;
+  private activeProxyKey: string | null | undefined;
+  private activeDispatcher: Dispatcher | null = null;
+  private pendingProxyKey: string | null | undefined;
   private pendingDispatcher: Promise<Dispatcher> | null = null;
   private generation = 0;
 
@@ -70,196 +64,143 @@ export class HttpClientPool {
     proxyUrl: string | null | undefined,
   ): Promise<Dispatcher> {
     const proxyKey = proxyUrl?.trim() || null;
-    if (this.dispatcher && this.cachedProxy === proxyKey) {
-      return this.dispatcher;
+    if (this.activeDispatcher && this.activeProxyKey === proxyKey) {
+      return this.activeDispatcher;
     }
-    if (this.pendingDispatcher && this.pendingProxy === proxyKey) {
+    if (this.pendingDispatcher && this.pendingProxyKey === proxyKey) {
       return this.pendingDispatcher;
     }
 
-    const gen = ++this.generation;
-    this.pendingProxy = proxyKey;
-    const promise = buildDispatcher(proxyKey).then(
-      (next) => {
-        if (gen !== this.generation) {
-          if (typeof next.close === "function") {
-            void next.close().catch(() => {});
-          }
-          return next;
+    const requestGen = ++this.generation;
+    this.pendingProxyKey = proxyKey;
+
+    const creation = buildDispatcher(proxyKey).then(
+      (dispatcher) => {
+        if (requestGen !== this.generation) {
+          void dispatcher.close?.().catch(() => {});
+          return dispatcher;
         }
-        const old = this.dispatcher;
-        this.cachedProxy = proxyKey;
-        this.dispatcher = next;
-        this.pendingProxy = undefined;
+        void this.activeDispatcher?.close?.().catch(() => {});
+        this.activeProxyKey = proxyKey;
+        this.activeDispatcher = dispatcher;
+        this.pendingProxyKey = undefined;
         this.pendingDispatcher = null;
-        if (old && typeof old.close === "function") {
-          void old.close().catch(() => {});
-        }
-        return next;
+        return dispatcher;
       },
-      (err) => {
-        if (this.pendingDispatcher === promise) {
-          this.pendingProxy = undefined;
+      (error) => {
+        if (this.pendingDispatcher === creation) {
+          this.pendingProxyKey = undefined;
           this.pendingDispatcher = null;
         }
-        throw err;
+        throw error;
       },
     );
-    this.pendingDispatcher = promise;
-    return promise;
+
+    this.pendingDispatcher = creation;
+    return creation;
   }
 
-  getDispatcher(cfg: Pick<AppConfig, "proxy_url">): Promise<Dispatcher> {
-    return this.getDispatcherByProxy(cfg.proxy_url);
-  }
+  getDispatcher = (config: Pick<AppConfig, "proxy_url">) =>
+    this.getDispatcherByProxy(config.proxy_url);
 
-  invalidate(): void {
-    this.generation += 1;
-    const old = this.dispatcher;
-    this.cachedProxy = undefined;
-    this.dispatcher = null;
-    this.pendingProxy = undefined;
+  private reset(destroyImmediately: boolean): void {
+    this.generation++;
+    const previous = this.activeDispatcher;
+    this.activeProxyKey = undefined;
+    this.pendingProxyKey = undefined;
+    this.activeDispatcher = null;
     this.pendingDispatcher = null;
-    if (old && typeof old.close === "function") {
-      void old.close().catch(() => {});
-    }
+    void (
+      destroyImmediately ? previous?.destroy?.() : previous?.close?.()
+    )?.catch(() => {});
   }
 
-  dispose(): void {
-    this.generation += 1;
-    const old = this.dispatcher;
-    this.cachedProxy = undefined;
-    this.dispatcher = null;
-    this.pendingProxy = undefined;
-    this.pendingDispatcher = null;
-    if (old && typeof old.destroy === "function") {
-      void old.destroy().catch(() => {});
-    }
-  }
+  invalidate = () => this.reset(false);
+  dispose = () => this.reset(true);
 
   async requestWithProxy(
     url: string,
     proxyUrl: string | null | undefined,
     options: HttpFetchOptions = {},
   ): Promise<Response> {
-    const [dispatcher, { fetch: undiciFetch }] = await Promise.all([
+    const [dispatcher, { fetch }] = await Promise.all([
       this.getDispatcherByProxy(proxyUrl),
       loadUndici(),
     ]);
-    const timeoutSignal = AbortSignal.timeout(
-      options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    );
+    const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 20_000);
     const signal = options.signal
       ? AbortSignal.any([options.signal, timeoutSignal])
       : timeoutSignal;
 
     try {
-      const resp = await undiciFetch(url, {
+      return (await fetch(url, {
         method: options.method ?? "GET",
-        headers: {
-          "User-Agent": DEFAULT_USER_AGENT,
-          ...(options.headers ?? {}),
-        },
+        headers: { "User-Agent": DEFAULT_USER_AGENT, ...options.headers },
         dispatcher,
         signal,
         redirect: "follow",
-      });
-      return resp as unknown as Response;
-    } catch (err) {
-      throw AppError.http(err instanceof Error ? err.message : String(err));
+      })) as unknown as Response;
+    } catch (error) {
+      throw AppError.http(formatError(error));
     }
   }
 
-  async request(
+  request = (
     url: string,
-    cfg: Pick<AppConfig, "proxy_url">,
+    config: Pick<AppConfig, "proxy_url">,
     options: HttpFetchOptions = {},
-  ): Promise<Response> {
-    return this.requestWithProxy(url, cfg.proxy_url, options);
-  }
+  ) => this.requestWithProxy(url, config.proxy_url, options);
 }
 
-async function buildDispatcher(proxyStr: string | null): Promise<Dispatcher> {
-  if (!proxyStr) {
-    const { Agent } = await loadUndici();
-    return new Agent({
-      connect: { timeout: 10_000 },
-      keepAliveTimeout: 30_000,
-      keepAliveMaxTimeout: 60_000,
-      headersTimeout: 15_000,
-      bodyTimeout: 30_000,
-      connections: 16,
-      allowH2: true,
-    });
+async function buildDispatcher(proxyUrl: string | null): Promise<Dispatcher> {
+  if (!proxyUrl) {
+    return new (await loadUndici()).Agent({ ...POOL_OPTIONS, allowH2: true });
   }
-
   let parsed: URL;
   try {
-    parsed = new URL(proxyStr);
-  } catch (err) {
+    parsed = new URL(proxyUrl);
+  } catch (error) {
     throw AppError.config(
-      `Invalid proxy URL '${proxyStr}': ${err instanceof Error ? err.message : String(err)}`,
+      `Invalid proxy URL '${proxyUrl}': ${formatError(error)}`,
     );
   }
 
   const protocol = parsed.protocol.toLowerCase();
-  if (
-    protocol === "socks5:" ||
-    protocol === "socks5h:" ||
-    protocol === "socks4:" ||
-    protocol === "socks4a:"
-  ) {
+  if (/^socks[45][ah]?:$/.test(protocol)) {
     const { socksDispatcher } = await loadFetchSocks();
-    const userId = parsed.username
-      ? decodeURIComponent(parsed.username)
-      : undefined;
-    const password = parsed.password
-      ? decodeURIComponent(parsed.password)
-      : undefined;
     return socksDispatcher(
       {
         type: protocol.startsWith("socks4") ? 4 : 5,
         host: parsed.hostname,
         port: parsed.port ? Number(parsed.port) : 1080,
-        ...(userId ? { userId } : {}),
-        ...(password ? { password } : {}),
+        ...(parsed.username && { userId: decodeURIComponent(parsed.username) }),
+        ...(parsed.password && {
+          password: decodeURIComponent(parsed.password),
+        }),
       },
       {
-        connect: { timeout: 10_000 },
-        keepAliveTimeout: 30_000,
-        connections: 16,
+        connect: POOL_OPTIONS.connect,
+        keepAliveTimeout: POOL_OPTIONS.keepAliveTimeout,
+        connections: POOL_OPTIONS.connections,
       },
     ) as unknown as Dispatcher;
   }
 
   if (protocol === "http:" || protocol === "https:") {
-    const { ProxyAgent } = await loadUndici();
-    return new ProxyAgent({
-      uri: proxyStr,
-      connect: { timeout: 10_000 },
-      keepAliveTimeout: 30_000,
-      keepAliveMaxTimeout: 60_000,
-      headersTimeout: 15_000,
-      bodyTimeout: 30_000,
-      connections: 16,
+    return new (await loadUndici()).ProxyAgent({
+      uri: proxyUrl,
+      ...POOL_OPTIONS,
     });
   }
 
   throw AppError.config(`Unsupported proxy protocol '${parsed.protocol}'`);
 }
 
-export function isOfficialGithubUrl(url: string): boolean {
-  return url.startsWith("https://api.github.com/") || isGithubDownloadUrl(url);
-}
+export const isGithubDownloadUrl = (url: string) =>
+  GITHUB_DOWNLOAD_PREFIXES.some((prefix) => url.startsWith(prefix));
 
-export function isGithubDownloadUrl(url: string): boolean {
-  return (
-    url.startsWith("https://raw.githubusercontent.com/") ||
-    url.startsWith("https://github.com/") ||
-    url.startsWith("https://codeload.github.com/") ||
-    url.startsWith("https://objects.githubusercontent.com/")
-  );
-}
+export const isOfficialGithubUrl = (url: string) =>
+  url.startsWith("https://api.github.com/") || isGithubDownloadUrl(url);
 
 function normalizeMirrorPrefix(mirror: string): string {
   const trimmed = mirror.trim();
@@ -270,9 +211,9 @@ export function rewriteGithubUrl(
   url: string,
   mirror: string | null | undefined,
 ): string {
-  const mirrorRaw = mirror?.trim();
-  if (!mirrorRaw || !isGithubDownloadUrl(url)) return url;
-  return `${normalizeMirrorPrefix(mirrorRaw)}${url}`;
+  return mirror?.trim() && isGithubDownloadUrl(url)
+    ? `${normalizeMirrorPrefix(mirror)}${url}`
+    : url;
 }
 
 export function githubCandidateUrls(
@@ -280,195 +221,212 @@ export function githubCandidateUrls(
   userMirror: string | null | undefined,
 ): string[] {
   if (!isGithubDownloadUrl(url)) return [url];
-
-  const candidates: string[] = [];
-  const pushUnique = (item: string) => {
-    if (!candidates.includes(item)) candidates.push(item);
-  };
-
   const userPrefix = userMirror?.trim()
     ? normalizeMirrorPrefix(userMirror)
     : null;
-
-  if (userPrefix) {
-    pushUnique(`${userPrefix}${url}`);
-    if (preferredMirrorPrefix) pushUnique(`${preferredMirrorPrefix}${url}`);
-    for (const mirror of DEFAULT_GITHUB_MIRRORS) {
-      pushUnique(`${mirror}${url}`);
-    }
-    pushUnique(url);
-  } else {
-    pushUnique(url);
-    if (preferredMirrorPrefix) pushUnique(`${preferredMirrorPrefix}${url}`);
-    for (const mirror of DEFAULT_GITHUB_MIRRORS) {
-      pushUnique(`${mirror}${url}`);
-    }
-  }
-
-  return candidates;
+  const mirrorUrls = [
+    ...(preferredMirrorPrefix ? [`${preferredMirrorPrefix}${url}`] : []),
+    ...DEFAULT_GITHUB_MIRRORS.map((mirror) => `${mirror}${url}`),
+  ];
+  return [
+    ...new Set(
+      userPrefix
+        ? [`${userPrefix}${url}`, ...mirrorUrls, url]
+        : [url, ...mirrorUrls],
+    ),
+  ];
 }
 
 export function buildGithubHeaders(
-  targetUrl: string,
-  cfg: Pick<AppConfig, "github_token">,
-  extra?: Record<string, string>,
+  url: string,
+  config: Pick<AppConfig, "github_token">,
+  extraHeaders?: Record<string, string>,
 ): Record<string, string> {
-  const headers: Record<string, string> = { ...(extra ?? {}) };
-  const token = cfg.github_token?.trim();
-  if (isOfficialGithubUrl(targetUrl) && token) {
+  const headers: Record<string, string> = { ...extraHeaders };
+  const token = config.github_token?.trim();
+  if (isOfficialGithubUrl(url) && token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  if (targetUrl.startsWith("https://api.github.com/")) {
+  if (url.startsWith("https://api.github.com/")) {
     headers.Accept = "application/vnd.github+json";
   }
   return headers;
 }
 
-export async function githubGet(
+export function githubGet(
   http: HttpClientPool,
   url: string,
-  cfg: Pick<AppConfig, "proxy_url" | "github_mirror" | "github_token">,
+  config: Pick<AppConfig, "proxy_url" | "github_mirror" | "github_token">,
   options: HttpFetchOptions = {},
 ): Promise<Response> {
-  const finalUrl = rewriteGithubUrl(url, cfg.github_mirror);
-  return http.request(finalUrl, cfg, {
+  const finalUrl = rewriteGithubUrl(url, config.github_mirror);
+  return http.request(finalUrl, config, {
     ...options,
-    headers: buildGithubHeaders(finalUrl, cfg, options.headers),
+    headers: buildGithubHeaders(finalUrl, config, options.headers),
   });
 }
 
-function recordWinningMirror(candidate: string, originalUrl: string): void {
-  if (candidate === originalUrl) {
-    preferredMirrorPrefix = null;
-    return;
-  }
-  if (candidate.endsWith(originalUrl)) {
-    const prefix = candidate.slice(0, candidate.length - originalUrl.length);
-    if (DEFAULT_GITHUB_MIRRORS.includes(prefix)) {
-      preferredMirrorPrefix = prefix;
-    }
-  }
+export interface HedgeRaceOptions<T, R> {
+  hedgeDelayMs: number;
+  maxConcurrent?: number;
+  signal?: AbortSignal;
+  onLaunch?: (candidate: T) => void;
+  onSuccess?: (candidate: T, result: R, elapsedMs: number) => void;
+  onFail?: (candidate: T, error: unknown, elapsedMs: number) => void;
+  onLateSuccess?: (result: R) => void;
 }
 
-/**
- * Hedged GitHub mirror racing: launches primary immediately and hedges the
- * next candidate after 350ms, aborting losing in-flight requests on first hit.
- */
-export async function githubGetResilient(
-  http: HttpClientPool,
-  url: string,
-  cfg: Pick<AppConfig, "proxy_url" | "github_mirror" | "github_token">,
-  options: HttpFetchOptions = {},
-): Promise<Response> {
-  const candidates = githubCandidateUrls(url, cfg.github_mirror);
-  const timeoutMs = options.timeoutMs ?? RESILIENT_CANDIDATE_TIMEOUT_MS;
-  if (candidates.length === 1) {
-    return http.request(candidates[0], cfg, {
-      ...options,
-      timeoutMs,
-      headers: buildGithubHeaders(candidates[0], cfg, options.headers),
-    });
-  }
+export function hedgeRace<T, R>(
+  candidates: T[],
+  runCandidate: (candidate: T, signal: AbortSignal) => Promise<R>,
+  options: HedgeRaceOptions<T, R>,
+): Promise<{ candidate: T; result: R }> {
+  const maxConcurrent = Math.max(1, options.maxConcurrent ?? candidates.length);
+  const controller = new AbortController();
+  const raceSignal = options.signal
+    ? AbortSignal.any([options.signal, controller.signal])
+    : controller.signal;
 
-  const raceAbort = new AbortController();
-  const signal = options.signal
-    ? AbortSignal.any([options.signal, raceAbort.signal])
-    : raceAbort.signal;
-
-  return new Promise<Response>((resolve, reject) => {
-    let nextIdx = 0;
+  return new Promise((resolve, reject) => {
+    let nextIndex = 0;
     let inFlight = 0;
     let settled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let lastResp: Response | null = null;
-    let lastErr: unknown = null;
+    let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+    const errors: { candidate: T; err: unknown }[] = [];
 
-    const cleanupTimer = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-
-    const finish = (resp: Response, winnerCandidate: string) => {
-      if (settled) {
-        void drainResponse(resp);
-        return;
-      }
-      settled = true;
-      cleanupTimer();
-      recordWinningMirror(winnerCandidate, url);
-      raceAbort.abort();
-      if (lastResp && lastResp !== resp) void drainResponse(lastResp);
-      resolve(resp);
-    };
-
-    const checkDone = () => {
-      if (settled) return;
-      if (nextIdx >= candidates.length && inFlight === 0) {
-        settled = true;
-        cleanupTimer();
-        if (lastResp) resolve(lastResp);
-        else if (lastErr instanceof AppError) reject(lastErr);
-        else {
-          reject(
-            AppError.source(
-              lastErr instanceof Error
-                ? lastErr.message
-                : `Failed to fetch ${url}`,
-            ),
-          );
-        }
+    const clearHedgeTimer = () => {
+      if (hedgeTimer) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = null;
       }
     };
 
     const launchNext = () => {
-      if (settled || nextIdx >= candidates.length) return;
-      const candidate = candidates[nextIdx++];
-      inFlight += 1;
+      if (
+        settled ||
+        nextIndex >= candidates.length ||
+        inFlight >= maxConcurrent
+      ) {
+        return;
+      }
+      const candidate = candidates[nextIndex++];
+      inFlight++;
+      options.onLaunch?.(candidate);
+      const startedAt = performance.now();
 
-      if (nextIdx < candidates.length) {
-        cleanupTimer();
-        timer = setTimeout(launchNext, MIRROR_HEDGE_DELAY_MS);
+      if (inFlight < maxConcurrent && nextIndex < candidates.length) {
+        clearHedgeTimer();
+        hedgeTimer = setTimeout(launchNext, options.hedgeDelayMs);
       }
 
-      void http
-        .request(candidate, cfg, {
-          ...options,
-          signal,
-          timeoutMs,
-          headers: buildGithubHeaders(candidate, cfg, options.headers),
-        })
-        .then(async (resp) => {
-          inFlight -= 1;
+      runCandidate(candidate, raceSignal).then(
+        (result) => {
+          inFlight--;
           if (settled) {
-            await drainResponse(resp);
+            options.onLateSuccess?.(result);
             return;
           }
-          if (
-            resp.ok ||
-            (isOfficialGithubUrl(candidate) &&
-              (resp.status === 401 ||
-                resp.status === 403 ||
-                resp.status === 404))
-          ) {
-            finish(resp, candidate);
-            return;
-          }
-          await drainResponse(lastResp);
-          lastResp = resp;
-          if (inFlight === 0) launchNext();
-          checkDone();
-        })
-        .catch((err) => {
-          inFlight -= 1;
+          settled = true;
+          clearHedgeTimer();
+          options.onSuccess?.(candidate, result, performance.now() - startedAt);
+          controller.abort();
+          resolve({ candidate, result });
+        },
+        (error) => {
+          inFlight--;
           if (settled) return;
-          lastErr = err;
-          if (inFlight === 0) launchNext();
-          checkDone();
-        });
+          if (!controller.signal.aborted) {
+            options.onFail?.(candidate, error, performance.now() - startedAt);
+          }
+          errors.push({ candidate, err: error });
+          if (nextIndex < candidates.length && inFlight < maxConcurrent) {
+            clearHedgeTimer();
+            launchNext();
+          } else if (nextIndex >= candidates.length && inFlight === 0) {
+            settled = true;
+            clearHedgeTimer();
+            reject(errors);
+          }
+        },
+      );
     };
 
     launchNext();
   });
+}
+
+export async function githubGetResilient(
+  http: HttpClientPool,
+  url: string,
+  config: Pick<AppConfig, "proxy_url" | "github_mirror" | "github_token">,
+  options: HttpFetchOptions = {},
+): Promise<Response> {
+  const candidates = githubCandidateUrls(url, config.github_mirror);
+  const fetchCandidate = (candidateUrl: string, signal?: AbortSignal) =>
+    http.request(candidateUrl, config, {
+      ...options,
+      signal,
+      timeoutMs: options.timeoutMs ?? 10_000,
+      headers: buildGithubHeaders(candidateUrl, config, options.headers),
+    });
+
+  if (candidates.length === 1) {
+    return fetchCandidate(candidates[0], options.signal);
+  }
+
+  let lastResponse: Response | null = null;
+  try {
+    const { candidate: winnerUrl, result: response } = await hedgeRace(
+      candidates,
+      async (candidateUrl, signal) => {
+        const res = await fetchCandidate(candidateUrl, signal);
+        const isTerminalOfficialStatus =
+          isOfficialGithubUrl(candidateUrl) &&
+          (res.status === 401 || res.status === 403 || res.status === 404);
+        if (res.ok || isTerminalOfficialStatus) return res;
+        await drainResponse(lastResponse);
+        lastResponse = res;
+        throw AppError.http(`HTTP ${res.status}`);
+      },
+      {
+        hedgeDelayMs: 350,
+        signal: options.signal,
+        onLateSuccess: (lateRes) => {
+          void drainResponse(lateRes);
+        },
+      },
+    );
+
+    const matchedPrefix = winnerUrl.endsWith(url)
+      ? winnerUrl.slice(0, winnerUrl.length - url.length)
+      : "";
+    if (winnerUrl === url) {
+      preferredMirrorPrefix = null;
+    } else if (DEFAULT_GITHUB_MIRRORS.includes(matchedPrefix)) {
+      preferredMirrorPrefix = matchedPrefix;
+    }
+
+    if (lastResponse && lastResponse !== response) {
+      void drainResponse(lastResponse);
+    }
+    return response;
+  } catch (error) {
+    if (lastResponse) return lastResponse;
+    const cause = Array.isArray(error) ? error.at(-1)?.err : error;
+    if (cause instanceof AppError) throw cause;
+    throw AppError.source(
+      cause instanceof Error ? cause.message : `Failed to fetch ${url}`,
+    );
+  }
+}
+
+export function fetchWithGithubFallback(
+  http: HttpClientPool,
+  url: string,
+  config: Pick<AppConfig, "proxy_url" | "github_mirror" | "github_token">,
+  options: HttpFetchOptions = {},
+): Promise<Response> {
+  return isOfficialGithubUrl(url)
+    ? githubGetResilient(http, url, config, options)
+    : http.request(url, config, options);
 }

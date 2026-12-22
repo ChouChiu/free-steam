@@ -5,30 +5,30 @@ import type {
   BackendStatus,
   SteamEnvironment,
 } from "@shared/types/index.ts";
-import { GreenLumaAdapter } from "./greenluma.ts";
-import { LuaPluginAdapter } from "./luaPlugin.ts";
-import { ManualExportAdapter } from "./manualExport.ts";
-import { MillenniumAdapter } from "./millennium.ts";
-import { SlsSteamAdapter } from "./slssteam.ts";
-import { SlsSteamMoonAdapter } from "./slsteamMoon.ts";
+import backendCatalog from "./backendCatalog.json";
+import {
+  LuaPluginAdapter,
+  ManualExportAdapter,
+  MillenniumAdapter,
+  SlsSteamMoonAdapter,
+} from "./luaBackends.ts";
 import { type BackendAdapter, isPlatformSupportedOn } from "./types.ts";
+import { GreenLumaAdapter, SlsSteamAdapter } from "./vdfBackends.ts";
 
 export class BackendRegistry {
-  private readonly adapters: BackendAdapter[];
-
-  constructor() {
-    this.adapters = [
-      SlsSteamMoonAdapter,
-      new SlsSteamAdapter(),
-      MillenniumAdapter,
-      LuaPluginAdapter,
-      new GreenLumaAdapter(),
-      new ManualExportAdapter(),
-    ];
-  }
+  private readonly adapters: readonly BackendAdapter[] = [
+    SlsSteamMoonAdapter,
+    SlsSteamAdapter,
+    MillenniumAdapter,
+    LuaPluginAdapter,
+    GreenLumaAdapter,
+    ManualExportAdapter,
+  ];
 
   get(id: BackendId): BackendAdapter {
-    return this.adapters.find((a) => a.id === id) ?? new ManualExportAdapter();
+    return (
+      this.adapters.find((adapter) => adapter.id === id) ?? ManualExportAdapter
+    );
   }
 
   isSupportedOnCurrentOs(platform: BackendPlatform): boolean {
@@ -37,27 +37,30 @@ export class BackendRegistry {
 
   supportedIds(): BackendId[] {
     return this.adapters
-      .filter((a) => this.isSupportedOnCurrentOs(a.platform))
-      .map((a) => a.id);
+      .filter((adapter) => this.isSupportedOnCurrentOs(adapter.platform))
+      .map((adapter) => adapter.id);
   }
 
-  detectAll(env: SteamEnvironment, cfg: AppConfig): BackendStatus[] {
+  detectAll(env: SteamEnvironment, config: AppConfig): BackendStatus[] {
     return this.adapters
-      .filter((a) => this.isSupportedOnCurrentOs(a.platform))
-      .map((a) => a.detect(env, cfg));
+      .filter((adapter) => this.isSupportedOnCurrentOs(adapter.platform))
+      .map((adapter) => adapter.detect(env, config));
   }
 
-  recommend(env: SteamEnvironment, cfg: AppConfig): BackendId {
-    const statuses = this.detectAll(env, cfg);
-    const prefs: BackendId[] =
+  recommend(env: SteamEnvironment, config: AppConfig): BackendId {
+    const statuses = this.detectAll(env, config);
+    const preferredOrder = (
       process.platform === "linux"
-        ? ["slsteam_moon", "millennium", "slssteam"]
+        ? backendCatalog.recommendedOrder.linux
         : process.platform === "win32"
-          ? ["millennium", "lua_plugin", "greenluma"]
-          : ["manual_export"];
-    for (const pref of prefs) {
-      if (statuses.some((s) => s.id === pref && s.ready)) return pref;
-    }
-    return prefs[0];
+          ? backendCatalog.recommendedOrder.win32
+          : backendCatalog.recommendedOrder.default
+    ) as BackendId[];
+
+    return (
+      preferredOrder.find((id) =>
+        statuses.some((status) => status.id === id && status.ready),
+      ) ?? preferredOrder[0]
+    );
   }
 }

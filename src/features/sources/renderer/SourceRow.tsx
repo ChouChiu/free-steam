@@ -1,17 +1,14 @@
+import * as M from "@mantine/core";
 import {
-  ActionIcon,
-  Badge,
-  Button,
-  Group,
-  Paper,
-  Stack,
-  Switch,
-  Text,
-  Tooltip,
-} from "@mantine/core";
-import { modals } from "@mantine/modals";
+  ActionButton,
+  BRIGHT_TEXT,
+  ExternalLinkBadge,
+  IconButton,
+  Row,
+  StatusBadge,
+} from "@shared/renderer/components/ui";
 import { useI18n, useLang } from "@shared/renderer/i18n";
-import { openExternalLink } from "@shared/renderer/lib/desktop";
+import { openConfirmModal } from "@shared/renderer/lib/query";
 import type {
   ProbeResult,
   SourceConfig,
@@ -20,17 +17,20 @@ import type {
 import {
   IconArrowDown,
   IconArrowUp,
-  IconExternalLink,
   IconGripVertical,
   IconPencil,
   IconTrash,
 } from "@tabler/icons-react";
 import { type DragEvent, type KeyboardEvent, memo } from "react";
-import { getSourceKeyGuide } from "./keyGuides";
-import classes from "./SourceRow.module.css";
-import { sourceNeedsKey } from "./sourceKeyRequired";
+import {
+  isCdnSource,
+  isDepotHydrator,
+  isDepotKeysDbSource,
+  sourceNeedsApiKey,
+} from "../shared/sourceClassify";
+import { findApiKeyGuide } from "./sourceGuides";
 
-function latencyColor(ms: number | null, ok: boolean): string {
+function latencyBadgeColor(ms: number | null, ok: boolean): string {
   if (!ok) return "red";
   if (ms === null) return "gray";
   if (ms < 500) return "teal";
@@ -38,16 +38,38 @@ function latencyColor(ms: number | null, ok: boolean): string {
   return "red";
 }
 
+export interface SourceRowProps {
+  source: SourceConfig;
+  index: number;
+  totalCount: number;
+  probe?: ProbeResult;
+  health?: SourceHealth;
+  isPinging: boolean;
+  dragDisabled: boolean;
+  isDragging: boolean;
+  isDropTarget: boolean;
+  onDragStart: (sourceId: string) => void;
+  onDragOver: (event: DragEvent<HTMLDivElement>, sourceId: string) => void;
+  onDragLeave: () => void;
+  onDrop: (event: DragEvent<HTMLDivElement>, sourceId: string) => void;
+  onDragEnd: () => void;
+  onToggle: (sourceId: string, enabled: boolean) => void;
+  onMove: (sourceId: string, delta: number) => void;
+  onEdit: (source: SourceConfig) => void;
+  onRemove: (sourceId: string) => void;
+  onPing: (sourceId: string) => void;
+}
+
 export const SourceRow = memo(function SourceRow({
   source,
   index,
-  total,
+  totalCount,
   probe,
   health,
-  pinging,
-  dragDisabled = false,
-  isDragging = false,
-  isDropTarget = false,
+  isPinging,
+  dragDisabled,
+  isDragging,
+  isDropTarget,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -58,268 +80,203 @@ export const SourceRow = memo(function SourceRow({
   onEdit,
   onRemove,
   onPing,
-}: {
-  source: SourceConfig;
-  index: number;
-  total: number;
-  probe: ProbeResult | undefined;
-  health: SourceHealth | undefined;
-  pinging: boolean;
-  dragDisabled?: boolean;
-  isDragging?: boolean;
-  isDropTarget?: boolean;
-  onDragStart?: (id: string) => void;
-  onDragOver?: (e: DragEvent<HTMLDivElement>, id: string) => void;
-  onDragLeave?: () => void;
-  onDrop?: (e: DragEvent<HTMLDivElement>, id: string) => void;
-  onDragEnd?: () => void;
-  onToggle: (enabled: boolean) => void;
-  onMove: (delta: number) => void;
-  onEdit: () => void;
-  onRemove: () => void;
-  onPing: () => void;
-}) {
+}: SourceRowProps) {
   const t = useI18n();
   const lang = useLang();
 
-  const isHttp = source.kind === "http_api";
-  const lowerUrl = source.repo_or_url.trim().toLowerCase();
-  const isKeyDb = isHttp && lowerUrl.endsWith("depotkeys.json");
-  const isHydrator =
-    isHttp &&
-    source.repo_or_url.includes("{depotid}") &&
-    source.repo_or_url.includes("{manifestid}");
-  const isCdn =
-    isHttp &&
-    !isKeyDb &&
-    !isHydrator &&
-    (lowerUrl.includes("jsdelivr.net") || lowerUrl.includes(".r2.dev"));
-  const hasApiKey = isHttp && Boolean(source.api_key?.trim());
-  const needsApiKey = sourceNeedsKey(source);
-  const keyGuide = getSourceKeyGuide(source);
-  const keyGuideHint = keyGuide
-    ? lang === "zh-cn"
-      ? keyGuide.hintZh
-      : keyGuide.hintEn
-    : "";
+  const isHydrator = isDepotHydrator(source);
+  const isKeyDb = isDepotKeysDbSource(source);
+  const isCdn = isCdnSource(source);
+  const hasApiKey =
+    source.kind === "http_api" && Boolean(source.api_key?.trim());
+  const needsKey = sourceNeedsApiKey(source);
+  const guide = findApiKeyGuide(source.id, source.repo_or_url);
 
-  const circuitOpen = Boolean(health && health.circuit_open_until > Date.now());
+  const isCircuitOpen = Boolean(
+    health && health.circuit_open_until > Date.now(),
+  );
   const totalAttempts = health ? health.success_count + health.fail_count : 0;
-  const successPct =
-    totalAttempts > 0 && health
+  const successRatePct =
+    totalAttempts && health
       ? Math.round((health.success_count / totalAttempts) * 100)
       : null;
-  const displayMs = probe?.latency_ms ?? (health?.ewma_ms || null);
-  const displayOk = probe ? probe.ok : !circuitOpen;
+  const latencyMs = probe?.latency_ms ?? (health?.ewma_ms || null);
 
-  const handleDelete = () => {
-    modals.openConfirmModal({
-      title: t.sourcesDeleteConfirmTitle,
-      children: (
-        <Stack gap="xs">
-          <Text size="sm" fw={600}>
-            {source.name}
-          </Text>
-          <Text size="sm">{t.sourcesDeleteConfirmBody}</Text>
-        </Stack>
-      ),
-      labels: { confirm: t.sourcesDelete, cancel: t.inspCancel },
-      confirmProps: { color: "red" },
-      onConfirm: onRemove,
-    });
-  };
+  const kindBadge = isHydrator
+    ? { color: "violet", label: t.sourcesBadgeHydrator }
+    : isKeyDb
+      ? { color: "indigo", label: t.sourcesBadgeKeyDb }
+      : isCdn
+        ? { color: "teal", label: t.sourcesBadgeCdn }
+        : { color: "blue", label: t.sourcesBadgeGithub };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!e.altKey || dragDisabled) return;
-    if (e.key === "ArrowUp" && index > 0) {
-      e.preventDefault();
-      onMove(-1);
-    } else if (e.key === "ArrowDown" && index < total - 1) {
-      e.preventDefault();
-      onMove(1);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!event.altKey || dragDisabled) return;
+    if (event.key === "ArrowUp" && index > 0) {
+      event.preventDefault();
+      onMove(source.id, -1);
+    } else if (event.key === "ArrowDown" && index < totalCount - 1) {
+      event.preventDefault();
+      onMove(source.id, 1);
     }
   };
 
   return (
-    <Paper
+    <M.Paper
       withBorder
       p="sm"
       draggable={!dragDisabled}
-      onDragStart={() => onDragStart?.(source.id)}
-      onDragOver={(e) => onDragOver?.(e, source.id)}
+      onDragStart={() => onDragStart(source.id)}
+      onDragOver={(event) => onDragOver(event, source.id)}
       onDragLeave={onDragLeave}
-      onDrop={(e) => onDrop?.(e, source.id)}
+      onDrop={(event) => onDrop(event, source.id)}
       onDragEnd={onDragEnd}
       onKeyDown={handleKeyDown}
-      className={`${classes.card} ${source.enabled ? "" : classes.disabled} ${isDragging ? classes.dragging : ""} ${isDropTarget ? classes.dropTarget : ""}`}
+      className={`fs-src-card ${source.enabled ? "" : "fs-dim"} ${isDragging ? "fs-dragging" : ""} ${isDropTarget ? "ring-active" : ""}`}
     >
-      <div className={classes.rowMain}>
-        <div className={classes.rowInfo}>
-          {!dragDisabled ? (
-            <Tooltip label={t.sourcesDragHandle}>
-              <ActionIcon
-                variant="default"
-                size="input-xs"
-                className={classes.dragHandle}
-                aria-label={`${t.sourcesDragHandle}: ${source.name}`}
-              >
-                <IconGripVertical size={15} aria-hidden="true" />
-              </ActionIcon>
-            </Tooltip>
-          ) : null}
-          <Badge
+      <M.Group justify="space-between" gap="sm" wrap="wrap">
+        <Row gap="sm" miw={0} style={{ flex: "1 1 240px" }}>
+          {!dragDisabled && (
+            <IconButton
+              size="input-xs"
+              icon={IconGripVertical}
+              label={`${t.sourcesDragHandle}: ${source.name}`}
+              tooltip={t.sourcesDragHandle}
+              className="fs-grab"
+            />
+          )}
+          <StatusBadge
             size="sm"
             variant="default"
             aria-label={`${t.sourcesPriorityLabel} ${index + 1}`}
-            className={classes.noShrink}
+            className="no-shrink"
           >
             #{index + 1}
-          </Badge>
-          <Switch
+          </StatusBadge>
+          <M.Switch
             checked={source.enabled}
             aria-label={`${t.ariaSourceToggle}: ${source.name}`}
-            onChange={(e) => onToggle(e.currentTarget.checked)}
+            onChange={(event) =>
+              onToggle(source.id, event.currentTarget.checked)
+            }
           />
-          <Stack gap={2} miw={0} flex={1}>
-            <Group gap="xs">
-              <Text
-                fw={600}
-                size="sm"
-                c="var(--mantine-color-bright)"
-                lineClamp={1}
-              >
+          <M.Stack gap={2} miw={0} flex={1}>
+            <M.Group gap="xs">
+              <M.Text fw={600} size="sm" c={BRIGHT_TEXT} lineClamp={1}>
                 {source.name}
-              </Text>
-              <Badge
-                size="xs"
-                variant="outline"
-                color={
-                  isHydrator
-                    ? "violet"
-                    : isKeyDb
-                      ? "indigo"
-                      : isCdn
-                        ? "teal"
-                        : "blue"
-                }
-              >
-                {isHydrator
-                  ? t.sourcesBadgeHydrator
-                  : isKeyDb
-                    ? t.sourcesBadgeKeyDb
-                    : isCdn
-                      ? t.sourcesBadgeCdn
-                      : t.sourcesBadgeGithub}
-              </Badge>
-              {circuitOpen ? (
-                <Badge size="xs" variant="outline" color="red">
+              </M.Text>
+              <StatusBadge color={kindBadge.color}>
+                {kindBadge.label}
+              </StatusBadge>
+              {isCircuitOpen && (
+                <StatusBadge color="red">
                   {t.sourcesBadgeCircuitOpen}
-                </Badge>
-              ) : null}
+                </StatusBadge>
+              )}
               {hasApiKey ? (
-                <Badge size="xs" variant="outline" color="teal">
-                  {t.sourcesBadgeKeySet}
-                </Badge>
-              ) : needsApiKey ? (
-                <Badge size="xs" variant="outline" color="orange">
+                <StatusBadge color="teal">{t.sourcesBadgeKeySet}</StatusBadge>
+              ) : needsKey ? (
+                <StatusBadge color="orange">
                   {t.sourcesBadgeKeyNeeded}
-                </Badge>
+                </StatusBadge>
               ) : null}
-              {successPct !== null ? (
-                <Badge size="xs" variant="default">
-                  {successPct}%
-                </Badge>
-              ) : null}
-            </Group>
-            <Group gap="xs" wrap="nowrap">
-              <Text
+              {successRatePct !== null && (
+                <StatusBadge variant="default">{successRatePct}%</StatusBadge>
+              )}
+            </M.Group>
+            <Row>
+              <M.Text
                 size="xs"
                 ff="monospace"
                 lineClamp={1}
                 className="selectable"
               >
                 {source.repo_or_url}
-              </Text>
-              {needsApiKey && keyGuide ? (
-                <Tooltip label={keyGuideHint} maw={300} multiline>
-                  <Badge
-                    component="a"
-                    href={keyGuide.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => openExternalLink(keyGuide.url, e)}
+              </M.Text>
+              {needsKey && guide && (
+                <M.Tooltip
+                  label={lang === "zh-cn" ? guide.hintZh : guide.hintEn}
+                  maw={300}
+                  multiline
+                >
+                  <ExternalLinkBadge
+                    href={guide.docsUrl}
                     size="xs"
                     variant="outline"
                     color="orange"
-                    className={`${classes.clickableBadge} ${classes.noShrink}`}
-                    rightSection={
-                      <IconExternalLink size={10} aria-hidden="true" />
-                    }
+                    className="clickable-badge no-shrink"
                   >
                     {t.sourcesGetKey}
-                  </Badge>
-                </Tooltip>
-              ) : null}
-            </Group>
-          </Stack>
-        </div>
+                  </ExternalLinkBadge>
+                </M.Tooltip>
+              )}
+            </Row>
+          </M.Stack>
+        </Row>
 
-        <div className={classes.rowActions}>
-          {displayMs !== null ? (
-            <Badge
+        <M.Group
+          gap={6}
+          className="no-shrink"
+          style={{ marginInlineStart: "auto" }}
+        >
+          {latencyMs !== null && (
+            <StatusBadge
               size="sm"
-              variant="outline"
-              color={latencyColor(displayMs, displayOk)}
-              className={classes.noShrink}
+              color={latencyBadgeColor(
+                latencyMs,
+                probe ? probe.ok : !isCircuitOpen,
+              )}
+              className="no-shrink"
             >
-              {probe && !probe.ok ? "ERR" : `${displayMs} ms`}
-            </Badge>
-          ) : null}
-          <Button
+              {probe && !probe.ok ? "ERR" : `${latencyMs} ms`}
+            </StatusBadge>
+          )}
+          <ActionButton
+            secondary
             size="xs"
-            variant="default"
-            loading={pinging}
-            onClick={onPing}
+            loading={isPinging}
+            onClick={() => onPing(source.id)}
           >
             {t.sourcesPing}
-          </Button>
-          <ActionIcon
-            variant="default"
+          </ActionButton>
+          <IconButton
             size="input-xs"
-            aria-label={`${t.sourcesMoveUp}: ${source.name}`}
+            icon={IconArrowUp}
+            label={`${t.sourcesMoveUp}: ${source.name}`}
             disabled={index === 0}
-            onClick={() => onMove(-1)}
-          >
-            <IconArrowUp size={15} aria-hidden="true" />
-          </ActionIcon>
-          <ActionIcon
-            variant="default"
+            onClick={() => onMove(source.id, -1)}
+          />
+          <IconButton
             size="input-xs"
-            aria-label={`${t.sourcesMoveDown}: ${source.name}`}
-            disabled={index === total - 1}
-            onClick={() => onMove(1)}
-          >
-            <IconArrowDown size={15} aria-hidden="true" />
-          </ActionIcon>
-          <ActionIcon
-            variant="default"
+            icon={IconArrowDown}
+            label={`${t.sourcesMoveDown}: ${source.name}`}
+            disabled={index === totalCount - 1}
+            onClick={() => onMove(source.id, 1)}
+          />
+          <IconButton
             size="input-xs"
-            aria-label={`${t.sourcesEdit}: ${source.name}`}
-            onClick={onEdit}
-          >
-            <IconPencil size={15} aria-hidden="true" />
-          </ActionIcon>
-          <ActionIcon
-            variant="default"
+            icon={IconPencil}
+            label={`${t.sourcesEdit}: ${source.name}`}
+            onClick={() => onEdit(source)}
+          />
+          <IconButton
             size="input-xs"
+            icon={IconTrash}
             c="var(--mantine-color-red-text)"
-            aria-label={`${t.sourcesDelete}: ${source.name}`}
-            onClick={handleDelete}
-          >
-            <IconTrash size={15} aria-hidden="true" />
-          </ActionIcon>
-        </div>
-      </div>
-    </Paper>
+            label={`${t.sourcesDelete}: ${source.name}`}
+            onClick={() =>
+              openConfirmModal({
+                title: t.sourcesDeleteConfirmTitle,
+                message: `${source.name} — ${t.sourcesDeleteConfirmBody}`,
+                confirmLabel: t.sourcesDelete,
+                cancelLabel: t.inspCancel,
+                confirmColor: "red",
+                onConfirm: () => onRemove(source.id),
+              })
+            }
+          />
+        </M.Group>
+      </M.Group>
+    </M.Paper>
   );
 });

@@ -6,326 +6,247 @@ import {
   useToggleThemeMutation,
 } from "@features/settings/renderer";
 import { useActiveTaskStats } from "@features/tasks/renderer";
+import * as M from "@mantine/core";
 import {
-  ActionIcon,
-  Badge,
-  Button,
-  Divider,
-  Group,
-  Input,
-  Kbd,
-  NavLink,
-  Stack,
-  Text,
-  ThemeIcon,
-  Tooltip,
-} from "@mantine/core";
+  ActionButton,
+  AppIcon,
+  BRIGHT_TEXT,
+  CategoryIcon,
+  IconButton,
+  Row,
+  Split,
+  StatusBadge,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import {
+  formatShortcut,
   iconColor,
   PAGE_ICON_COLOR,
-} from "@shared/renderer/lib/categoryColors";
-import { formatShortcut } from "@shared/renderer/lib/platform";
+} from "@shared/renderer/lib/utils";
 import type { AppPage } from "@shared/types/index.ts";
 import {
-  IconBooks,
-  IconChecklist,
-  IconCompass,
   IconDeviceGamepad2,
   IconFileImport,
   IconMoon,
   IconPower,
   IconSearch,
-  IconServer,
   IconSettings,
   IconSun,
-  IconWorld,
 } from "@tabler/icons-react";
 import { memo } from "react";
-import classes from "./Sidebar.module.css";
-import { useShellStore } from "./store";
+import { NAV_ITEMS, type NavItem, useShellStore } from ".";
+import { useModifierHold } from "./useModifierHold";
 
-interface NavItem {
-  page: AppPage;
-  label: string;
-  icon: typeof IconBooks;
-  shortcut: string;
+function ShortcutHint({ visible, label }: { visible: boolean; label: string }) {
+  return (
+    <M.Kbd
+      size="xs"
+      className={`fs-kbd-hint ${visible ? "fs-kbd-hint-on" : ""}`}
+      aria-hidden="true"
+    >
+      {label}
+    </M.Kbd>
+  );
 }
 
-/** Isolated leaf subscriber so live task ticks never re-render the entire Sidebar. */
-const SidebarTaskBadge = memo(function SidebarTaskBadge({
-  showShortcuts,
+const TaskBadge = memo(function TaskBadge({
+  showShortcut,
   shortcutLabel,
 }: {
-  showShortcuts: boolean;
+  showShortcut: boolean;
   shortcutLabel: string;
 }) {
   const t = useI18n();
-  const { data: taskStats } = useActiveTaskStats();
-  const count = taskStats?.activeTaskCount ?? 0;
-
-  if (count > 0 && !showShortcuts) {
+  const activeCount = useActiveTaskStats().data?.activeTaskCount ?? 0;
+  if (activeCount > 0 && !showShortcut) {
     return (
-      <Badge
-        size="xs"
+      <StatusBadge
+        variant="filled"
         color="brand"
-        aria-label={`${count} ${t.tasksActiveSuffix}`}
+        aria-label={`${activeCount} ${t.tasksActiveSuffix}`}
       >
-        {count}
-      </Badge>
+        {activeCount}
+      </StatusBadge>
     );
   }
-
-  return (
-    <Kbd
-      size="xs"
-      className={`${classes.shortcutHint} ${showShortcuts ? classes.shortcutHintVisible : ""}`}
-      aria-hidden="true"
-    >
-      {shortcutLabel}
-    </Kbd>
-  );
+  return <ShortcutHint visible={showShortcut} label={shortcutLabel} />;
 });
 
 export function Sidebar({
-  showShortcuts = false,
+  compact,
   onNavigate,
 }: {
-  showShortcuts?: boolean;
-  onNavigate?: () => void;
+  compact: boolean;
+  onNavigate: () => void;
 }) {
   const t = useI18n();
-  const activePage = useShellStore((s) => s.activePage);
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const openSpotlight = useShellStore((s) => s.openSpotlight);
+  const heldModifier = useModifierHold();
+  const showShortcuts = !compact && heldModifier !== null;
 
+  const { activePage, setActivePage, openSpotlight } = useShellStore();
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
-  const openImportWizard = usePackagesStore((s) => s.openImportWizard);
+  const openImportWizard = usePackagesStore((state) => state.openImportWizard);
   const restartSteam = useRestartSteamMutation();
   const toggleTheme = useToggleThemeMutation();
 
-  const primaryItems: ReadonlyArray<NavItem> = [
-    { page: "library", label: t.navLibrary, icon: IconBooks, shortcut: "1" },
-    {
-      page: "discover",
-      label: t.navDiscover,
-      icon: IconCompass,
-      shortcut: "2",
-    },
-  ];
-
-  const managementItems: ReadonlyArray<NavItem> = [
-    { page: "tasks", label: t.navTasks, icon: IconChecklist, shortcut: "3" },
-    { page: "sources", label: t.navSources, icon: IconWorld, shortcut: "4" },
-    {
-      page: "backends",
-      label: t.navBackends,
-      icon: IconServer,
-      shortcut: "5",
-    },
-  ];
-
-  const navigate = (page: AppPage) => {
+  const navigateTo = (page: AppPage) => {
     setActivePage(page);
-    onNavigate?.();
+    onNavigate();
   };
 
-  const renderNavItem = (item: NavItem) => {
-    const Icon = item.icon;
-    const isActive = activePage === item.page;
-    const shortcutLabel = formatShortcut(item.shortcut);
-
+  const renderNavItem = ({ page, labelKey, icon: Icon, shortcut }: NavItem) => {
+    const isActive = activePage === page;
+    const shortcutLabel = formatShortcut(shortcut);
     return (
-      <div key={item.page} className={classes.navItemWrapper}>
-        <NavLink
+      <div key={page} className="fs-nav-wrap">
+        <M.NavLink
           component="button"
           type="button"
           variant="rail"
           size="md"
           color="brand"
           active={isActive}
-          classNames={{ root: classes.navLink }}
+          classNames={{ root: "fs-nav-link" }}
           aria-current={isActive ? "page" : undefined}
           label={
-            <Text
+            <M.Text
               size="sm"
               fw={isActive ? 600 : 500}
-              c={isActive ? "var(--mantine-color-bright)" : undefined}
+              c={isActive ? BRIGHT_TEXT : undefined}
               span
             >
-              {item.label}
-            </Text>
+              {t[labelKey]}
+            </M.Text>
           }
           leftSection={
             <Icon
               size={20}
               stroke={1.75}
-              color={iconColor(PAGE_ICON_COLOR[item.page])}
+              color={iconColor(PAGE_ICON_COLOR[page])}
               aria-hidden="true"
             />
           }
           rightSection={
-            item.page === "tasks" ? (
-              <SidebarTaskBadge
-                showShortcuts={showShortcuts}
+            page === "tasks" ? (
+              <TaskBadge
+                showShortcut={showShortcuts}
                 shortcutLabel={shortcutLabel}
               />
             ) : (
-              <Kbd
-                size="xs"
-                className={`${classes.shortcutHint} ${showShortcuts ? classes.shortcutHintVisible : ""}`}
-                aria-hidden="true"
-              >
-                {shortcutLabel}
-              </Kbd>
+              <ShortcutHint visible={showShortcuts} label={shortcutLabel} />
             )
           }
-          onClick={() => navigate(item.page)}
+          onClick={() => navigateTo(page)}
         />
       </div>
     );
   };
 
   return (
-    <Stack
+    <M.Stack
       component="nav"
       aria-label={t.ariaMainNav}
       h="100%"
       justify="space-between"
       py="sm"
     >
-      <Stack gap="sm">
-        <Group justify="space-between" gap="xs" px="md" py={4} wrap="nowrap">
-          <Group gap="xs" wrap="nowrap">
-            <ThemeIcon
-              size={30}
-              variant="default"
+      <M.Stack gap="sm">
+        <Split px="md" py={4}>
+          <Row>
+            <CategoryIcon
+              icon={IconDeviceGamepad2}
               color="brand"
-              className={classes.brandIcon}
-              aria-hidden="true"
-            >
-              <IconDeviceGamepad2 size={18} color={iconColor("brand")} />
-            </ThemeIcon>
-            <Text fw={700} size="md" c="var(--mantine-color-bright)">
+              size={30}
+              iconSize={18}
+            />
+            <M.Text fw={700} size="md" c={BRIGHT_TEXT}>
               {t.appTitle}
-            </Text>
-          </Group>
-          <Badge size="xs" variant="default">
-            v{__APP_VERSION__}
-          </Badge>
-        </Group>
+            </M.Text>
+          </Row>
+          <StatusBadge variant="default">v{__APP_VERSION__}</StatusBadge>
+        </Split>
 
-        <Stack px="sm" gap="sm">
-          <Input
+        <M.Stack px="sm" gap="sm">
+          <M.Input
             component="button"
             type="button"
             pointer
             size="sm"
-            className={classes.searchTrigger}
-            leftSection={<IconSearch size={15} aria-hidden="true" />}
-            rightSection={<Kbd size="xs">{formatShortcut("K")}</Kbd>}
+            w="100%"
+            leftSection={<AppIcon icon={IconSearch} />}
+            rightSection={<M.Kbd size="xs">{formatShortcut("K")}</M.Kbd>}
             rightSectionWidth={58}
-            onClick={() => openSpotlight()}
+            onClick={openSpotlight}
           >
-            <span className={classes.searchLabel}>{t.spotlightButton}</span>
-          </Input>
-        </Stack>
+            <M.Text size="sm" truncate="end" span>
+              {t.spotlightButton}
+            </M.Text>
+          </M.Input>
+        </M.Stack>
 
-        <Stack gap={2}>
-          {primaryItems.map(renderNavItem)}
-          <Divider my={6} mx="sm" />
-          {managementItems.map(renderNavItem)}
-        </Stack>
-      </Stack>
+        <M.Stack gap={2}>
+          {NAV_ITEMS.slice(0, 2).map(renderNavItem)}
+          <M.Divider my={6} mx="sm" />
+          {NAV_ITEMS.slice(2, 5).map(renderNavItem)}
+        </M.Stack>
+      </M.Stack>
 
-      <Stack gap="xs" px="sm">
-        <Divider />
-        <Button
-          variant="default"
+      <M.Stack gap="xs" px="sm">
+        <M.Divider />
+        <ActionButton
+          secondary
           size="sm"
           fullWidth
           justify="flex-start"
-          leftSection={
-            <IconFileImport
-              size={16}
-              color={iconColor("blue")}
-              aria-hidden="true"
-            />
-          }
+          icon={IconFileImport}
+          iconSize={16}
+          iconColor="blue"
           onClick={() => {
             openImportWizard();
-            onNavigate?.();
+            onNavigate();
           }}
         >
           {t.actionImport}
-        </Button>
-        <Group gap="xs" wrap="nowrap">
-          <Button
-            variant="default"
+        </ActionButton>
+        <Row>
+          <ActionButton
+            secondary
             size="sm"
             flex={1}
             justify="flex-start"
-            className={
-              activePage === "settings" ? classes.settingsActive : undefined
-            }
-            leftSection={
-              <IconSettings
-                size={16}
-                color={
-                  activePage === "settings"
-                    ? "var(--mantine-color-brand-text)"
-                    : iconColor("indigo")
-                }
-                aria-hidden="true"
-              />
-            }
+            className={activePage === "settings" ? "ring-active" : undefined}
+            icon={IconSettings}
+            iconSize={16}
+            iconColor={activePage === "settings" ? "brand" : "indigo"}
             aria-current={activePage === "settings" ? "page" : undefined}
-            onClick={() => navigate("settings")}
+            onClick={() => navigateTo("settings")}
           >
             {t.navSettings}
-          </Button>
-          <Tooltip.Group openDelay={350} closeDelay={120}>
-            <Tooltip label={t.actionRestartSteam}>
-              <ActionIcon
-                variant="default"
-                size="input-sm"
-                loading={restartSteam.isPending}
-                onClick={() => restartSteam.mutate()}
-                aria-label={t.actionRestartSteam}
-              >
-                <IconPower
-                  size={16}
-                  color={iconColor("orange")}
-                  aria-hidden="true"
-                />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label={t.actionToggleTheme}>
-              <ActionIcon
-                variant="default"
-                size="input-sm"
-                loading={toggleTheme.isPending}
-                onClick={() => toggleTheme.mutate()}
-                aria-label={t.actionToggleTheme}
-              >
-                {settings.dark_theme ? (
-                  <IconSun
-                    size={16}
-                    color={iconColor("orange")}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <IconMoon
-                    size={16}
-                    color={iconColor("indigo")}
-                    aria-hidden="true"
-                  />
-                )}
-              </ActionIcon>
-            </Tooltip>
-          </Tooltip.Group>
-        </Group>
-      </Stack>
-    </Stack>
+          </ActionButton>
+          <M.Tooltip.Group openDelay={350} closeDelay={120}>
+            <IconButton
+              size="input-sm"
+              icon={IconPower}
+              iconSize={16}
+              iconColor="orange"
+              label={t.actionRestartSteam}
+              tooltip
+              loading={restartSteam.isPending}
+              onClick={() => restartSteam.mutate()}
+            />
+            <IconButton
+              size="input-sm"
+              icon={settings.dark_theme ? IconSun : IconMoon}
+              iconSize={16}
+              iconColor={settings.dark_theme ? "orange" : "indigo"}
+              label={t.actionToggleTheme}
+              tooltip
+              loading={toggleTheme.isPending}
+              onClick={() => toggleTheme.mutate()}
+            />
+          </M.Tooltip.Group>
+        </Row>
+      </M.Stack>
+    </M.Stack>
   );
 }

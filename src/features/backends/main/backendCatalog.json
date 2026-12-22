@@ -1,0 +1,32 @@
+{
+  "displayNames": {
+    "slsteam_moon": "slsteam-moon (Lua + SteamStub)",
+    "slssteam": "SLSsteam (config.yaml + VDF)",
+    "lua_plugin": "LuaPlugin (BST / SteamTools / stplug-in)",
+    "millennium": "Millennium / LuaTools (ext/plugins + Lua)",
+    "greenluma": "GreenLuma (AppList + VDF)",
+    "manual_export": "Manual Export (Lua / Zip)"
+  },
+  "upstreamRepos": {
+    "slsteam_moon": "swwayps/luatools-moon",
+    "slssteam": "AceSLS/SLSsteam",
+    "millennium": "SteamClientHomebrew/Millennium"
+  },
+  "installScripts": {
+    "slsteam_moon": "https://raw.githubusercontent.com/swwayps/luatools-moon/main/install.sh",
+    "millennium_linux": "https://steambrew.app/install.sh"
+  },
+  "recommendedOrder": {
+    "linux": ["slsteam_moon", "millennium", "slssteam"],
+    "win32": ["millennium", "lua_plugin", "greenluma"],
+    "default": ["manual_export"]
+  },
+  "versionMarkerFiles": [".freesteam-version", "VERSION", "version.txt"],
+  "windowsProxyDlls": [
+    "OpenSteamTool.dll",
+    "dwmapi.dll",
+    "xinput1_4.dll",
+    "hid.dll",
+    "version.dll"
+  ]
+}

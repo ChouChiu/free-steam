@@ -1,0 +1,25 @@
+{
+  "disabledFeatures": [
+    "MediaRouter",
+    "SpareRendererForSitePerProcess",
+    "BackForwardCache",
+    "HardwareMediaKeyHandling",
+    "AutofillServerCommunication",
+    "Translate",
+    "OptimizationHints",
+    "MediaFeeds",
+    "InterestFeedContentSuggestions"
+  ],
+  "linuxDisabledFeatures": ["Vulkan"],
+  "switches": [
+    "disable-background-networking",
+    "disable-component-update",
+    "disable-domain-reliability",
+    "disable-sync",
+    "disable-default-apps",
+    "disable-extensions",
+    "no-pings"
+  ],
+  "jsFlags": "--max-old-space-size=256",
+  "diskCacheSizeBytes": 16777216
+}

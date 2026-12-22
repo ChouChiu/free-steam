@@ -1,5 +1,6 @@
+import endpoints from "../main/endpoints.json";
 import { drainResponse, type HttpClientPool } from "../main/net.ts";
-import type { AppConfig, CachedDlc } from "../types/index.ts";
+import type { AppConfig } from "../types/index.ts";
 
 export interface SteamcmdAppInfo {
   app_id: number;
@@ -8,87 +9,62 @@ export interface SteamcmdAppInfo {
   depots: Record<string, unknown>;
 }
 
-const STEAMCMD_ENDPOINTS = [
-  "https://api.steamcmd.net/v1/info",
-  "https://steam.ddxnb.cn/v1/info",
-] as const;
+const STEAMCMD_ENDPOINTS: readonly string[] = endpoints.steamcmdEndpoints;
 
-export function parseDlcCsv(csv: unknown): number[] {
-  if (typeof csv !== "string" || !csv.trim()) return [];
-  const out: number[] = [];
-  for (const raw of csv.split(",")) {
-    const trimmed = raw.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const id = Number(trimmed);
-      if (id > 0) out.push(id);
-    }
-  }
-  return out;
-}
-
-export function parseSteamcmdAppObject(
-  appId: number,
-  json: unknown,
-): Record<string, unknown> | null {
-  if (!json || typeof json !== "object") return null;
-  const data = (json as { data?: Record<string, unknown> }).data;
-  if (!data || typeof data !== "object") return null;
-  const node = data[String(appId)];
-  return node && typeof node === "object"
-    ? (node as Record<string, unknown>)
-    : null;
+export function parseDlcCsv(raw: unknown): number[] {
+  if (typeof raw !== "string") return [];
+  return raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => /^\d+$/.test(part))
+    .map(Number)
+    .filter((id) => id > 0);
 }
 
 export function parseSteamcmdAppInfo(
   appId: number,
   json: unknown,
 ): SteamcmdAppInfo | null {
-  const node = parseSteamcmdAppObject(appId, json);
-  if (!node) return null;
-  const common = (node.common ?? {}) as Record<string, unknown>;
-  const extended = (node.extended ?? {}) as Record<string, unknown>;
-  const depots = (node.depots ?? {}) as Record<string, unknown>;
-  const name = typeof common.name === "string" ? common.name.trim() : "";
-  const dlcIds = parseDlcCsv(extended.listofdlc).filter((id) => id !== appId);
-  return { app_id: appId, name, dlc_ids: dlcIds, depots };
+  const dataMap = (json as { data?: Record<string, unknown> } | null)?.data;
+  const appNode =
+    dataMap && typeof dataMap === "object"
+      ? (dataMap[String(appId)] as Record<string, unknown> | undefined)
+      : undefined;
+  if (!appNode || typeof appNode !== "object") return null;
+
+  const common = (appNode.common ?? {}) as Record<string, unknown>;
+  const extended = (appNode.extended ?? {}) as Record<string, unknown>;
+  return {
+    app_id: appId,
+    name: typeof common.name === "string" ? common.name.trim() : "",
+    dlc_ids: parseDlcCsv(extended.listofdlc).filter((id) => id !== appId),
+    depots: (appNode.depots ?? {}) as Record<string, unknown>,
+  };
 }
 
-export async function fetchSteamcmdRaw(
+export async function fetchSteamcmdAppInfo(
   http: HttpClientPool,
-  cfg: AppConfig,
+  config: AppConfig,
   appId: number,
   options: { useMirror?: boolean; signal?: AbortSignal } = {},
-): Promise<unknown | null> {
-  const endpoints = options.useMirror
+): Promise<SteamcmdAppInfo | null> {
+  const targetEndpoints = options.useMirror
     ? STEAMCMD_ENDPOINTS
-    : [STEAMCMD_ENDPOINTS[0]];
-  for (const base of endpoints) {
+    : STEAMCMD_ENDPOINTS.slice(0, 1);
+
+  for (const baseUrl of targetEndpoints) {
     try {
-      const resp = await http.request(`${base}/${appId}`, cfg, {
+      const response = await http.request(`${baseUrl}/${appId}`, config, {
         signal: options.signal,
       });
-      if (!resp.ok) {
-        await drainResponse(resp);
+      if (!response.ok) {
+        await drainResponse(response);
         continue;
       }
-      return await resp.json();
+      return parseSteamcmdAppInfo(appId, await response.json());
     } catch {
       if (options.signal?.aborted) return null;
     }
   }
   return null;
-}
-
-export async function fetchSteamcmdAppInfo(
-  http: HttpClientPool,
-  cfg: AppConfig,
-  appId: number,
-  options: { useMirror?: boolean; signal?: AbortSignal } = {},
-): Promise<SteamcmdAppInfo | null> {
-  const raw = await fetchSteamcmdRaw(http, cfg, appId, options);
-  return raw ? parseSteamcmdAppInfo(appId, raw) : null;
-}
-
-export function toCachedDlc(id: number, name?: string | null): CachedDlc {
-  return { app_id: id, name: name?.trim() || `DLC ${id}` };
 }

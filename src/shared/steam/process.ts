@@ -1,15 +1,12 @@
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import type { AppConfig, SteamEnvironment } from "@shared/types/index.ts";
 import { AppError, formatError } from "../main/error.ts";
 
 const execFileAsync = promisify(execFile);
-
-function sleepMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function spawnDetached(
   command: string,
@@ -18,10 +15,11 @@ function spawnDetached(
 ): Promise<string | null> {
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (errMsg: string | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(errMsg);
+    const finish = (errorMessage: string | null) => {
+      if (!settled) {
+        settled = true;
+        resolve(errorMessage);
+      }
     };
     try {
       const child = spawn(command, args, {
@@ -30,15 +28,29 @@ function spawnDetached(
         stdio: "ignore",
         windowsHide: false,
       });
-      child.once("error", (err) => finish(formatError(err)));
+      child.once("error", (error) => finish(formatError(error)));
       child.once("spawn", () => {
         child.unref();
         finish(null);
       });
-    } catch (err) {
-      finish(formatError(err));
+    } catch (error) {
+      finish(formatError(error));
     }
   });
+}
+
+async function launchDetachedOrThrow(
+  command: string,
+  args: string[],
+  label: string,
+  successMessage: string,
+  cwd?: string,
+): Promise<string> {
+  const errorMessage = await spawnDetached(command, args, cwd);
+  if (errorMessage) {
+    throw AppError.backend(`Failed to launch ${label}: ${errorMessage}`);
+  }
+  return successMessage;
 }
 
 export async function isSteamRunning(): Promise<boolean> {
@@ -55,54 +67,46 @@ export async function isSteamRunning(): Promise<boolean> {
       );
       return stdout.toLowerCase().includes("steam.exe");
     }
-  } catch {
-    return false;
-  }
+  } catch {}
   return false;
 }
 
 export async function restartSteam(
   env: SteamEnvironment,
-  cfg: Pick<AppConfig, "active_backend" | "greenluma_dir">,
+  config: Pick<AppConfig, "active_backend" | "greenluma_dir">,
 ): Promise<string> {
   if (process.platform === "linux") {
     await spawnDetached("steam", ["-shutdown"]);
-
     let running = true;
-    for (let i = 0; i < 8; i++) {
+    for (let attempt = 0; attempt < 8 && running; attempt++) {
       running = await isSteamRunning();
-      if (!running) break;
-      await sleepMs(200);
+      if (running) await sleep(200);
     }
-
     if (running) {
-      await execFileAsync("pkill", ["-x", "steam"], { timeout: 5000 }).catch(
-        () => {},
-      );
-      await execFileAsync("pkill", ["-x", "steamwebhelper"], {
-        timeout: 5000,
-      }).catch(() => {});
-      await sleepMs(500);
+      for (const procName of ["steam", "steamwebhelper"]) {
+        await execFileAsync("pkill", ["-x", procName], {
+          timeout: 5000,
+        }).catch(() => {});
+      }
+      await sleep(500);
     }
-
     if (env.slssteam_wrapper && fs.existsSync(env.slssteam_wrapper)) {
-      const err = await spawnDetached(env.slssteam_wrapper);
-      if (err) throw AppError.backend(`Failed to launch wrapper: ${err}`);
-      return `Launched via ${env.slssteam_wrapper}`;
+      return launchDetachedOrThrow(
+        env.slssteam_wrapper,
+        [],
+        "wrapper",
+        `Launched via ${env.slssteam_wrapper}`,
+      );
     }
-
     if (env.is_flatpak) {
-      const err = await spawnDetached("flatpak", [
-        "run",
-        "com.valvesoftware.Steam",
-      ]);
-      if (err) throw AppError.backend(`Failed to launch Flatpak Steam: ${err}`);
-      return "Launched Flatpak Steam";
+      return launchDetachedOrThrow(
+        "flatpak",
+        ["run", "com.valvesoftware.Steam"],
+        "Flatpak Steam",
+        "Launched Flatpak Steam",
+      );
     }
-
-    const err = await spawnDetached("steam");
-    if (err) throw AppError.backend(`Failed to launch Steam: ${err}`);
-    return "Launched Steam";
+    return launchDetachedOrThrow("steam", [], "Steam", "Launched Steam");
   }
 
   if (process.platform === "win32") {
@@ -110,21 +114,26 @@ export async function restartSteam(
       windowsHide: true,
       timeout: 5000,
     }).catch(() => {});
-    await sleepMs(800);
-
-    if (cfg.active_backend === "greenluma" && cfg.greenluma_dir) {
-      const injector = path.join(cfg.greenluma_dir, "DLLInjector.exe");
-      if (fs.existsSync(injector)) {
-        const err = await spawnDetached(injector, [], cfg.greenluma_dir);
-        if (err) throw AppError.backend(`Failed to launch DLLInjector: ${err}`);
-        return `Launched GreenLuma (${injector})`;
+    await sleep(800);
+    if (config.active_backend === "greenluma" && config.greenluma_dir) {
+      const injectorPath = path.join(config.greenluma_dir, "DLLInjector.exe");
+      if (fs.existsSync(injectorPath)) {
+        return launchDetachedOrThrow(
+          injectorPath,
+          [],
+          "DLLInjector",
+          `Launched GreenLuma (${injectorPath})`,
+          config.greenluma_dir,
+        );
       }
     }
-
-    const exe = path.join(env.root_dir, "steam.exe");
-    const err = await spawnDetached(exe);
-    if (err) throw AppError.backend(`Failed to launch steam.exe: ${err}`);
-    return `Launched ${exe}`;
+    const steamExePath = path.join(env.root_dir, "steam.exe");
+    return launchDetachedOrThrow(
+      steamExePath,
+      [],
+      "steam.exe",
+      `Launched ${steamExePath}`,
+    );
   }
 
   throw AppError.backend("Unsupported platform");

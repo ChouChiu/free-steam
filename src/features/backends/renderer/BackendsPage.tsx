@@ -4,381 +4,310 @@ import {
   useSettingsQuery,
 } from "@features/settings/renderer";
 import { useShellStore } from "@features/shell/renderer";
+import * as M from "@mantine/core";
 import {
-  ActionIcon,
-  Badge,
-  Button,
-  CloseButton,
-  CopyButton,
-  Group,
-  Paper,
-  SegmentedControl,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Text,
-  TextInput,
-  ThemeIcon,
-  Tooltip,
-} from "@mantine/core";
-import { EmptyState } from "@shared/renderer/components/EmptyState";
-import { PageHeader } from "@shared/renderer/components/PageHeader";
-import { SmoothScrollArea } from "@shared/renderer/components/SmoothScrollArea";
+  ActionButton,
+  AppIcon,
+  BRIGHT_TEXT,
+  CategoryIcon,
+  CopyActionIcon,
+  EmptyState,
+  PageFrame,
+  Row,
+  SearchInput,
+  StatusBadge,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import { iconColor } from "@shared/renderer/lib/categoryColors";
 import type { BackendId } from "@shared/types/index.ts";
 import {
   IconCheck,
   IconCloudDownload,
-  IconCopy,
   IconPower,
   IconRefresh,
-  IconSearch,
   IconServer,
   IconServerOff,
   IconSettings,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
-import { BackendCard } from "./BackendCard";
+import { useCallback, useMemo, useState } from "react";
 import {
   useActivateBackendMutation,
   useBackendsQuery,
+  useBackendsStore,
   useCheckAllBackendUpdatesMutation,
   useCheckBackendUpdateMutation,
   useInstallOrUpdateBackendMutation,
   useRedetectSteamMutation,
   useRestartSteamMutation,
   useSteamEnvQuery,
-} from "./queries";
-import { useBackendsStore } from "./store";
-
-type BackendFilter = "all" | "ready";
+} from ".";
+import { BackendCard } from "./BackendCard";
 
 export function BackendsPage() {
   const t = useI18n();
   const { data: backends = [], isLoading } = useBackendsQuery();
   const { data: steamEnv = null } = useSteamEnvQuery();
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
-  const { data: healthReport = null } = useHealthReportQuery();
-
-  const backendUpdates = useBackendsStore((s) => s.updates);
-  const checkingAll = useBackendsStore((s) => s.checkingAll);
-  const setActivePage = useShellStore((s) => s.setActivePage);
+  const { data: health = null } = useHealthReportQuery();
+  const { updates, checkingAll } = useBackendsStore();
+  const setActivePage = useShellStore((state) => state.setActivePage);
 
   const activateBackend = useActivateBackendMutation();
   const redetectSteam = useRedetectSteamMutation();
   const restartSteam = useRestartSteamMutation();
-  const checkOne = useCheckBackendUpdateMutation();
-  const checkAll = useCheckAllBackendUpdatesMutation();
-  const installOrUpdate = useInstallOrUpdateBackendMutation();
+  const checkUpdate = useCheckBackendUpdateMutation();
+  const checkAllUpdates = useCheckAllBackendUpdatesMutation();
+  const installBackend = useInstallOrUpdateBackendMutation();
 
-  const [filter, setFilter] = useState<BackendFilter>("all");
+  const [filter, setFilter] = useState<"all" | "ready">("all");
   const [query, setQuery] = useState("");
-  const [checkingId, setCheckingId] = useState<BackendId | null>(null);
-  const [installingId, setInstallingId] = useState<BackendId | null>(null);
 
-  const sortedAndFiltered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = backends.filter((b) => {
-      if (filter === "ready" && !b.ready) return false;
-      if (!q) return true;
-      return (
-        b.display_name.toLowerCase().includes(q) ||
-        b.id.toLowerCase().includes(q) ||
-        b.summary.toLowerCase().includes(q) ||
-        b.details.toLowerCase().includes(q)
+  const visibleBackends = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return backends
+      .filter(
+        (backend) =>
+          (filter !== "ready" || backend.ready) &&
+          (!keyword ||
+            `${backend.display_name}\0${backend.id}\0${backend.summary}\0${backend.details}`
+              .toLowerCase()
+              .includes(keyword)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.id === settings.active_backend) -
+            Number(a.id === settings.active_backend) ||
+          Number(b.ready) - Number(a.ready),
       );
-    });
-    return [...filtered].sort((a, b) => {
-      const aActive = a.id === settings.active_backend ? 1 : 0;
-      const bActive = b.id === settings.active_backend ? 1 : 0;
-      if (aActive !== bActive) return bActive - aActive;
-      const aReady = a.ready ? 1 : 0;
-      const bReady = b.ready ? 1 : 0;
-      return bReady - aReady;
-    });
   }, [backends, filter, query, settings.active_backend]);
 
   const readyCount = useMemo(
-    () => backends.filter((b) => b.ready).length,
+    () => backends.filter((backend) => backend.ready).length,
     [backends],
   );
 
-  const handleCheckOne = async (id: BackendId) => {
-    setCheckingId(id);
-    try {
-      await checkOne.mutateAsync(id);
-    } finally {
-      setCheckingId(null);
-    }
-  };
-
-  const handleInstall = async (id: BackendId) => {
-    setInstallingId(id);
-    try {
-      await installOrUpdate.mutateAsync(id);
-    } finally {
-      setInstallingId(null);
-    }
-  };
-
-  const components = [
+  const detectedComponents = [
     { label: "SLSsteam.so", present: Boolean(steamEnv?.slssteam_so) },
     { label: "wrapper", present: Boolean(steamEnv?.slssteam_wrapper) },
     { label: "Lumen", present: Boolean(steamEnv?.lumen_dir) },
     { label: "CloudRedirect", present: Boolean(steamEnv?.cloudredirect_dir) },
-    {
-      label: "Millennium",
-      present: Boolean(steamEnv?.millennium_plugins_dir),
-    },
+    { label: "Millennium", present: Boolean(steamEnv?.millennium_plugins_dir) },
   ].sort((a, b) => Number(b.present) - Number(a.present));
 
+  const { mutate: activateMutate } = activateBackend;
+  const { mutate: checkUpdateMutate } = checkUpdate;
+  const { mutate: installMutate } = installBackend;
+
+  const handleActivate = useCallback(
+    (id: BackendId) => activateMutate(id),
+    [activateMutate],
+  );
+  const handleCheckUpdate = useCallback(
+    (id: BackendId) => checkUpdateMutate(id),
+    [checkUpdateMutate],
+  );
+  const handleInstall = useCallback(
+    (id: BackendId) => installMutate(id),
+    [installMutate],
+  );
+
   return (
-    <Stack
-      h="100%"
-      gap="md"
-      pt="md"
-      px="md"
-      pb={0}
+    <PageFrame
+      icon={IconServer}
+      color="orange"
+      title={t.backendsTitle}
+      subtitle={t.backendsSubtitle}
       maw={1120}
-      w="100%"
-      mx="auto"
-    >
-      <PageHeader
-        icon={<IconServer size={18} color={iconColor("orange")} />}
-        color="orange"
-        title={t.backendsTitle}
-        subtitle={t.backendsSubtitle}
-        actions={
-          <>
-            <Button
-              size="sm"
-              variant="default"
-              loading={checkingAll}
-              leftSection={<IconCloudDownload size={15} aria-hidden="true" />}
-              onClick={() => checkAll.mutate()}
-            >
-              {t.backendsCheckAllUpdates}
-            </Button>
-            <Button
-              size="sm"
-              variant="default"
-              loading={redetectSteam.isPending}
-              leftSection={<IconRefresh size={15} aria-hidden="true" />}
-              onClick={() => redetectSteam.mutate()}
-            >
-              {t.backendsRedetect}
-            </Button>
-            <Button
-              size="sm"
-              loading={restartSteam.isPending}
-              leftSection={<IconPower size={15} aria-hidden="true" />}
-              onClick={() => restartSteam.mutate()}
-            >
-              {t.actionRestartSteam}
-            </Button>
-          </>
-        }
-      />
-
-      <Paper withBorder p="md">
-        <Group justify="space-between" align="center" gap="sm">
-          <Group gap="sm" wrap="nowrap" miw={0} flex="1 1 240px">
-            <ThemeIcon
-              size={34}
-              variant="default"
-              color={healthReport?.steam_detected ? "teal" : "orange"}
-              aria-hidden="true"
-            >
-              <IconServer
-                size={18}
-                color={iconColor(
-                  healthReport?.steam_detected ? "teal" : "orange",
-                )}
-              />
-            </ThemeIcon>
-            <Stack gap={2} miw={0}>
-              <Group gap="xs">
-                <Text fw={600} size="sm" c="var(--mantine-color-bright)">
-                  {t.backendsSteamRoot}
-                </Text>
-                <Badge
-                  size="xs"
-                  variant="dot"
-                  color={healthReport?.steam_running ? "teal" : "gray"}
-                >
-                  {healthReport?.steam_running
-                    ? t.steamRunning
-                    : t.steamStopped}
-                </Badge>
-                {steamEnv?.is_flatpak ? (
-                  <Badge size="xs" variant="outline" color="brand">
-                    {t.backendsFlatpak}
-                  </Badge>
-                ) : null}
-              </Group>
-              <Group gap={6} wrap="nowrap">
-                <Text
-                  size="xs"
-                  ff="monospace"
-                  lineClamp={1}
-                  className="selectable"
-                >
-                  {steamEnv?.root_dir || t.backendsNotDetected}
-                </Text>
-                {steamEnv?.root_dir ? (
-                  <CopyButton value={steamEnv.root_dir}>
-                    {({ copied, copy }) => (
-                      <Tooltip
-                        label={
-                          copied ? t.backendsPathCopied : t.backendsCopyPath
-                        }
-                      >
-                        <ActionIcon
-                          size="xs"
-                          variant="default"
-                          color={copied ? "teal" : undefined}
-                          aria-label={t.backendsCopyPath}
-                          onClick={copy}
-                        >
-                          {copied ? (
-                            <IconCheck size={12} aria-hidden="true" />
-                          ) : (
-                            <IconCopy size={12} aria-hidden="true" />
-                          )}
-                        </ActionIcon>
-                      </Tooltip>
+      actions={
+        <>
+          <ActionButton
+            secondary
+            size="sm"
+            icon={IconCloudDownload}
+            loading={checkingAll}
+            onClick={() => checkAllUpdates.mutate()}
+          >
+            {t.backendsCheckAllUpdates}
+          </ActionButton>
+          <ActionButton
+            secondary
+            size="sm"
+            icon={IconRefresh}
+            loading={redetectSteam.isPending}
+            onClick={() => redetectSteam.mutate()}
+          >
+            {t.backendsRedetect}
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            icon={IconPower}
+            loading={restartSteam.isPending}
+            onClick={() => restartSteam.mutate()}
+          >
+            {t.actionRestartSteam}
+          </ActionButton>
+        </>
+      }
+      top={
+        <>
+          <M.Paper withBorder p="md">
+            <M.Group justify="space-between" align="center" gap="sm">
+              <Row gap="sm" miw={0} flex="1 1 240px">
+                <CategoryIcon
+                  icon={IconServer}
+                  color={health?.steam_detected ? "teal" : "orange"}
+                  size={34}
+                  iconSize={18}
+                />
+                <M.Stack gap={2} miw={0}>
+                  <M.Group gap="xs">
+                    <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
+                      {t.backendsSteamRoot}
+                    </M.Text>
+                    <StatusBadge
+                      variant="dot"
+                      color={health?.steam_running ? "teal" : "gray"}
+                    >
+                      {health?.steam_running ? t.steamRunning : t.steamStopped}
+                    </StatusBadge>
+                    {steamEnv?.is_flatpak && (
+                      <StatusBadge color="brand">
+                        {t.backendsFlatpak}
+                      </StatusBadge>
                     )}
-                  </CopyButton>
-                ) : (
-                  <Button
-                    size="compact-xs"
-                    variant="default"
-                    leftSection={<IconSettings size={12} aria-hidden="true" />}
-                    onClick={() => setActivePage("settings")}
+                  </M.Group>
+                  <Row gap={6}>
+                    <M.Text
+                      size="xs"
+                      ff="monospace"
+                      lineClamp={1}
+                      className="selectable"
+                    >
+                      {steamEnv?.root_dir || t.backendsNotDetected}
+                    </M.Text>
+                    {steamEnv?.root_dir ? (
+                      <CopyActionIcon
+                        value={steamEnv.root_dir}
+                        label={t.backendsCopyPath}
+                        copiedLabel={t.backendsPathCopied}
+                      />
+                    ) : (
+                      <ActionButton
+                        secondary
+                        size="compact-xs"
+                        icon={IconSettings}
+                        iconSize={12}
+                        onClick={() => setActivePage("settings")}
+                      >
+                        {t.backendsConfigurePath}
+                      </ActionButton>
+                    )}
+                  </Row>
+                </M.Stack>
+              </Row>
+              <M.Group gap={6} aria-label={t.backendsDetectedComponents}>
+                {detectedComponents.map((component) => (
+                  <StatusBadge
+                    key={component.label}
+                    variant={component.present ? "outline" : "dot"}
+                    color={component.present ? "teal" : "gray"}
+                    leftSection={
+                      component.present && (
+                        <AppIcon icon={IconCheck} size={10} />
+                      )
+                    }
                   >
-                    {t.backendsConfigurePath}
-                  </Button>
-                )}
-              </Group>
-            </Stack>
-          </Group>
+                    {component.label}
+                  </StatusBadge>
+                ))}
+              </M.Group>
+            </M.Group>
+          </M.Paper>
 
-          <Group gap={6} aria-label={t.backendsDetectedComponents}>
-            {components.map((c) => (
-              <Badge
-                key={c.label}
-                size="xs"
-                variant={c.present ? "outline" : "dot"}
-                color={c.present ? "teal" : "gray"}
-                leftSection={
-                  c.present ? (
-                    <IconCheck size={10} aria-hidden="true" />
-                  ) : undefined
-                }
-              >
-                {c.label}
-              </Badge>
-            ))}
-          </Group>
-        </Group>
-      </Paper>
-
-      <Group justify="space-between" gap="xs">
-        <SegmentedControl
-          size="sm"
-          value={filter}
-          onChange={(v) => setFilter(v as BackendFilter)}
-          data={[
-            {
-              label: `${t.backendsFilterAll} (${backends.length})`,
-              value: "all",
-            },
-            {
-              label: `${t.backendsFilterReady} (${readyCount})`,
-              value: "ready",
-            },
-          ]}
-        />
-        <TextInput
-          w={240}
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-          placeholder={t.backendsSearchPlaceholder}
-          aria-label={t.backendsSearchPlaceholder}
-          leftSection={<IconSearch size={14} aria-hidden="true" />}
-          rightSection={
-            query ? (
-              <CloseButton
-                size="xs"
-                aria-label={t.backendsResetFilter}
-                onClick={() => setQuery("")}
-              />
-            ) : null
+          <M.Group justify="space-between" gap="xs">
+            <M.SegmentedControl
+              size="sm"
+              value={filter}
+              onChange={(value) => setFilter(value as "all" | "ready")}
+              data={[
+                {
+                  label: `${t.backendsFilterAll} (${backends.length})`,
+                  value: "all",
+                },
+                {
+                  label: `${t.backendsFilterReady} (${readyCount})`,
+                  value: "ready",
+                },
+              ]}
+            />
+            <SearchInput
+              w={240}
+              value={query}
+              onChange={setQuery}
+              placeholder={t.backendsSearchPlaceholder}
+              aria-label={t.backendsSearchPlaceholder}
+            />
+          </M.Group>
+        </>
+      }
+    >
+      {isLoading ? (
+        <M.SimpleGrid cols={{ base: 1, lg: 2 }} spacing="sm" pb="md">
+          {[0, 1, 2, 3].map((index) => (
+            <M.Skeleton key={index} height={156} radius="md" />
+          ))}
+        </M.SimpleGrid>
+      ) : !visibleBackends.length ? (
+        <EmptyState
+          icon={IconServerOff}
+          color="orange"
+          title={t.backendsEmptyTitle}
+          description={t.backendsEmptyDesc}
+          actions={
+            <ActionButton
+              secondary
+              size="sm"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
+              {t.backendsResetFilter}
+            </ActionButton>
           }
         />
-      </Group>
-
-      <SmoothScrollArea flex={1} mih={0}>
-        {isLoading ? (
-          <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="sm" pb="md">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} height={156} radius="md" />
-            ))}
-          </SimpleGrid>
-        ) : sortedAndFiltered.length === 0 ? (
-          <EmptyState
-            icon={
-              <IconServerOff
-                size={28}
-                stroke={1.6}
-                color={iconColor("orange")}
-              />
-            }
-            title={t.backendsEmptyTitle}
-            description={t.backendsEmptyDesc}
-            color="orange"
-            actions={
-              <Button
-                size="sm"
-                variant="default"
-                onClick={() => {
-                  setFilter("all");
-                  setQuery("");
-                }}
-              >
-                {t.backendsResetFilter}
-              </Button>
-            }
-          />
-        ) : (
-          <SimpleGrid
-            cols={{ base: 1, lg: 2 }}
-            spacing="md"
-            px={2}
-            pt={3}
-            pb="md"
-          >
-            {sortedAndFiltered.map((backend) => (
-              <BackendCard
-                key={backend.id}
-                backend={backend}
-                isActive={backend.id === settings.active_backend}
-                updateInfo={backendUpdates[backend.id]}
-                checking={checkingId === backend.id || checkingAll}
-                activating={
-                  activateBackend.isPending &&
-                  activateBackend.variables === backend.id
-                }
-                installing={installingId === backend.id}
-                onActivate={() => activateBackend.mutate(backend.id)}
-                onCheckUpdate={() => void handleCheckOne(backend.id)}
-                onInstallOrUpdate={() => void handleInstall(backend.id)}
-              />
-            ))}
-          </SimpleGrid>
-        )}
-      </SmoothScrollArea>
-    </Stack>
+      ) : (
+        <M.SimpleGrid
+          cols={{ base: 1, lg: 2 }}
+          spacing="md"
+          px={2}
+          pt={3}
+          pb="md"
+        >
+          {visibleBackends.map((backend) => (
+            <BackendCard
+              key={backend.id}
+              backend={backend}
+              isActive={backend.id === settings.active_backend}
+              updateInfo={updates[backend.id]}
+              isChecking={
+                checkingAll ||
+                (checkUpdate.isPending && checkUpdate.variables === backend.id)
+              }
+              isActivating={
+                activateBackend.isPending &&
+                activateBackend.variables === backend.id
+              }
+              isInstalling={
+                installBackend.isPending &&
+                installBackend.variables === backend.id
+              }
+              onActivate={handleActivate}
+              onCheckUpdate={handleCheckUpdate}
+              onInstall={handleInstall}
+            />
+          ))}
+        </M.SimpleGrid>
+      )}
+    </PageFrame>
   );
 }

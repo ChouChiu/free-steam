@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync, type StatementSync } from "node:sqlite";
+import {
+  DatabaseSync,
+  type SQLInputValue,
+  type StatementSync,
+} from "node:sqlite";
 import {
   type AppConfig,
   BACKEND_IDS,
@@ -9,29 +13,30 @@ import {
   LANGUAGES,
   type Language,
   type SettingsPatch,
+  type SettingsStrKey,
   type SourceConfig,
   type SourceHealth,
   type SourceKind,
+  type StoreGameDetail,
 } from "../types/index.ts";
 import { AppError, formatError } from "./error.ts";
 import { defaultExportDir } from "./paths.ts";
 
-const BATCH_QUERY_CHUNK = 1000;
-const MAX_TASK_HISTORY = 100;
-const EWMA_ALPHA = 0.3;
-const CIRCUIT_THRESHOLD = 3;
-const CIRCUIT_BASE_MS = 5 * 60_000;
-const CIRCUIT_MAX_MULT = 4;
+const SETTINGS_STRING_KEYS: readonly SettingsStrKey[] = [
+  "steam_path_override",
+  "greenluma_dir",
+  "export_dir",
+  "proxy_url",
+  "github_mirror",
+  "github_token",
+];
 
-export interface CachedGameMetadata {
-  app_id: number;
-  name: string;
-  header_url: string;
-  short_description: string;
-  release_date: string;
-  dlcs: CachedDlc[];
-  updated_at: number;
-}
+const CIRCUIT_BREAKER_THRESHOLD = 3;
+const CIRCUIT_BREAKER_BASE_MS = 300_000;
+const SQL_BATCH_SIZE = 1000;
+const POINT_LOOKUP_THRESHOLD = 24;
+
+export type CachedGameMetadata = StoreGameDetail & { updated_at: number };
 
 export interface InstallRecord {
   app_id: number;
@@ -61,6 +66,86 @@ export interface DepotKeyMeta {
   updated_at: number;
 }
 
+export interface DepotKeyMetaInput {
+  etag: string | null;
+  lastModified: string | null;
+  updatedAt: number;
+}
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sources (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  enabled INTEGER NOT NULL,
+  priority INTEGER NOT NULL,
+  repo_or_url TEXT NOT NULL,
+  api_key TEXT,
+  branch_template TEXT,
+  is_builtin INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS source_health (
+  source_id TEXT PRIMARY KEY,
+  ewma_ms REAL NOT NULL DEFAULT 0,
+  success_count INTEGER NOT NULL DEFAULT 0,
+  fail_count INTEGER NOT NULL DEFAULT 0,
+  consecutive_fails INTEGER NOT NULL DEFAULT 0,
+  circuit_open_until INTEGER NOT NULL DEFAULT 0,
+  last_checked_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS depot_keys (
+  source_id TEXT NOT NULL,
+  depot_id INTEGER NOT NULL,
+  decryption_key TEXT NOT NULL,
+  PRIMARY KEY (source_id, depot_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS depot_key_meta (
+  source_id TEXT PRIMARY KEY,
+  etag TEXT,
+  last_modified TEXT,
+  key_count INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS game_metadata (
+  app_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  header_url TEXT NOT NULL,
+  short_description TEXT NOT NULL DEFAULT '',
+  release_date TEXT NOT NULL DEFAULT '',
+  dlcs_json TEXT NOT NULL DEFAULT '[]',
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS install_records (
+  app_id INTEGER NOT NULL,
+  backend_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  manifest_summary_json TEXT NOT NULL DEFAULT '{}',
+  installed_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, backend_id)
+);
+CREATE INDEX IF NOT EXISTS idx_install_records_backend ON install_records(backend_id);
+CREATE TABLE IF NOT EXISTS task_history (
+  id TEXT PRIMARY KEY,
+  app_id INTEGER NOT NULL,
+  game_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  stage TEXT NOT NULL DEFAULT 'completed',
+  status TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_task_history_created_at ON task_history(created_at DESC);
+CREATE TABLE IF NOT EXISTS search_history (
+  query TEXT PRIMARY KEY,
+  updated_at INTEGER NOT NULL
+);
+`;
+
 interface RawMetadataRow {
   app_id: number;
   name: string;
@@ -80,27 +165,19 @@ interface RawSourceRow {
   repo_or_url: string;
   api_key: string | null;
   branch_template: string | null;
-  is_builtin: number;
-}
-
-function defaultBackendForPlatform(): BackendId {
-  if (process.platform === "linux") return "slsteam_moon";
-  if (process.platform === "win32") return "lua_plugin";
-  return "manual_export";
 }
 
 function mapMetadataRow(row: RawMetadataRow): CachedGameMetadata {
-  const dlcs: CachedDlc[] =
-    row.dlcs_json && row.dlcs_json !== "[]"
-      ? (JSON.parse(row.dlcs_json) as CachedDlc[])
-      : [];
   return {
     app_id: row.app_id,
     name: row.name,
     header_url: row.header_url,
     short_description: row.short_description,
     release_date: row.release_date,
-    dlcs,
+    dlcs:
+      row.dlcs_json && row.dlcs_json !== "[]"
+        ? (JSON.parse(row.dlcs_json) as CachedDlc[])
+        : [],
     updated_at: row.updated_at,
   };
 }
@@ -109,7 +186,7 @@ function mapSourceRow(row: RawSourceRow): SourceConfig {
   return {
     id: row.id,
     name: row.name,
-    kind: row.kind === "http_api" ? "http_api" : ("git_hub_repo" as SourceKind),
+    kind: (row.kind === "http_api" ? "http_api" : "git_hub_repo") as SourceKind,
     enabled: row.enabled !== 0,
     priority: row.priority,
     repo_or_url: row.repo_or_url,
@@ -118,72 +195,78 @@ function mapSourceRow(row: RawSourceRow): SourceConfig {
   };
 }
 
-function nonEmptyOrNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed ? trimmed : null;
+function defaultBackendForPlatform(): BackendId {
+  if (process.platform === "linux") return "slsteam_moon";
+  if (process.platform === "win32") return "lua_plugin";
+  return "manual_export";
 }
 
 export class AppDatabase {
   private readonly db: DatabaseSync;
-  private readonly stmtCache = new Map<string, StatementSync>();
+  private readonly statementCache = new Map<string, StatementSync>();
 
   private constructor(db: DatabaseSync) {
     this.db = db;
-    this.initSchema();
+    db.exec(SCHEMA_SQL);
   }
 
   static open(filePath: string): AppDatabase {
     try {
-      const parent = path.dirname(filePath);
-      if (parent && parent !== ".") {
-        fs.mkdirSync(parent, { recursive: true });
+      const parentDir = path.dirname(filePath);
+      if (parentDir && parentDir !== ".") {
+        fs.mkdirSync(parentDir, { recursive: true });
       }
       const db = new DatabaseSync(filePath);
       db.exec(
-        `PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = NORMAL;
-         PRAGMA temp_store = MEMORY;
-         PRAGMA cache_size = -2000;
-         PRAGMA mmap_size = 8388608;
-         PRAGMA busy_timeout = 5000;`,
+        "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA temp_store=MEMORY;PRAGMA cache_size=-2000;PRAGMA mmap_size=8388608;PRAGMA busy_timeout=5000;",
       );
       return new AppDatabase(db);
-    } catch (err) {
-      throw AppError.database(formatError(err));
+    } catch (error) {
+      throw AppError.database(formatError(error));
     }
   }
 
   static openInMemory(): AppDatabase {
     const db = new DatabaseSync(":memory:");
-    db.exec(`PRAGMA temp_store = MEMORY; PRAGMA cache_size = -4000;`);
+    db.exec("PRAGMA temp_store=MEMORY;PRAGMA cache_size=-4000;");
     return new AppDatabase(db);
   }
+
+  static nowTs = () => Math.floor(Date.now() / 1000);
 
   shrinkMemory(): void {
     try {
       this.db.exec("PRAGMA shrink_memory;");
-    } catch {
-      // Non-fatal on restricted builds
-    }
+    } catch {}
   }
 
   close(): void {
-    this.stmtCache.clear();
+    this.statementCache.clear();
     try {
-      this.db.exec("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE);");
-    } catch {
-      // In-memory DB has no WAL
-    }
+      this.db.exec("PRAGMA optimize;PRAGMA wal_checkpoint(TRUNCATE);");
+    } catch {}
     this.db.close();
   }
 
   private prepare(sql: string): StatementSync {
-    let stmt = this.stmtCache.get(sql);
+    let stmt = this.statementCache.get(sql);
     if (!stmt) {
       stmt = this.db.prepare(sql);
-      this.stmtCache.set(sql, stmt);
+      this.statementCache.set(sql, stmt);
     }
     return stmt;
+  }
+
+  private run(sql: string, ...params: SQLInputValue[]): void {
+    this.prepare(sql).run(...params);
+  }
+
+  private get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
+    return this.prepare(sql).get(...params) as unknown as T | undefined;
+  }
+
+  private all<T>(sql: string, ...params: SQLInputValue[]): T[] {
+    return this.prepare(sql).all(...params) as unknown as T[];
   }
 
   private transaction<T>(fn: () => T): T {
@@ -192,341 +275,205 @@ export class AppDatabase {
       const result = fn();
       this.db.exec("COMMIT");
       return result;
-    } catch (err) {
+    } catch (error) {
       this.db.exec("ROLLBACK");
-      throw err;
+      throw error;
     }
   }
 
-  private initSchema(): void {
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS app_settings (
-        key TEXT PRIMARY KEY,
-        value_json TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS sources (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        enabled INTEGER NOT NULL,
-        priority INTEGER NOT NULL,
-        repo_or_url TEXT NOT NULL,
-        api_key TEXT,
-        branch_template TEXT,
-        is_builtin INTEGER NOT NULL DEFAULT 0
-      );
-
-      CREATE TABLE IF NOT EXISTS source_health (
-        source_id TEXT PRIMARY KEY,
-        ewma_ms REAL NOT NULL DEFAULT 0,
-        success_count INTEGER NOT NULL DEFAULT 0,
-        fail_count INTEGER NOT NULL DEFAULT 0,
-        consecutive_fails INTEGER NOT NULL DEFAULT 0,
-        circuit_open_until INTEGER NOT NULL DEFAULT 0,
-        last_checked_at INTEGER NOT NULL DEFAULT 0
-      );
-
-      CREATE TABLE IF NOT EXISTS depot_keys (
-        source_id TEXT NOT NULL,
-        depot_id INTEGER NOT NULL,
-        decryption_key TEXT NOT NULL,
-        PRIMARY KEY (source_id, depot_id)
-      ) WITHOUT ROWID;
-
-      CREATE TABLE IF NOT EXISTS depot_key_meta (
-        source_id TEXT PRIMARY KEY,
-        etag TEXT,
-        last_modified TEXT,
-        key_count INTEGER NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL DEFAULT 0
-      );
-
-      CREATE TABLE IF NOT EXISTS game_metadata (
-        app_id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        header_url TEXT NOT NULL,
-        short_description TEXT NOT NULL DEFAULT '',
-        release_date TEXT NOT NULL DEFAULT '',
-        dlcs_json TEXT NOT NULL DEFAULT '[]',
-        updated_at INTEGER NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS install_records (
-        app_id INTEGER NOT NULL,
-        backend_id TEXT NOT NULL,
-        source_id TEXT NOT NULL,
-        manifest_summary_json TEXT NOT NULL DEFAULT '{}',
-        installed_at INTEGER NOT NULL,
-        PRIMARY KEY (app_id, backend_id)
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_install_records_backend
-        ON install_records (backend_id);
-
-      CREATE TABLE IF NOT EXISTS task_history (
-        id TEXT PRIMARY KEY,
-        app_id INTEGER NOT NULL,
-        game_name TEXT NOT NULL,
-        action TEXT NOT NULL,
-        stage TEXT NOT NULL DEFAULT 'completed',
-        status TEXT NOT NULL,
-        message TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        finished_at INTEGER
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_task_history_created_at
-        ON task_history (created_at DESC);
-
-      CREATE TABLE IF NOT EXISTS search_history (
-        query TEXT PRIMARY KEY,
-        updated_at INTEGER NOT NULL
-      );
-    `);
-  }
-
-  // --- Settings ---
   private setSetting(key: string, value: unknown): void {
-    this.prepare(
-      `INSERT INTO app_settings (key, value_json) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
-    ).run(key, JSON.stringify(value));
+    this.run(
+      "INSERT OR REPLACE INTO app_settings (key, value_json) VALUES (?, ?)",
+      key,
+      JSON.stringify(value),
+    );
   }
 
-  loadConfig(defaultSources: () => SourceConfig[]): AppConfig {
-    this.seedSourcesIfEmpty(defaultSources());
-    const rows = this.prepare(
-      "SELECT key, value_json FROM app_settings",
-    ).all() as Array<{ key: string; value_json: string }>;
-    const map = new Map<string, unknown>();
-    for (const row of rows) {
-      map.set(row.key, JSON.parse(row.value_json));
-    }
+  // ---- Settings & App Config ----
 
-    const rawBackend = map.get("active_backend");
-    const activeBackend: BackendId =
-      typeof rawBackend === "string" &&
-      (BACKEND_IDS as readonly string[]).includes(rawBackend)
-        ? (rawBackend as BackendId)
-        : defaultBackendForPlatform();
-
-    const rawLang = map.get("language");
-    const language: Language =
-      typeof rawLang === "string" &&
-      (LANGUAGES as readonly string[]).includes(rawLang)
-        ? (rawLang as Language)
-        : "zh-cn";
-
-    const readStr = (key: string, fallback: string | null): string | null => {
-      const val = map.get(key);
-      return typeof val === "string" ? val : fallback;
+  loadConfig(getDefaultSources: () => SourceConfig[]): AppConfig {
+    this.seedSourcesIfEmpty(getDefaultSources());
+    const settings = new Map<string, unknown>(
+      this.all<{ key: string; value_json: string }>(
+        "SELECT key, value_json FROM app_settings",
+      ).map((row) => [row.key, JSON.parse(row.value_json)]),
+    );
+    const readString = (key: string, fallback: string | null = null) => {
+      const value = settings.get(key);
+      return typeof value === "string" ? value : fallback;
     };
-
-    const rawDark = map.get("dark_theme");
+    const rawBackend = settings.get("active_backend");
+    const rawLanguage = settings.get("language");
+    const rawDarkTheme = settings.get("dark_theme");
 
     return {
-      active_backend: activeBackend,
-      steam_path_override: readStr("steam_path_override", null),
-      greenluma_dir: readStr("greenluma_dir", null),
-      export_dir: readStr("export_dir", defaultExportDir()),
-      proxy_url: readStr("proxy_url", null),
-      github_mirror: readStr("github_mirror", null),
-      github_token: readStr("github_token", null),
-      language,
-      dark_theme: typeof rawDark === "boolean" ? rawDark : true,
+      active_backend:
+        typeof rawBackend === "string" &&
+        (BACKEND_IDS as readonly string[]).includes(rawBackend)
+          ? (rawBackend as BackendId)
+          : defaultBackendForPlatform(),
+      steam_path_override: readString("steam_path_override"),
+      greenluma_dir: readString("greenluma_dir"),
+      export_dir: readString("export_dir", defaultExportDir()),
+      proxy_url: readString("proxy_url"),
+      github_mirror: readString("github_mirror"),
+      github_token: readString("github_token"),
+      language:
+        typeof rawLanguage === "string" &&
+        (LANGUAGES as readonly string[]).includes(rawLanguage)
+          ? (rawLanguage as Language)
+          : "zh-cn",
+      dark_theme: typeof rawDarkTheme === "boolean" ? rawDarkTheme : true,
       sources: this.listSources(),
     };
   }
 
   saveSettingsPatch(patch: SettingsPatch): void {
     this.transaction(() => {
-      this.setSetting(
-        "steam_path_override",
-        nonEmptyOrNull(patch.steam_path_override),
-      );
-      this.setSetting("greenluma_dir", nonEmptyOrNull(patch.greenluma_dir));
-      this.setSetting("export_dir", nonEmptyOrNull(patch.export_dir));
-      this.setSetting("proxy_url", nonEmptyOrNull(patch.proxy_url));
-      this.setSetting("github_mirror", nonEmptyOrNull(patch.github_mirror));
-      this.setSetting("github_token", nonEmptyOrNull(patch.github_token));
+      for (const key of SETTINGS_STRING_KEYS) {
+        this.setSetting(key, patch[key].trim() || null);
+      }
       this.setSetting("dark_theme", patch.dark_theme);
       this.setSetting("language", patch.language);
     });
   }
 
-  setActiveBackend(id: BackendId): void {
-    this.setSetting("active_backend", id);
+  setActiveBackend(backendId: BackendId): void {
+    this.setSetting("active_backend", backendId);
   }
 
-  // --- Sources ---
+  // ---- Manifest Sources & Health ----
+
   listSources(): SourceConfig[] {
-    const rows = this.prepare(
-      `SELECT id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, is_builtin
-       FROM sources ORDER BY priority ASC, id ASC`,
-    ).all() as unknown as RawSourceRow[];
-    return rows.map(mapSourceRow);
+    return this.all<RawSourceRow>(
+      "SELECT id, name, kind, enabled, priority, repo_or_url, api_key, branch_template FROM sources ORDER BY priority ASC, id ASC",
+    ).map(mapSourceRow);
   }
 
   seedSourcesIfEmpty(defaults: SourceConfig[]): void {
-    const countRow = this.prepare(
-      "SELECT COUNT(*) AS cnt FROM sources",
-    ).get() as { cnt: number };
-    if (countRow.cnt > 0 || defaults.length === 0) return;
+    const count =
+      this.get<{ count: number }>("SELECT COUNT(*) AS count FROM sources")
+        ?.count ?? 0;
+    if (count > 0 || !defaults.length) return;
     this.transaction(() => {
-      for (const src of defaults) {
-        this.upsertSourceRaw(src, true);
-      }
+      for (const source of defaults) this.writeSourceRow(source, true);
     });
   }
 
-  private upsertSourceRaw(src: SourceConfig, isBuiltin: boolean): void {
-    this.prepare(
-      `INSERT INTO sources (id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, is_builtin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         name = excluded.name,
-         kind = excluded.kind,
-         enabled = excluded.enabled,
-         priority = excluded.priority,
-         repo_or_url = excluded.repo_or_url,
-         api_key = excluded.api_key,
-         branch_template = excluded.branch_template,
-         is_builtin = excluded.is_builtin`,
-    ).run(
-      src.id,
-      src.name,
-      src.kind,
-      src.enabled ? 1 : 0,
-      src.priority,
-      src.repo_or_url,
-      src.api_key,
-      src.branch_template,
+  private writeSourceRow(source: SourceConfig, isBuiltin: boolean): void {
+    this.run(
+      "INSERT OR REPLACE INTO sources (id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, is_builtin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      source.id,
+      source.name,
+      source.kind,
+      source.enabled ? 1 : 0,
+      source.priority,
+      source.repo_or_url,
+      source.api_key,
+      source.branch_template,
       isBuiltin ? 1 : 0,
     );
   }
 
-  upsertSource(src: SourceConfig, isBuiltin = false): SourceConfig[] {
-    this.upsertSourceRaw(src, isBuiltin);
+  upsertSource(source: SourceConfig, isBuiltin = false): SourceConfig[] {
+    this.writeSourceRow(source, isBuiltin);
     return this.listSources();
   }
 
-  removeSource(id: string): SourceConfig[] {
+  removeSource(sourceId: string): SourceConfig[] {
     this.transaction(() => {
-      this.prepare("DELETE FROM sources WHERE id = ?").run(id);
-      this.prepare("DELETE FROM source_health WHERE source_id = ?").run(id);
-      this.prepare("DELETE FROM depot_keys WHERE source_id = ?").run(id);
-      this.prepare("DELETE FROM depot_key_meta WHERE source_id = ?").run(id);
+      this.run("DELETE FROM sources WHERE id = ?", sourceId);
+      this.run("DELETE FROM source_health WHERE source_id = ?", sourceId);
+      this.run("DELETE FROM depot_keys WHERE source_id = ?", sourceId);
+      this.run("DELETE FROM depot_key_meta WHERE source_id = ?", sourceId);
     });
     return this.listSources();
   }
 
-  toggleSource(id: string, enabled: boolean): SourceConfig[] {
-    this.prepare("UPDATE sources SET enabled = ? WHERE id = ?").run(
+  toggleSource(sourceId: string, enabled: boolean): SourceConfig[] {
+    this.run(
+      "UPDATE sources SET enabled = ? WHERE id = ?",
       enabled ? 1 : 0,
-      id,
+      sourceId,
     );
     return this.listSources();
   }
 
   reorderSources(orderedIds: string[]): SourceConfig[] {
-    const current = this.listSources();
-    const rank = new Map<string, number>();
-    orderedIds.forEach((id, idx) => {
-      rank.set(id, idx);
-    });
-    const sorted = [...current].sort((a, b) => {
-      const ra = rank.get(a.id) ?? Number.MAX_SAFE_INTEGER;
-      const rb = rank.get(b.id) ?? Number.MAX_SAFE_INTEGER;
-      return ra !== rb ? ra - rb : a.priority - b.priority;
-    });
+    const rankById = new Map(orderedIds.map((id, index) => [id, index]));
+    const sorted = this.listSources().sort(
+      (a, b) =>
+        (rankById.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (rankById.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+        a.priority - b.priority,
+    );
     this.transaction(() => {
-      const stmt = this.prepare("UPDATE sources SET priority = ? WHERE id = ?");
-      sorted.forEach((s, idx) => {
-        stmt.run((idx + 1) * 10, s.id);
+      sorted.forEach((source, index) => {
+        this.run(
+          "UPDATE sources SET priority = ? WHERE id = ?",
+          (index + 1) * 10,
+          source.id,
+        );
       });
     });
     return this.listSources();
   }
 
-  moveSource(id: string, delta: number): SourceConfig[] {
-    const current = this.listSources();
-    const idx = current.findIndex((s) => s.id === id);
-    if (idx === -1) return current;
-    const target = Math.max(0, Math.min(current.length - 1, idx + delta));
-    if (target === idx) return current;
-    const next = [...current];
-    const [item] = next.splice(idx, 1);
-    next.splice(target, 0, item);
-    return this.reorderSources(next.map((s) => s.id));
+  moveSource(sourceId: string, delta: number): SourceConfig[] {
+    const ids = this.listSources().map((source) => source.id);
+    const currentIndex = ids.indexOf(sourceId);
+    const targetIndex = Math.max(
+      0,
+      Math.min(ids.length - 1, currentIndex + delta),
+    );
+    if (currentIndex === -1 || targetIndex === currentIndex) {
+      return this.listSources();
+    }
+    ids.splice(targetIndex, 0, ...ids.splice(currentIndex, 1));
+    return this.reorderSources(ids);
   }
 
   resetBuiltinSources(defaults: SourceConfig[]): SourceConfig[] {
     this.transaction(() => {
-      this.prepare("DELETE FROM sources").run();
-      this.prepare("DELETE FROM source_health").run();
-      for (const src of defaults) {
-        this.upsertSourceRaw(src, true);
-      }
+      this.db.exec("DELETE FROM sources; DELETE FROM source_health;");
+      for (const source of defaults) this.writeSourceRow(source, true);
     });
     return this.listSources();
   }
 
-  // --- Source Health & Circuit Breaker ---
   recordSourceOutcome(
     sourceId: string,
     ok: boolean,
-    latencyMs: number,
-    nowMs = Date.now(),
+    rawLatencyMs: number,
+    now = Date.now(),
   ): SourceHealth {
-    const existing = this.prepare(
-      `SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at
-       FROM source_health WHERE source_id = ?`,
-    ).get(sourceId) as unknown as SourceHealth | undefined;
-
-    const clampedMs = Math.max(0, Math.round(latencyMs));
-    const ewmaMs = existing
-      ? existing.ewma_ms > 0
-        ? Math.round(
-            EWMA_ALPHA * clampedMs + (1 - EWMA_ALPHA) * existing.ewma_ms,
-          )
-        : clampedMs
-      : clampedMs;
-
-    const successCount = (existing?.success_count ?? 0) + (ok ? 1 : 0);
-    const failCount = (existing?.fail_count ?? 0) + (ok ? 0 : 1);
-    const consecutiveFails = ok ? 0 : (existing?.consecutive_fails ?? 0) + 1;
+    const prev = this.get<SourceHealth>(
+      "SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at FROM source_health WHERE source_id = ?",
+      sourceId,
+    );
+    const latencyMs = Math.max(0, Math.round(rawLatencyMs));
+    const consecutiveFails = ok ? 0 : (prev?.consecutive_fails ?? 0) + 1;
     const circuitOpenUntil =
-      ok || consecutiveFails < CIRCUIT_THRESHOLD
+      ok || consecutiveFails < CIRCUIT_BREAKER_THRESHOLD
         ? 0
-        : nowMs +
-          CIRCUIT_BASE_MS *
-            Math.min(
-              CIRCUIT_MAX_MULT,
-              2 ** (consecutiveFails - CIRCUIT_THRESHOLD),
-            );
+        : now +
+          CIRCUIT_BREAKER_BASE_MS *
+            Math.min(4, 2 ** (consecutiveFails - CIRCUIT_BREAKER_THRESHOLD));
 
     const next: SourceHealth = {
       source_id: sourceId,
-      ewma_ms: ewmaMs,
-      success_count: successCount,
-      fail_count: failCount,
+      ewma_ms: prev?.ewma_ms
+        ? Math.round(0.3 * latencyMs + 0.7 * prev.ewma_ms)
+        : latencyMs,
+      success_count: (prev?.success_count ?? 0) + (ok ? 1 : 0),
+      fail_count: (prev?.fail_count ?? 0) + (ok ? 0 : 1),
       consecutive_fails: consecutiveFails,
       circuit_open_until: circuitOpenUntil,
-      last_checked_at: nowMs,
+      last_checked_at: now,
     };
 
-    this.prepare(
-      `INSERT INTO source_health (source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(source_id) DO UPDATE SET
-         ewma_ms = excluded.ewma_ms,
-         success_count = excluded.success_count,
-         fail_count = excluded.fail_count,
-         consecutive_fails = excluded.consecutive_fails,
-         circuit_open_until = excluded.circuit_open_until,
-         last_checked_at = excluded.last_checked_at`,
-    ).run(
+    this.run(
+      "INSERT OR REPLACE INTO source_health (source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
       next.source_id,
       next.ewma_ms,
       next.success_count,
@@ -535,177 +482,141 @@ export class AppDatabase {
       next.circuit_open_until,
       next.last_checked_at,
     );
-
     return next;
   }
 
   listSourceHealth(): SourceHealth[] {
-    return this.prepare(
-      `SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at
-       FROM source_health`,
-    ).all() as unknown as SourceHealth[];
+    return this.all<SourceHealth>(
+      "SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at FROM source_health",
+    );
   }
 
-  // --- SQLite-Indexed DepotKeys (0 MB V8 Heap Footprint) ---
+  // ---- Depot Key Index ----
+
   getDepotKeyMeta(sourceId: string): DepotKeyMeta | null {
-    const row = this.prepare(
-      `SELECT source_id, etag, last_modified, key_count, updated_at
-       FROM depot_key_meta WHERE source_id = ?`,
-    ).get(sourceId) as unknown as DepotKeyMeta | undefined;
-    return row ?? null;
+    return (
+      this.get<DepotKeyMeta>(
+        "SELECT source_id, etag, last_modified, key_count, updated_at FROM depot_key_meta WHERE source_id = ?",
+        sourceId,
+      ) ?? null
+    );
   }
 
   touchDepotKeyMeta(sourceId: string, updatedAt = Date.now()): void {
-    this.prepare(
+    this.run(
       "UPDATE depot_key_meta SET updated_at = ? WHERE source_id = ?",
-    ).run(updatedAt, sourceId);
+      updatedAt,
+      sourceId,
+    );
+  }
+
+  private saveDepotKeyMeta(
+    sourceId: string,
+    keyCount: number,
+    meta: DepotKeyMetaInput,
+  ): void {
+    this.run(
+      "INSERT OR REPLACE INTO depot_key_meta (source_id, etag, last_modified, key_count, updated_at) VALUES (?, ?, ?, ?, ?)",
+      sourceId,
+      meta.etag,
+      meta.lastModified,
+      keyCount,
+      meta.updatedAt,
+    );
   }
 
   replaceDepotKeys(
     sourceId: string,
     entries: Iterable<[number, string]>,
-    meta: {
-      etag: string | null;
-      lastModified: string | null;
-      updatedAt: number;
-    },
+    meta: DepotKeyMetaInput,
   ): number {
     return this.transaction(() => {
-      this.prepare("DELETE FROM depot_keys WHERE source_id = ?").run(sourceId);
-      const insert = this.prepare(
-        "INSERT OR REPLACE INTO depot_keys (source_id, depot_id, decryption_key) VALUES (?, ?, ?)",
-      );
+      this.run("DELETE FROM depot_keys WHERE source_id = ?", sourceId);
       let count = 0;
-      for (const [depotId, key] of entries) {
-        insert.run(sourceId, depotId, key);
-        count += 1;
+      for (const [depotId, decryptionKey] of entries) {
+        this.run(
+          "INSERT OR REPLACE INTO depot_keys (source_id, depot_id, decryption_key) VALUES (?, ?, ?)",
+          sourceId,
+          depotId,
+          decryptionKey,
+        );
+        count++;
       }
-      this.prepare(
-        `INSERT INTO depot_key_meta (source_id, etag, last_modified, key_count, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(source_id) DO UPDATE SET
-           etag = excluded.etag,
-           last_modified = excluded.last_modified,
-           key_count = excluded.key_count,
-           updated_at = excluded.updated_at`,
-      ).run(sourceId, meta.etag, meta.lastModified, count, meta.updatedAt);
+      this.saveDepotKeyMeta(sourceId, count, meta);
       return count;
     });
   }
 
-  /**
-   * Streams batched depot keys into a temp staging table so V8 heap stays
-   * bounded (<2 MB) and swaps into `depot_keys` inside one atomic transaction.
-   */
   async replaceDepotKeysAsync(
     sourceId: string,
-    chunks: AsyncIterable<Array<[number, string]>>,
-    meta: {
-      etag: string | null;
-      lastModified: string | null;
-      updatedAt: number;
-    },
+    batches: AsyncIterable<[number, string][]>,
+    meta: DepotKeyMetaInput,
   ): Promise<number> {
-    this.db.exec(`
-      CREATE TEMP TABLE IF NOT EXISTS _staging_depot_keys (
-        depot_id INTEGER PRIMARY KEY,
-        decryption_key TEXT NOT NULL
-      ) WITHOUT ROWID;
-      DELETE FROM _staging_depot_keys;
-    `);
+    this.db.exec(
+      "CREATE TEMP TABLE IF NOT EXISTS _staging_dk (depot_id INTEGER PRIMARY KEY, decryption_key TEXT NOT NULL) WITHOUT ROWID; DELETE FROM _staging_dk;",
+    );
     try {
-      const insertStaging = this.prepare(
-        "INSERT OR REPLACE INTO _staging_depot_keys (depot_id, decryption_key) VALUES (?, ?)",
-      );
       let count = 0;
-      for await (const batch of chunks) {
-        if (batch.length === 0) continue;
+      for await (const batch of batches) {
+        if (!batch.length) continue;
         this.transaction(() => {
-          for (let i = 0; i < batch.length; i++) {
-            const [depotId, key] = batch[i];
-            insertStaging.run(depotId, key);
-            count += 1;
+          for (const [depotId, decryptionKey] of batch) {
+            this.run(
+              "INSERT OR REPLACE INTO _staging_dk (depot_id, decryption_key) VALUES (?, ?)",
+              depotId,
+              decryptionKey,
+            );
+            count++;
           }
         });
       }
       this.transaction(() => {
-        this.prepare("DELETE FROM depot_keys WHERE source_id = ?").run(
+        this.run("DELETE FROM depot_keys WHERE source_id = ?", sourceId);
+        this.run(
+          "INSERT OR REPLACE INTO depot_keys (source_id, depot_id, decryption_key) SELECT ?, depot_id, decryption_key FROM _staging_dk",
           sourceId,
         );
-        this.prepare(
-          `INSERT OR REPLACE INTO depot_keys (source_id, depot_id, decryption_key)
-           SELECT ?, depot_id, decryption_key FROM _staging_depot_keys`,
-        ).run(sourceId);
-        this.prepare(
-          `INSERT INTO depot_key_meta (source_id, etag, last_modified, key_count, updated_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(source_id) DO UPDATE SET
-             etag = excluded.etag,
-             last_modified = excluded.last_modified,
-             key_count = excluded.key_count,
-             updated_at = excluded.updated_at`,
-        ).run(sourceId, meta.etag, meta.lastModified, count, meta.updatedAt);
+        this.saveDepotKeyMeta(sourceId, count, meta);
       });
       return count;
     } finally {
       try {
-        this.db.exec("DELETE FROM _staging_depot_keys;");
-      } catch {
-        // Non-fatal cleanup
-      }
+        this.db.exec("DELETE FROM _staging_dk;");
+      } catch {}
     }
   }
 
   getDepotKeysBatch(sourceId: string, depotIds: number[]): Map<number, string> {
-    const map = new Map<number, string>();
-    if (depotIds.length === 0) return map;
-    if (depotIds.length <= 24) {
-      const single = this.prepare(
-        "SELECT decryption_key FROM depot_keys WHERE source_id = ? AND depot_id = ?",
+    const result = new Map<number, string>();
+    if (!depotIds.length) return result;
+    if (depotIds.length <= POINT_LOOKUP_THRESHOLD) {
+      for (const depotId of depotIds) {
+        const row = this.get<{ decryption_key: string }>(
+          "SELECT decryption_key FROM depot_keys WHERE source_id = ? AND depot_id = ?",
+          sourceId,
+          depotId,
+        );
+        if (row) result.set(depotId, row.decryption_key);
+      }
+      return result;
+    }
+    for (let i = 0; i < depotIds.length; i += SQL_BATCH_SIZE) {
+      const slice = depotIds.slice(i, i + SQL_BATCH_SIZE);
+      const rows = this.all<{ depot_id: number; decryption_key: string }>(
+        "SELECT depot_id, decryption_key FROM depot_keys WHERE source_id = ? AND depot_id IN (SELECT value FROM json_each(?))",
+        sourceId,
+        JSON.stringify(slice),
       );
-      for (let i = 0; i < depotIds.length; i++) {
-        const depotId = depotIds[i];
-        const row = single.get(sourceId, depotId) as
-          | { decryption_key: string }
-          | undefined;
-        if (row) map.set(depotId, row.decryption_key);
-      }
-      return map;
+      for (const row of rows) result.set(row.depot_id, row.decryption_key);
     }
-    const stmt = this.prepare(
-      `SELECT depot_id, decryption_key FROM depot_keys
-       WHERE source_id = ? AND depot_id IN (SELECT value FROM json_each(?))`,
-    );
-    for (let i = 0; i < depotIds.length; i += BATCH_QUERY_CHUNK) {
-      const chunk =
-        depotIds.length <= BATCH_QUERY_CHUNK
-          ? depotIds
-          : depotIds.slice(i, i + BATCH_QUERY_CHUNK);
-      const rows = stmt.all(sourceId, JSON.stringify(chunk)) as Array<{
-        depot_id: number;
-        decryption_key: string;
-      }>;
-      for (const row of rows) {
-        map.set(row.depot_id, row.decryption_key);
-      }
-    }
-    return map;
+    return result;
   }
 
-  // --- Game Metadata ---
+  // ---- Game Metadata, Install Records, Task & Search History ----
+
   upsertMetadata(meta: CachedGameMetadata): void {
-    this.prepare(
-      `INSERT INTO game_metadata (
-        app_id, name, header_url, short_description, release_date, dlcs_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(app_id) DO UPDATE SET
-        name = excluded.name,
-        header_url = excluded.header_url,
-        short_description = excluded.short_description,
-        release_date = excluded.release_date,
-        dlcs_json = excluded.dlcs_json,
-        updated_at = excluded.updated_at`,
-    ).run(
+    this.run(
+      "INSERT OR REPLACE INTO game_metadata (app_id, name, header_url, short_description, release_date, dlcs_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
       meta.app_id,
       meta.name,
       meta.header_url,
@@ -717,146 +628,109 @@ export class AppDatabase {
   }
 
   getMetadata(appId: number): CachedGameMetadata | null {
-    const row = this.prepare(
-      `SELECT app_id, name, header_url, short_description, release_date, dlcs_json, updated_at
-       FROM game_metadata WHERE app_id = ?`,
-    ).get(appId) as unknown as RawMetadataRow | undefined;
+    const row = this.get<RawMetadataRow>(
+      "SELECT app_id, name, header_url, short_description, release_date, dlcs_json, updated_at FROM game_metadata WHERE app_id = ?",
+      appId,
+    );
     return row ? mapMetadataRow(row) : null;
   }
 
   getMetadataBatch(appIds: number[]): Map<number, CachedGameMetadata> {
-    const map = new Map<number, CachedGameMetadata>();
-    if (appIds.length === 0) return map;
-    const stmt = this.prepare(
-      `SELECT app_id, name, header_url, short_description, release_date, dlcs_json, updated_at
-       FROM game_metadata WHERE app_id IN (SELECT value FROM json_each(?))`,
-    );
-    for (let i = 0; i < appIds.length; i += BATCH_QUERY_CHUNK) {
-      const chunk =
-        appIds.length <= BATCH_QUERY_CHUNK
-          ? appIds
-          : appIds.slice(i, i + BATCH_QUERY_CHUNK);
-      const rows = stmt.all(
-        JSON.stringify(chunk),
-      ) as unknown as RawMetadataRow[];
+    const result = new Map<number, CachedGameMetadata>();
+    for (let i = 0; i < appIds.length; i += SQL_BATCH_SIZE) {
+      const slice = appIds.slice(i, i + SQL_BATCH_SIZE);
+      const rows = this.all<RawMetadataRow>(
+        "SELECT app_id, name, header_url, short_description, release_date, dlcs_json, updated_at FROM game_metadata WHERE app_id IN (SELECT value FROM json_each(?))",
+        JSON.stringify(slice),
+      );
       for (const row of rows) {
-        const meta = mapMetadataRow(row);
-        map.set(meta.app_id, meta);
+        const mapped = mapMetadataRow(row);
+        result.set(mapped.app_id, mapped);
       }
     }
-    return map;
+    return result;
   }
 
-  // --- Install Records ---
-  upsertInstallRecord(rec: InstallRecord): void {
-    this.prepare(
-      `INSERT INTO install_records (app_id, backend_id, source_id, manifest_summary_json, installed_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(app_id, backend_id) DO UPDATE SET
-         source_id = excluded.source_id,
-         manifest_summary_json = excluded.manifest_summary_json,
-         installed_at = excluded.installed_at`,
-    ).run(
-      rec.app_id,
-      rec.backend_id,
-      rec.source_id,
-      rec.manifest_summary_json,
-      rec.installed_at,
+  upsertInstallRecord(record: InstallRecord): void {
+    this.run(
+      "INSERT OR REPLACE INTO install_records (app_id, backend_id, source_id, manifest_summary_json, installed_at) VALUES (?, ?, ?, ?, ?)",
+      record.app_id,
+      record.backend_id,
+      record.source_id,
+      record.manifest_summary_json,
+      record.installed_at,
     );
   }
 
   getInstallSourcesForBackend(backendId: string): Map<number, string> {
-    const rows = this.prepare(
-      "SELECT app_id, source_id FROM install_records WHERE backend_id = ?",
-    ).all(backendId) as Array<{ app_id: number; source_id: string }>;
-    const map = new Map<number, string>();
-    for (const row of rows) map.set(row.app_id, row.source_id);
-    return map;
-  }
-
-  getInstallRecordsForBackend(backendId: string): Map<number, InstallRecord> {
-    const rows = this.prepare(
-      `SELECT app_id, backend_id, source_id, manifest_summary_json, installed_at
-       FROM install_records WHERE backend_id = ?`,
-    ).all(backendId) as unknown as InstallRecord[];
-    const map = new Map<number, InstallRecord>();
-    for (const row of rows) map.set(row.app_id, row);
-    return map;
-  }
-
-  deleteInstallRecord(appId: number, backendId: string): void {
-    this.prepare(
-      "DELETE FROM install_records WHERE app_id = ? AND backend_id = ?",
-    ).run(appId, backendId);
-  }
-
-  // --- Task History ---
-  upsertTaskHistory(rec: TaskHistoryRecord): void {
-    this.prepare(
-      `INSERT INTO task_history (id, app_id, game_name, action, stage, status, message, created_at, finished_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         stage = excluded.stage,
-         status = excluded.status,
-         message = excluded.message,
-         finished_at = excluded.finished_at`,
-    ).run(
-      rec.id,
-      rec.app_id,
-      rec.game_name,
-      rec.action,
-      rec.stage,
-      rec.status,
-      rec.message,
-      rec.created_at,
-      rec.finished_at,
+    return new Map(
+      this.all<{ app_id: number; source_id: string }>(
+        "SELECT app_id, source_id FROM install_records WHERE backend_id = ?",
+        backendId,
+      ).map((row) => [row.app_id, row.source_id]),
     );
   }
 
-  pruneTaskHistory(keep: number): void {
-    this.prepare(
-      `DELETE FROM task_history WHERE id NOT IN (
-         SELECT id FROM task_history ORDER BY created_at DESC LIMIT ?
-       )`,
-    ).run(Math.max(1, keep));
+  deleteInstallRecord(appId: number, backendId: string): void {
+    this.run(
+      "DELETE FROM install_records WHERE app_id = ? AND backend_id = ?",
+      appId,
+      backendId,
+    );
+  }
+
+  upsertTaskHistory(record: TaskHistoryRecord): void {
+    this.run(
+      "INSERT OR REPLACE INTO task_history (id, app_id, game_name, action, stage, status, message, created_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      record.id,
+      record.app_id,
+      record.game_name,
+      record.action,
+      record.stage,
+      record.status,
+      record.message,
+      record.created_at,
+      record.finished_at,
+    );
+  }
+
+  pruneTaskHistory(keepCount: number): void {
+    this.run(
+      "DELETE FROM task_history WHERE id NOT IN (SELECT id FROM task_history ORDER BY created_at DESC LIMIT ?)",
+      Math.max(1, keepCount),
+    );
   }
 
   listTaskHistory(limit: number): TaskHistoryRecord[] {
-    return this.prepare(
-      `SELECT id, app_id, game_name, action, stage, status, message, created_at, finished_at
-       FROM task_history ORDER BY created_at DESC LIMIT ?`,
-    ).all(Math.min(limit, MAX_TASK_HISTORY)) as unknown as TaskHistoryRecord[];
+    return this.all<TaskHistoryRecord>(
+      "SELECT id, app_id, game_name, action, stage, status, message, created_at, finished_at FROM task_history ORDER BY created_at DESC LIMIT ?",
+      Math.min(limit, 100),
+    );
   }
 
-  // --- Search History ---
-  recordSearchHistory(query: string): void {
-    const trimmed = query.trim();
-    if (!trimmed) return;
+  recordSearchHistory(rawQuery: string): void {
+    const query = rawQuery.trim();
+    if (!query) return;
     this.transaction(() => {
-      this.prepare(
-        `INSERT INTO search_history (query, updated_at) VALUES (?, ?)
-         ON CONFLICT(query) DO UPDATE SET updated_at = excluded.updated_at`,
-      ).run(trimmed, AppDatabase.nowTs());
-      this.prepare(
-        `DELETE FROM search_history WHERE query NOT IN (
-           SELECT query FROM search_history ORDER BY updated_at DESC LIMIT 20
-         )`,
-      ).run();
+      this.run(
+        "INSERT OR REPLACE INTO search_history (query, updated_at) VALUES (?, ?)",
+        query,
+        AppDatabase.nowTs(),
+      );
+      this.run(
+        "DELETE FROM search_history WHERE query NOT IN (SELECT query FROM search_history ORDER BY updated_at DESC LIMIT 20)",
+      );
     });
   }
 
   listSearchHistory(limit: number): string[] {
-    const rows = this.prepare(
+    return this.all<{ query: string }>(
       "SELECT query FROM search_history ORDER BY updated_at DESC LIMIT ?",
-    ).all(limit) as Array<{ query: string }>;
-    return rows.map((r) => r.query);
+      limit,
+    ).map((row) => row.query);
   }
 
   clearSearchHistory(): void {
     this.db.exec("DELETE FROM search_history");
-  }
-
-  static nowTs(): number {
-    return Math.floor(Date.now() / 1000);
   }
 }

@@ -2,37 +2,37 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { AppError } from "@shared/main/error.ts";
 import { generateLua, parseLua } from "@shared/steam/luaScript.ts";
+import { writeDepotKeysAtomicAsync } from "@shared/steam/vdf.ts";
+import type { SteamEnvironment } from "@shared/types/index.ts";
 import pLimit from "p-limit";
 import type { DepotPayload, InstalledGame, InstallPayload } from "./types.ts";
 
-const IO_CONCURRENCY = 32;
-const DIGITS_RE = /^\d+$/;
-
-interface LuaScanCacheEntry {
+interface CachedLuaEntry {
   mtimeMs: number;
   size: number;
   game: InstalledGame;
 }
 
-const luaScanCache = new Map<string, LuaScanCacheEntry>();
+const luaScanCache = new Map<string, CachedLuaEntry>();
 
 export function clearLuaScanCache(): void {
   luaScanCache.clear();
 }
 
 export function manifestFilenameFor(depot: DepotPayload): string {
-  if (depot.manifest_filename) return depot.manifest_filename;
-  const mid = depot.manifest_id ?? "0";
-  return `${depot.depot_id}_${mid}.manifest`;
+  return (
+    depot.manifest_filename ??
+    `${depot.depot_id}_${depot.manifest_id ?? "0"}.manifest`
+  );
 }
 
 export function buildLuaFromPayload(payload: InstallPayload): string {
   return generateLua({
     app_id: payload.app_id,
-    depots: payload.depots.map((d) => ({
-      depot_id: d.depot_id,
-      decryption_key: d.decryption_key,
-      manifest_id: d.manifest_id,
+    depots: payload.depots.map((depot) => ({
+      depot_id: depot.depot_id,
+      decryption_key: depot.decryption_key,
+      manifest_id: depot.manifest_id,
       flags: 1,
     })),
     dlc_ids: payload.dlc_ids,
@@ -45,29 +45,26 @@ export async function writeManifestFiles(
   mirrorDir: string | null,
   payload: InstallPayload,
 ): Promise<number> {
-  const manifestDepots = payload.depots.filter(
-    (d) => d.manifest_bytes !== null,
+  const depotsWithBytes = payload.depots.filter(
+    (depot) => depot.manifest_bytes !== null,
   );
   await fsp.mkdir(primaryDir, { recursive: true });
-  if (mirrorDir) {
-    await fsp.mkdir(mirrorDir, { recursive: true });
-  }
-  if (manifestDepots.length === 0) return 0;
+  if (mirrorDir) await fsp.mkdir(mirrorDir, { recursive: true });
+  if (!depotsWithBytes.length) return 0;
 
-  const limit = pLimit(IO_CONCURRENCY);
+  const limit = pLimit(32);
   await Promise.all(
-    manifestDepots.map((depot) =>
+    depotsWithBytes.map((depot) =>
       limit(async () => {
-        const bytes = depot.manifest_bytes;
-        if (!bytes) return;
+        if (!depot.manifest_bytes) return;
         const filename = manifestFilenameFor(depot);
-        const writes: Array<Promise<unknown>> = [
-          fsp.writeFile(path.join(primaryDir, filename), bytes),
+        const writes = [
+          fsp.writeFile(path.join(primaryDir, filename), depot.manifest_bytes),
         ];
         if (mirrorDir) {
           writes.push(
             fsp
-              .writeFile(path.join(mirrorDir, filename), bytes)
+              .writeFile(path.join(mirrorDir, filename), depot.manifest_bytes)
               .catch(() => {}),
           );
         }
@@ -75,30 +72,45 @@ export async function writeManifestFiles(
       }),
     ),
   );
-  return manifestDepots.length;
+  return depotsWithBytes.length;
+}
+
+export async function installVdfAndManifests(
+  env: SteamEnvironment,
+  payload: InstallPayload,
+): Promise<number> {
+  let filesWritten = await writeManifestFiles(
+    env.depotcache_dir,
+    null,
+    payload,
+  );
+  const depotKeys = payload.depots
+    .filter((depot): depot is DepotPayload & { decryption_key: string } =>
+      Boolean(depot.decryption_key),
+    )
+    .map((depot): [number, string] => [depot.depot_id, depot.decryption_key]);
+  if (depotKeys.length) {
+    await writeDepotKeysAtomicAsync(env.config_vdf_path, depotKeys);
+    filesWritten++;
+  }
+  return filesWritten;
 }
 
 export async function listLuaGamesInDir(dir: string): Promise<InstalledGame[]> {
   if (!dir) return [];
-  let names: string[];
-  try {
-    names = await fsp.readdir(dir);
-  } catch {
-    return [];
-  }
+  const filenames = await fsp.readdir(dir).catch(() => null);
+  if (!filenames) return [];
 
-  const targets: Array<{ name: string; appId: number; fullPath: string }> = [];
+  const targets: [number, string][] = [];
   const activePaths = new Set<string>();
-  for (const name of names) {
-    if (!name.endsWith(".lua")) continue;
-    const stem = name.slice(0, -4);
-    if (!DIGITS_RE.test(stem)) continue;
-    const fullPath = path.join(dir, name);
-    activePaths.add(fullPath);
-    targets.push({ name, appId: Number(stem), fullPath });
+  for (const filename of filenames) {
+    const match = filename.match(/^(\d+)\.lua$/);
+    if (!match) continue;
+    const filePath = path.join(dir, filename);
+    activePaths.add(filePath);
+    targets.push([Number(match[1]), filePath]);
   }
 
-  // Prune stale cache entries belonging to this directory
   const dirPrefix = dir.endsWith(path.sep) ? dir : `${dir}${path.sep}`;
   for (const cachedPath of luaScanCache.keys()) {
     if (cachedPath.startsWith(dirPrefix) && !activePaths.has(cachedPath)) {
@@ -106,60 +118,52 @@ export async function listLuaGamesInDir(dir: string): Promise<InstalledGame[]> {
     }
   }
 
-  const limit = pLimit(IO_CONCURRENCY);
+  const limit = pLimit(32);
   const games = await Promise.all(
-    targets.map(({ appId, fullPath }) =>
+    targets.map(([appId, filePath]) =>
       limit(async (): Promise<InstalledGame | null> => {
-        let stat: { mtimeMs: number; size: number };
         try {
-          stat = await fsp.stat(fullPath);
-        } catch {
-          luaScanCache.delete(fullPath);
-          return null;
-        }
-
-        const cached = luaScanCache.get(fullPath);
-        if (
-          cached &&
-          cached.mtimeMs === stat.mtimeMs &&
-          cached.size === stat.size
-        ) {
-          return { ...cached.game };
-        }
-
-        let content = "";
-        try {
-          content = await fsp.readFile(fullPath, "utf8");
-        } catch {
-          luaScanCache.delete(fullPath);
-          return null;
-        }
-        const parsed = parseLua(content, appId);
-        const manifestSummary: Array<[number, string]> = [];
-        for (const d of parsed.depots) {
-          if (d.manifest_id) {
-            manifestSummary.push([d.depot_id, d.manifest_id]);
+          const stat = await fsp.stat(filePath);
+          const cached = luaScanCache.get(filePath);
+          if (
+            cached &&
+            cached.mtimeMs === stat.mtimeMs &&
+            cached.size === stat.size
+          ) {
+            return { ...cached.game };
           }
+          const parsed = parseLua(await fsp.readFile(filePath, "utf8"), appId);
+          const manifestSummary = parsed.depots
+            .filter((depot): depot is typeof depot & { manifest_id: string } =>
+              Boolean(depot.manifest_id),
+            )
+            .map((depot): [number, string] => [
+              depot.depot_id,
+              depot.manifest_id,
+            ]);
+          const game: InstalledGame = {
+            app_id: appId,
+            depot_count: parsed.depots.length,
+            manifest_count: manifestSummary.length,
+            dlc_ids: parsed.dlc_ids,
+            manifest_summary: manifestSummary,
+          };
+          luaScanCache.set(filePath, {
+            mtimeMs: stat.mtimeMs,
+            size: stat.size,
+            game,
+          });
+          return { ...game };
+        } catch {
+          luaScanCache.delete(filePath);
+          return null;
         }
-        const game: InstalledGame = {
-          app_id: appId,
-          depot_count: parsed.depots.length,
-          manifest_count: manifestSummary.length,
-          dlc_ids: parsed.dlc_ids,
-          manifest_summary: manifestSummary,
-        };
-        luaScanCache.set(fullPath, {
-          mtimeMs: stat.mtimeMs,
-          size: stat.size,
-          game,
-        });
-        return { ...game };
       }),
     ),
   );
 
   return games
-    .filter((g): g is InstalledGame => g !== null)
+    .filter((game): game is InstalledGame => game !== null)
     .sort((a, b) => a.app_id - b.app_id);
 }
 
@@ -168,10 +172,8 @@ export async function updateLuaDlcsFile(
   appId: number,
   dlcIds: number[],
 ): Promise<string> {
-  let existing: string;
-  try {
-    existing = await fsp.readFile(luaPath, "utf8");
-  } catch {
+  const existing = await fsp.readFile(luaPath, "utf8").catch(() => null);
+  if (existing === null) {
     throw AppError.backend(`Lua file not found for app ${appId}`);
   }
   const parsed = parseLua(existing, appId);
@@ -179,8 +181,4 @@ export async function updateLuaDlcsFile(
   const updated = generateLua(parsed);
   await fsp.writeFile(luaPath, updated, "utf8");
   return updated;
-}
-
-export async function removeFileIfExists(filePath: string): Promise<void> {
-  await fsp.unlink(filePath).catch(() => {});
 }

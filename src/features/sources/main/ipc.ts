@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import {
   addSourceParamsSchema,
@@ -7,94 +8,156 @@ import {
   updateSourceParamsSchema,
 } from "@shared/ipc/schemas.ts";
 import type { AppDatabase } from "@shared/main/db.ts";
+import { AppError } from "@shared/main/error.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import {
-  addSource,
-  autoSortSourcesByHealth,
-  pingAllSources,
-  pingOneSource,
-  resetDefaultSources,
-  updateSource,
-} from "./service.ts";
+import pLimit from "p-limit";
+import { isDepotHydrator } from "../shared/sourceClassify.ts";
+import { pingSource } from "./aggregator.ts";
+import { getDefaultSources } from "./defaults.ts";
 
-export interface SourcesIpcContext {
+function autoSortSourcesByHealth(db: AppDatabase): SourceConfig[] {
+  const healthById = new Map(
+    db.listSourceHealth().map((entry) => [entry.source_id, entry]),
+  );
+  const now = Date.now();
+
+  const scoreSource = (source: SourceConfig): [number, number, number] => {
+    const hydratorTier = isDepotHydrator(source) ? 1 : 0;
+    const health = healthById.get(source.id);
+    if (!health) return [hydratorTier, 1, source.priority];
+    if (health.circuit_open_until > now) {
+      return [hydratorTier, 2, health.ewma_ms || 99_999];
+    }
+    const attempts = health.success_count + health.fail_count;
+    const successRate = attempts > 0 ? health.success_count / attempts : 0.5;
+    const effectiveMs = Math.round(
+      (health.ewma_ms || 1500) + (1 - successRate) * 3000,
+    );
+    return [hydratorTier, 0, effectiveMs];
+  };
+
+  const sorted = db.listSources().sort((a, b) => {
+    const scoreA = scoreSource(a);
+    const scoreB = scoreSource(b);
+    return (
+      scoreA[0] - scoreB[0] ||
+      scoreA[1] - scoreB[1] ||
+      scoreA[2] - scoreB[2] ||
+      a.priority - b.priority
+    );
+  });
+
+  return db.reorderSources(sorted.map((source) => source.id));
+}
+
+export interface SourcesIpcDeps {
   http: HttpClientPool;
   db: AppDatabase;
   configRef: () => Readonly<AppConfig>;
   reloadConfig: () => Readonly<AppConfig>;
 }
 
-export function registerSourcesIpc(ctx: SourcesIpcContext): void {
-  const sync = (next: SourceConfig[]) => {
-    ctx.reloadConfig();
-    return next;
+export function registerSourcesIpc(deps: SourcesIpcDeps): void {
+  const channels = IPC_CHANNELS.sources;
+  const syncAndReturn = (sources: SourceConfig[]) => {
+    deps.reloadConfig();
+    return sources;
   };
 
-  ipcMain.handle(IPC_CHANNELS.sources.list, () => ctx.db.listSources());
-
-  ipcMain.handle(IPC_CHANNELS.sources.getHealth, () =>
-    ctx.db.listSourceHealth(),
+  ipcMain.handle(channels.list, () => deps.db.listSources());
+  ipcMain.handle(channels.getHealth, () => deps.db.listSourceHealth());
+  ipcMain.handle(channels.autoSortByHealth, () =>
+    syncAndReturn(autoSortSourcesByHealth(deps.db)),
   );
-
-  ipcMain.handle(IPC_CHANNELS.sources.autoSortByHealth, () =>
-    sync(autoSortSourcesByHealth(ctx.db)),
-  );
-
-  ipcMain.handle(IPC_CHANNELS.sources.add, (_event, rawParams: unknown) => {
+  ipcMain.handle(channels.add, (_event, rawParams: unknown) => {
     const params = addSourceParamsSchema.parse(rawParams);
-    return sync(addSource(ctx.db, params));
+    const maxPriority = deps.db
+      .listSources()
+      .reduce((max, source) => Math.max(max, source.priority), 0);
+    return syncAndReturn(
+      deps.db.upsertSource(
+        {
+          id: `custom-${crypto.randomUUID().replace(/-/g, "")}`,
+          name: params.name,
+          kind: params.kind,
+          enabled: true,
+          priority: maxPriority + 10,
+          repo_or_url: params.url,
+          api_key: params.apiKey?.trim() || null,
+          branch_template: params.kind === "git_hub_repo" ? "{appid}" : null,
+        },
+        false,
+      ),
+    );
   });
-
-  ipcMain.handle(IPC_CHANNELS.sources.update, (_event, rawParams: unknown) => {
+  ipcMain.handle(channels.update, (_event, rawParams: unknown) => {
     const params = updateSourceParamsSchema.parse(rawParams);
-    return sync(updateSource(ctx.db, params.sourceId, params));
+    const existing = deps.db
+      .listSources()
+      .find((source) => source.id === params.sourceId);
+    if (!existing) throw AppError.notFound("Source not found");
+    return syncAndReturn(
+      deps.db.upsertSource(
+        {
+          ...existing,
+          name: params.name,
+          repo_or_url: params.url,
+          api_key: params.apiKey?.trim() || null,
+          kind: params.kind,
+          branch_template:
+            params.kind === "git_hub_repo"
+              ? (existing.branch_template ?? "{appid}")
+              : null,
+        },
+        !params.sourceId.startsWith("custom-"),
+      ),
+    );
   });
-
-  ipcMain.handle(
-    IPC_CHANNELS.sources.remove,
-    (_event, rawSourceId: unknown) => {
-      const sourceId = sourceIdSchema.parse(rawSourceId);
-      return sync(ctx.db.removeSource(sourceId));
-    },
+  ipcMain.handle(channels.remove, (_event, rawSourceId: unknown) =>
+    syncAndReturn(deps.db.removeSource(sourceIdSchema.parse(rawSourceId))),
   );
-
   ipcMain.handle(
-    IPC_CHANNELS.sources.toggle,
-    (_event, rawSourceId: unknown, rawEnabled: unknown) => {
-      const sourceId = sourceIdSchema.parse(rawSourceId);
-      return sync(ctx.db.toggleSource(sourceId, Boolean(rawEnabled)));
-    },
+    channels.toggle,
+    (_event, rawSourceId: unknown, rawEnabled: unknown) =>
+      syncAndReturn(
+        deps.db.toggleSource(
+          sourceIdSchema.parse(rawSourceId),
+          Boolean(rawEnabled),
+        ),
+      ),
   );
-
   ipcMain.handle(
-    IPC_CHANNELS.sources.move,
-    (_event, rawSourceId: unknown, rawDelta: unknown) => {
-      const sourceId = sourceIdSchema.parse(rawSourceId);
-      const delta = moveSourceDeltaSchema.parse(rawDelta);
-      return sync(ctx.db.moveSource(sourceId, delta));
-    },
+    channels.move,
+    (_event, rawSourceId: unknown, rawDelta: unknown) =>
+      syncAndReturn(
+        deps.db.moveSource(
+          sourceIdSchema.parse(rawSourceId),
+          moveSourceDeltaSchema.parse(rawDelta),
+        ),
+      ),
   );
-
-  ipcMain.handle(
-    IPC_CHANNELS.sources.reorder,
-    (_event, rawSourceIds: unknown) => {
-      const sourceIds = reorderSourcesSchema.parse(rawSourceIds);
-      return sync(ctx.db.reorderSources(sourceIds));
-    },
+  ipcMain.handle(channels.reorder, (_event, rawIds: unknown) =>
+    syncAndReturn(deps.db.reorderSources(reorderSourcesSchema.parse(rawIds))),
   );
-
-  ipcMain.handle(IPC_CHANNELS.sources.ping, (_event, rawSourceId: unknown) => {
+  ipcMain.handle(channels.ping, (_event, rawSourceId: unknown) => {
     const sourceId = sourceIdSchema.parse(rawSourceId);
-    return pingOneSource(ctx.http, ctx.db, ctx.configRef(), sourceId);
+    const config = deps.configRef();
+    const source = config.sources.find((entry) => entry.id === sourceId);
+    if (!source) throw AppError.notFound("Source not found");
+    return pingSource(deps.http, deps.db, source, config as AppConfig);
   });
-
-  ipcMain.handle(IPC_CHANNELS.sources.pingAll, () =>
-    pingAllSources(ctx.http, ctx.db, ctx.configRef()),
-  );
-
-  ipcMain.handle(IPC_CHANNELS.sources.resetDefaults, () =>
-    sync(resetDefaultSources(ctx.db)),
+  ipcMain.handle(channels.pingAll, () => {
+    const config = deps.configRef() as AppConfig;
+    const limit = pLimit(6);
+    return Promise.all(
+      config.sources.map((source) =>
+        limit(() => pingSource(deps.http, deps.db, source, config)),
+      ),
+    );
+  });
+  ipcMain.handle(channels.resetDefaults, () =>
+    syncAndReturn(deps.db.resetBuiltinSources(getDefaultSources())),
   );
 }

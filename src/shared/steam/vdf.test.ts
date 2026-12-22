@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { mergeDepotKeys, readDepotKeys, writeDepotKeysAtomic } from "./vdf.ts";
+import {
+  mergeDepotKeys,
+  readDepotKeys,
+  writeDepotKeysAtomicAsync,
+} from "./vdf.ts";
 
 const SAMPLE_KEY_A =
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -10,7 +14,7 @@ const SAMPLE_KEY_B =
   "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
 describe("vdf", () => {
-  test("merges depot keys preserving unrelated keys and creates backup", () => {
+  test("merges depot keys preserving unrelated keys and creates backup", async () => {
     const raw = `"InstallConfigStore"
 {
 \t"Software"
@@ -45,7 +49,7 @@ describe("vdf", () => {
     try {
       const vdfPath = path.join(dir, "config.vdf");
       fs.writeFileSync(vdfPath, raw, "utf8");
-      writeDepotKeysAtomic(vdfPath, [[3003, SAMPLE_KEY_A]]);
+      await writeDepotKeysAtomicAsync(vdfPath, [[3003, SAMPLE_KEY_A]]);
       expect(fs.existsSync(path.join(dir, "config.vdf.fs.bak"))).toBe(true);
       const updated = fs.readFileSync(vdfPath, "utf8");
       expect(readDepotKeys(updated).get(3003)).toBe(SAMPLE_KEY_A);

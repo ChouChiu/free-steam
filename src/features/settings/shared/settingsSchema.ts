@@ -1,6 +1,3 @@
-const PROXY_RE = /^(?:https?|socks5h?):\/\/.+/i;
-const MIRROR_RE = /^https?:\/\/.+/i;
-
 export interface SettingsFormValues {
   steam_path_override: string;
   greenluma_dir: string;
@@ -9,23 +6,12 @@ export interface SettingsFormValues {
   github_mirror: string;
   github_token: string;
 }
-
-export function createSettingsValidator(t: {
+const re = (r: RegExp, m: string) => (v: string) =>
+  !v.trim() || r.test(v.trim()) ? null : m;
+export const createSettingsValidator = (t: {
   settingsValidationProxy: string;
   settingsValidationMirror: string;
-}) {
-  return {
-    proxy_url: (value: string): string | null => {
-      const trimmed = value.trim();
-      return trimmed === "" || PROXY_RE.test(trimmed)
-        ? null
-        : t.settingsValidationProxy;
-    },
-    github_mirror: (value: string): string | null => {
-      const trimmed = value.trim();
-      return trimmed === "" || MIRROR_RE.test(trimmed)
-        ? null
-        : t.settingsValidationMirror;
-    },
-  };
-}
+}) => ({
+  proxy_url: re(/^(?:https?|socks5h?):\/\/.+/i, t.settingsValidationProxy),
+  github_mirror: re(/^https?:\/\/.+/i, t.settingsValidationMirror),
+});

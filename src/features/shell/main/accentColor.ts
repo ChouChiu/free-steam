@@ -6,99 +6,75 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
-const MAX_MONITOR_BUFFER_BYTES = 16 * 1024;
+const XDG_PORTAL_ARGS = [
+  "--session",
+  "--dest",
+  "org.freedesktop.portal.Desktop",
+  "--object-path",
+  "/org/freedesktop/portal/desktop",
+];
+
 let cachedAccentHex: string | null | undefined;
-let electronModulePromise: Promise<typeof import("electron")> | null = null;
+let electronPromise: Promise<typeof import("electron")> | null = null;
+const loadElectron = () => (electronPromise ??= import("electron"));
 
-function getElectron(): Promise<typeof import("electron")> {
-  if (!electronModulePromise) {
-    electronModulePromise = import("electron");
-  }
-  return electronModulePromise;
-}
+const rgbToHex = (channels: number[]) =>
+  `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 
-/**
- * Normalizes Electron's `rrggbbaa` / `#rrggbb` accent color string into lowercase `#rrggbb`.
- */
 export function normalizeHexAccent(
   raw: string | null | undefined,
 ): string | null {
-  if (!raw) return null;
-  const clean = raw.trim().replace(/^#/, "");
-  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
-    return `#${clean.toLowerCase()}`;
-  }
-  if (/^[0-9a-fA-F]{8}$/.test(clean)) {
-    return `#${clean.slice(0, 6).toLowerCase()}`;
-  }
-  return null;
+  const match = raw?.trim().match(/^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
+  return match ? `#${match[1].toLowerCase()}` : null;
 }
 
-/**
- * Parses XDG Desktop Portal `org.freedesktop.appearance` `accent-color` gdbus output.
- * Matches both `Read` (`(<(r, g, b)>,)`) and `SettingChanged` monitor lines.
- */
-export function parseLinuxPortalAccent(stdout: string): string | null {
-  const match = stdout.match(
+export function parseLinuxPortalAccent(output: string): string | null {
+  const match = output.match(
     /\(\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*\)/,
   );
   if (!match) return null;
-  const values = [Number(match[1]), Number(match[2]), Number(match[3])];
-  if (values.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) {
+  const normalized = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (
+    normalized.some(
+      (value) => !Number.isFinite(value) || value < 0 || value > 1,
+    )
+  ) {
     return null;
   }
-  const toByte = (v: number) =>
-    Math.max(0, Math.min(255, Math.round(v * 255)))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${toByte(values[0])}${toByte(values[1])}${toByte(values[2])}`;
+  return rgbToHex(
+    normalized.map((value) =>
+      Math.max(0, Math.min(255, Math.round(value * 255))),
+    ),
+  );
 }
 
-/**
- * Parses KDE `~/.config/kdeglobals` `[General]` `AccentColor=r,g,b`.
- */
 export function parseKdeGlobalsAccent(content: string): string | null {
-  const lines = content.split(/\r?\n/);
-  let inGeneral = false;
-  for (const rawLine of lines) {
+  let inGeneralSection = false;
+  for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith("[") && line.endsWith("]")) {
-      inGeneral = line.toLowerCase() === "[general]";
+      inGeneralSection = line.toLowerCase() === "[general]";
       continue;
     }
-    if (!inGeneral) continue;
+    if (!inGeneralSection) continue;
     const match = line.match(
       /^AccentColor\s*=\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)$/i,
     );
     if (!match) continue;
     const channels = [Number(match[1]), Number(match[2]), Number(match[3])];
-    if (channels.some((c) => !Number.isInteger(c) || c < 0 || c > 255)) {
-      return null;
-    }
-    return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    return channels.some((value) => value < 0 || value > 255)
+      ? null
+      : rgbToHex(channels);
   }
   return null;
 }
 
-async function readKdeGlobalsAccent(): Promise<string | null> {
-  const configHome =
-    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
-  const filePath = path.join(configHome, "kdeglobals");
-  try {
-    const content = await fsp.readFile(filePath, "utf8");
-    return parseKdeGlobalsAccent(content);
-  } catch {
-    return null;
-  }
-}
-
 export async function getSystemAccentColor(): Promise<string | null> {
-  if (cachedAccentHex !== undefined) {
-    return cachedAccentHex;
-  }
+  if (cachedAccentHex !== undefined) return cachedAccentHex;
+
   if (process.platform === "win32" || process.platform === "darwin") {
     try {
-      const { systemPreferences } = await getElectron();
+      const { systemPreferences } = await loadElectron();
       cachedAccentHex = normalizeHexAccent(systemPreferences.getAccentColor());
       return cachedAccentHex;
     } catch {
@@ -112,11 +88,7 @@ export async function getSystemAccentColor(): Promise<string | null> {
         "gdbus",
         [
           "call",
-          "--session",
-          "--dest",
-          "org.freedesktop.portal.Desktop",
-          "--object-path",
-          "/org/freedesktop/portal/desktop",
+          ...XDG_PORTAL_ARGS,
           "--method",
           "org.freedesktop.portal.Settings.Read",
           "org.freedesktop.appearance",
@@ -124,15 +96,21 @@ export async function getSystemAccentColor(): Promise<string | null> {
         ],
         { timeout: 2000, encoding: "utf8" },
       );
-      const parsed = parseLinuxPortalAccent(stdout);
-      if (parsed) {
-        cachedAccentHex = parsed;
-        return parsed;
+      const portalHex = parseLinuxPortalAccent(stdout);
+      if (portalHex) {
+        cachedAccentHex = portalHex;
+        return portalHex;
       }
-    } catch {
-      // Fall through to kdeglobals fallback
-    }
-    cachedAccentHex = await readKdeGlobalsAccent();
+    } catch {}
+
+    const kdeGlobalsPath = path.join(
+      process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
+      "kdeglobals",
+    );
+    const kdeContent = await fsp
+      .readFile(kdeGlobalsPath, "utf8")
+      .catch(() => null);
+    cachedAccentHex = kdeContent ? parseKdeGlobalsAccent(kdeContent) : null;
     return cachedAccentHex;
   }
 
@@ -144,48 +122,33 @@ export function subscribeSystemAccentColor(
 ): () => void {
   if (process.platform === "win32" || process.platform === "darwin") {
     let disposed = false;
-    let cleanup: (() => void) | null = null;
-    void getElectron()
+    let removeListener: (() => void) | null = null;
+    void loadElectron()
       .then(({ systemPreferences }) => {
         if (disposed) return;
-        const handler = (_event: Electron.Event, newColor: string) => {
-          const normalized = normalizeHexAccent(newColor);
-          cachedAccentHex = normalized;
-          onChange(normalized);
+        const handler = (_event: Electron.Event, color: string) => {
+          cachedAccentHex = normalizeHexAccent(color);
+          onChange(cachedAccentHex);
         };
         systemPreferences.on("accent-color-changed", handler);
-        cleanup = () => {
+        removeListener = () =>
           systemPreferences.removeListener("accent-color-changed", handler);
-        };
       })
       .catch(() => {});
-
     return () => {
       disposed = true;
-      cleanup?.();
+      removeListener?.();
     };
   }
 
   if (process.platform === "linux") {
     try {
-      const child = spawn(
-        "gdbus",
-        [
-          "monitor",
-          "--session",
-          "--dest",
-          "org.freedesktop.portal.Desktop",
-          "--object-path",
-          "/org/freedesktop/portal/desktop",
-        ],
-        { stdio: ["ignore", "pipe", "ignore"] },
-      );
+      const monitor = spawn("gdbus", ["monitor", ...XDG_PORTAL_ARGS], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
       let buffer = "";
-      child.stdout?.on("data", (chunk: Buffer) => {
-        buffer += chunk.toString("utf8");
-        if (buffer.length > MAX_MONITOR_BUFFER_BYTES) {
-          buffer = buffer.slice(-MAX_MONITOR_BUFFER_BYTES);
-        }
+      monitor.stdout?.on("data", (chunk: Buffer) => {
+        buffer = (buffer + chunk.toString("utf8")).slice(-16384);
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -205,15 +168,9 @@ export function subscribeSystemAccentColor(
           }
         }
       });
-      child.on("error", () => {
-        // gdbus unavailable; initial read fallback already handled
-      });
-      return () => {
-        child.kill();
-      };
-    } catch {
-      return () => {};
-    }
+      monitor.on("error", () => {});
+      return () => monitor.kill();
+    } catch {}
   }
 
   return () => {};

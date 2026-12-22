@@ -1,0 +1,20 @@
+[
+  { "label": "ManiLuaHub", "url": "https://maniluahub.com/zh" },
+  { "label": "SMD", "url": "https://smd.mcbabel.de/" },
+  { "label": "LuaTools", "url": "https://lua.tools/" },
+  { "label": "ManifestHub UK", "url": "https://steamtools.manifesthub.uk/" },
+  {
+    "label": "TrioNine ManifestHub",
+    "url": "https://manifesthub.trionine.com/"
+  },
+  { "label": "SteamLua", "url": "https://steamlua.com/" },
+  { "label": "Centric's Manifests", "url": "https://c3ntr1c.xyz/" },
+  { "label": "ManiLua", "url": "https://manilua.steamtools.app/" },
+  { "label": "3A 社区清单站合集", "url": "https://3a.lol/t/topic/12896" },
+  {
+    "label": "SteamManifestGen",
+    "url": "https://steammanifestgen.com/steam-depot-manifest"
+  },
+  { "label": "SteamTools.games", "url": "https://steamtools.games/" },
+  { "label": "Walftech", "url": "https://walftech.com/" }
+]

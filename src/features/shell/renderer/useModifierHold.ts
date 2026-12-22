@@ -1,82 +1,39 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export type HeldModifier = "ctrl" | "meta" | "alt";
-
-export function getTrackedModifier(key: string): HeldModifier | null {
-  if (key === "Control") return "ctrl";
-  if (key === "Meta") return "meta";
-  if (key === "Alt") return "alt";
-  return null;
-}
-
-export function useModifierHold(delayMs = 0): HeldModifier | null {
-  const [held, setHeld] = useState<HeldModifier | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const activeRef = useRef<HeldModifier | null>(null);
-
+const MAP: Record<string, HeldModifier> = {
+  Control: "ctrl",
+  Meta: "meta",
+  Alt: "alt",
+};
+export const getTrackedModifier = (k: string): HeldModifier | null =>
+  MAP[k] ?? null;
+export function useModifierHold(): HeldModifier | null {
+  const [h, setH] = useState<HeldModifier | null>(null);
   useEffect(() => {
-    const clearTimer = () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
+    const off = () => setH(null);
+    const dn = (e: Event) => {
+      const m = getTrackedModifier((e as KeyboardEvent).key);
+      if (!m) off();
+      else if (!(e as KeyboardEvent).repeat) setH((p) => p ?? m);
     };
-
-    const reset = () => {
-      clearTimer();
-      activeRef.current = null;
-      setHeld(null);
+    const up = (e: Event) => {
+      if (getTrackedModifier((e as KeyboardEvent).key)) off();
     };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const mod = getTrackedModifier(e.key);
-      if (mod === null) {
-        // Any non-modifier key indicates a chord/typing action, not a hold.
-        reset();
-        return;
-      }
-      if (e.repeat || timerRef.current !== null || activeRef.current !== null) {
-        return;
-      }
-      if (delayMs <= 0) {
-        activeRef.current = mod;
-        setHeld(mod);
-        return;
-      }
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        activeRef.current = mod;
-        setHeld(mod);
-      }, delayMs);
+    const vis = () => {
+      if (document.hidden) off();
     };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (getTrackedModifier(e.key) !== null) {
-        reset();
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        reset();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-    window.addEventListener("blur", reset);
-    window.addEventListener("pointerdown", reset);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
+    const ls: [EventTarget, string, EventListener][] = [
+      [window, "keydown", dn],
+      [window, "keyup", up],
+      [window, "blur", off],
+      [window, "pointerdown", off],
+      [document, "visibilitychange", vis],
+    ];
+    for (const [t, ev, fn] of ls) t.addEventListener(ev, fn);
     return () => {
-      clearTimer();
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-      window.removeEventListener("blur", reset);
-      window.removeEventListener("pointerdown", reset);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      for (const [t, ev, fn] of ls) t.removeEventListener(ev, fn);
     };
-  }, [delayMs]);
-
-  return held;
+  }, []);
+  return h;
 }

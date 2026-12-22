@@ -1,288 +1,226 @@
+import * as M from "@mantine/core";
 import {
-  Alert,
-  Badge,
-  Button,
-  Checkbox,
-  CloseButton,
-  Collapse,
-  Divider,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-  ThemeIcon,
-  Tooltip,
-} from "@mantine/core";
-import { SmoothScrollArea } from "@shared/renderer/components/SmoothScrollArea";
+  ActionButton,
+  AppIcon,
+  CategoryIcon,
+  Row,
+  SearchInput,
+  SmoothScrollArea,
+  Split,
+  StatusBadge,
+  VirtualList,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import { iconColor } from "@shared/renderer/lib/categoryColors";
 import type { CachedDlc } from "@shared/types/index.ts";
 import {
   IconAlertTriangle,
   IconCheck,
   IconPuzzle,
   IconRotate2,
-  IconSearch,
 } from "@tabler/icons-react";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  type CSSProperties,
-  useCallback,
-  useDeferredValue,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { setsEqual } from "../shared/mergeDlcs";
-import classes from "./DlcManager.module.css";
 
 export function DlcManager({
   dlcs,
-  installedDlcIds,
-  installed,
-  saving,
+  installedIds,
+  isInstalled,
+  isSaving,
   onSave,
 }: {
   dlcs: CachedDlc[];
-  installedDlcIds: number[];
-  installed: boolean;
-  saving: boolean;
-  onSave: (selectedIds: number[]) => void;
+  installedIds: number[];
+  isInstalled: boolean;
+  isSaving: boolean;
+  onSave: (dlcIds: number[]) => void;
 }) {
   const t = useI18n();
-  const [filter, setFilter] = useState("");
-  const deferredFilter = useDeferredValue(filter);
+  const [filterText, setFilterText] = useState("");
+  const deferredFilter = useDeferredValue(filterText);
   const [onlySelected, setOnlySelected] = useState(false);
-  const [checkedIds, setCheckedIds] = useState<number[]>(installedDlcIds);
-  const scrollParentRef = useRef<HTMLDivElement | null>(null);
+  const [checkedIds, setCheckedIds] = useState<number[]>(installedIds);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
+  const visibleDlcs = useMemo(() => {
+    const keyword = deferredFilter.trim().toLowerCase();
+    return dlcs.filter(
+      (dlc) =>
+        (!onlySelected || checkedSet.has(dlc.app_id)) &&
+        (!keyword ||
+          `${dlc.name.toLowerCase()}\0${dlc.app_id}`.includes(keyword)),
+    );
+  }, [deferredFilter, dlcs, onlySelected, checkedSet]);
 
-  const indexedDlcs = useMemo(
-    () =>
-      dlcs.map((dlc) => ({
-        dlc,
-        searchKey: `${dlc.name.toLowerCase()}\0${dlc.app_id}`,
-      })),
-    [dlcs],
-  );
+  const isDirty = isInstalled && !setsEqual(checkedIds, installedIds);
 
-  const filteredDlcs = useMemo(() => {
-    const q = deferredFilter.trim().toLowerCase();
-    const out: CachedDlc[] = [];
-    for (let i = 0; i < indexedDlcs.length; i++) {
-      const entry = indexedDlcs[i];
-      if (onlySelected && !checkedSet.has(entry.dlc.app_id)) continue;
-      if (q && !entry.searchKey.includes(q)) continue;
-      out.push(entry.dlc);
-    }
-    return out;
-  }, [checkedSet, deferredFilter, indexedDlcs, onlySelected]);
-
-  const isDirty = useMemo(
-    () => installed && !setsEqual(checkedIds, installedDlcIds),
-    [checkedIds, installed, installedDlcIds],
-  );
-
-  const virtualizer = useVirtualizer({
-    count: filteredDlcs.length,
-    getScrollElement: () => scrollParentRef.current,
-    estimateSize: () => 32,
-    overscan: 10,
-  });
-
-  const toggleDlc = useCallback((id: number) => {
-    setCheckedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return Array.from(next);
-    });
-  }, []);
-
-  const selectAllVisible = () => {
-    const visibleIds = filteredDlcs.map((d) => d.app_id);
-    setCheckedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
-  };
-
-  const clearVisible = () => {
-    const visibleSet = new Set(filteredDlcs.map((d) => d.app_id));
-    setCheckedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
-  };
+  const toggleDlc = (appId: number) =>
+    setCheckedIds((prev) =>
+      prev.includes(appId)
+        ? prev.filter((id) => id !== appId)
+        : [...prev, appId],
+    );
 
   return (
-    <Stack gap="xs" flex={1} mih={0}>
-      <Group justify="space-between" wrap="nowrap">
-        <Group gap="xs">
-          <ThemeIcon size={24} variant="default" aria-hidden="true">
-            <IconPuzzle size={14} color={iconColor("violet")} />
-          </ThemeIcon>
-          <Text size="sm" fw={600}>
+    <M.Stack gap="xs" flex={1} mih={0}>
+      <Split>
+        <M.Group gap="xs">
+          <CategoryIcon
+            icon={IconPuzzle}
+            color="violet"
+            size={24}
+            iconSize={14}
+          />
+          <M.Text size="sm" fw={600}>
             {t.inspDlcTitle}
-          </Text>
-          <Badge size="xs" variant="outline" color="brand" aria-live="polite">
+          </M.Text>
+          <StatusBadge color="brand" aria-live="polite">
             {checkedIds.length}/{dlcs.length}
-          </Badge>
-        </Group>
-        <Group gap={4}>
-          <Button
+          </StatusBadge>
+        </M.Group>
+        <M.Group gap={4}>
+          <ActionButton
+            secondary
             size="compact-xs"
-            variant="default"
-            onClick={selectAllVisible}
-            disabled={filteredDlcs.length === 0}
+            disabled={!visibleDlcs.length}
+            onClick={() =>
+              setCheckedIds((prev) => [
+                ...new Set([...prev, ...visibleDlcs.map((dlc) => dlc.app_id)]),
+              ])
+            }
           >
             {t.inspDlcSelectAll}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
+            secondary
             size="compact-xs"
-            variant="default"
-            onClick={clearVisible}
-            disabled={filteredDlcs.length === 0}
+            disabled={!visibleDlcs.length}
+            onClick={() => {
+              const visibleIdSet = new Set(
+                visibleDlcs.map((dlc) => dlc.app_id),
+              );
+              setCheckedIds((prev) =>
+                prev.filter((id) => !visibleIdSet.has(id)),
+              );
+            }}
           >
             {t.inspDlcSelectNone}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             size="compact-xs"
             variant={onlySelected ? "filled" : "default"}
             aria-pressed={onlySelected}
-            onClick={() => setOnlySelected((v) => !v)}
+            onClick={() => setOnlySelected((prev) => !prev)}
           >
             {t.inspDlcOnlySelected}
-          </Button>
-        </Group>
-      </Group>
+          </ActionButton>
+        </M.Group>
+      </Split>
 
-      {dlcs.length > 0 ? (
-        <TextInput
+      {dlcs.length > 0 && (
+        <SearchInput
           size="xs"
-          value={filter}
-          onChange={(e) => setFilter(e.currentTarget.value)}
+          value={filterText}
+          onChange={setFilterText}
           placeholder={t.inspDlcFilter}
           aria-label={t.inspDlcFilter}
-          leftSection={<IconSearch size={14} aria-hidden="true" />}
-          rightSection={
-            filter ? (
-              <CloseButton
-                size="xs"
-                aria-label={t.ariaClearSearch}
-                onClick={() => setFilter("")}
-              />
-            ) : null
-          }
         />
-      ) : null}
+      )}
 
-      <Collapse
+      <M.Collapse
         expanded={isDirty}
         transitionDuration={180}
         transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
       >
-        <Alert
+        <M.Alert
           role="status"
           aria-live="polite"
           variant="outline"
           color="yellow"
           radius="md"
           p="xs"
-          icon={<IconAlertTriangle size={16} aria-hidden="true" />}
+          icon={<AppIcon icon={IconAlertTriangle} size={16} />}
         >
-          <Group justify="space-between" gap="xs" wrap="nowrap">
-            <Text size="xs" fw={500}>
+          <Split>
+            <M.Text size="xs" fw={500}>
               {t.inspDlcDirty}
-            </Text>
-            <Group gap={6} wrap="nowrap">
-              <Button
+            </M.Text>
+            <Row gap={6}>
+              <ActionButton
+                secondary
                 size="compact-xs"
-                variant="default"
-                leftSection={<IconRotate2 size={12} aria-hidden="true" />}
-                onClick={() => setCheckedIds(installedDlcIds)}
+                icon={IconRotate2}
+                iconSize={12}
+                onClick={() => setCheckedIds(installedIds)}
               >
                 {t.inspDlcReset}
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton
                 size="compact-xs"
-                loading={saving}
-                leftSection={<IconCheck size={12} aria-hidden="true" />}
+                icon={IconCheck}
+                iconSize={12}
+                loading={isSaving}
                 onClick={() => onSave(checkedIds)}
               >
                 {t.inspDlcSave}
-              </Button>
-            </Group>
-          </Group>
-        </Alert>
-      </Collapse>
+              </ActionButton>
+            </Row>
+          </Split>
+        </M.Alert>
+      </M.Collapse>
 
-      <Divider />
+      <M.Divider />
 
       <SmoothScrollArea
-        viewportRef={scrollParentRef}
+        viewportRef={scrollRef}
         flex={1}
         mih={0}
         offsetScrollbars
       >
-        {filteredDlcs.length === 0 ? (
-          <Text size="xs" ta="center" py="lg">
+        {!visibleDlcs.length ? (
+          <M.Text size="xs" ta="center" py="lg">
             {t.inspDlcEmpty}
-          </Text>
+          </M.Text>
         ) : (
-          <Tooltip.Group openDelay={350} closeDelay={100}>
-            <div
-              className={classes.virtualInner}
-              style={
-                {
-                  "--dlc-total-height": `${virtualizer.getTotalSize()}px`,
-                } as CSSProperties
-              }
-            >
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const dlc = filteredDlcs[virtualRow.index];
-                if (!dlc) return null;
-                return (
-                  <div
-                    key={dlc.app_id}
-                    className={classes.virtualRow}
-                    style={
-                      {
-                        "--dlc-row-start": `${virtualRow.start}px`,
-                        "--dlc-row-size": `${virtualRow.size}px`,
-                      } as CSSProperties
-                    }
+          <M.Tooltip.Group openDelay={350} closeDelay={100}>
+            <VirtualList
+              items={visibleDlcs}
+              scrollRef={scrollRef}
+              estimateSize={32}
+              overscan={10}
+              mb="var(--mantine-spacing-md)"
+              getKey={(dlc) => dlc.app_id}
+              renderItem={(dlc) => (
+                <label htmlFor={`dlc-${dlc.app_id}`} className="fs-dlc-row">
+                  <M.Checkbox
+                    id={`dlc-${dlc.app_id}`}
+                    size="xs"
+                    checked={checkedSet.has(dlc.app_id)}
+                    onChange={() => toggleDlc(dlc.app_id)}
+                    aria-label={`${dlc.name} (${dlc.app_id})`}
+                  />
+                  <M.Tooltip
+                    label={`${dlc.name} (${dlc.app_id})`}
+                    position="left"
                   >
-                    <label
-                      htmlFor={`dlc-check-${dlc.app_id}`}
-                      className={classes.row}
-                    >
-                      <Checkbox
-                        id={`dlc-check-${dlc.app_id}`}
-                        size="xs"
-                        checked={checkedSet.has(dlc.app_id)}
-                        onChange={() => toggleDlc(dlc.app_id)}
-                        aria-label={`${dlc.name} (${dlc.app_id})`}
-                      />
-                      <Tooltip
-                        label={`${dlc.name} (${dlc.app_id})`}
-                        position="left"
-                      >
-                        <Text size="xs" lineClamp={1} flex={1} miw={0}>
-                          {dlc.name === `DLC ${dlc.app_id}` ? "DLC" : dlc.name}
-                        </Text>
-                      </Tooltip>
-                      <Text
-                        size="xs"
-                        ff="monospace"
-                        ta="right"
-                        className={classes.appId}
-                      >
-                        {dlc.app_id}
-                      </Text>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-          </Tooltip.Group>
+                    <M.Text size="xs" lineClamp={1} flex={1} miw={0}>
+                      {dlc.name === `DLC ${dlc.app_id}` ? "DLC" : dlc.name}
+                    </M.Text>
+                  </M.Tooltip>
+                  <M.Text
+                    size="xs"
+                    ff="monospace"
+                    ta="right"
+                    className="no-shrink"
+                  >
+                    {dlc.app_id}
+                  </M.Text>
+                </label>
+              )}
+            />
+          </M.Tooltip.Group>
         )}
       </SmoothScrollArea>
-    </Stack>
+    </M.Stack>
   );
 }

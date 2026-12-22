@@ -6,6 +6,8 @@ import type {
   BackendStatus,
   SteamEnvironment,
 } from "@shared/types/index.ts";
+import backendCatalog from "./backendCatalog.json";
+import { detectLocalVersion, upstreamRepoFor } from "./updates.ts";
 
 export type DepotPayload = DepotManifest;
 export type InstallPayload = Pick<
@@ -24,51 +26,71 @@ export interface InstalledGame {
   depot_count: number;
   manifest_count: number;
   dlc_ids: number[];
-  manifest_summary: Array<[number, string]>;
+  manifest_summary: [number, string][];
 }
 
 export interface BackendAdapter {
   readonly id: BackendId;
   readonly displayName: string;
   readonly platform: BackendPlatform;
-  detect(env: SteamEnvironment, cfg: AppConfig): BackendStatus;
+  detect(env: SteamEnvironment, config: AppConfig): BackendStatus;
   listInstalled(
     env: SteamEnvironment,
-    cfg: AppConfig,
+    config: AppConfig,
   ): Promise<InstalledGame[]>;
   install(
     env: SteamEnvironment,
-    cfg: AppConfig,
+    config: AppConfig,
     payload: InstallPayload,
   ): Promise<BackendInstallReport>;
   updateDlcs(
     env: SteamEnvironment,
-    cfg: AppConfig,
+    config: AppConfig,
     appId: number,
     dlcIds: number[],
   ): Promise<void>;
   uninstall(
     env: SteamEnvironment,
-    cfg: AppConfig,
+    config: AppConfig,
     appId: number,
   ): Promise<void>;
 }
 
-export const BACKEND_DISPLAY_NAMES: Record<BackendId, string> = {
-  slsteam_moon: "slsteam-moon (Lua + SteamStub)",
-  slssteam: "SLSsteam (config.yaml + VDF)",
-  lua_plugin: "LuaPlugin (BST / SteamTools / stplug-in)",
-  millennium: "Millennium / LuaTools (ext/plugins + Lua)",
-  greenluma: "GreenLuma (AppList + VDF)",
-  manual_export: "Manual Export (Lua / Zip)",
-};
+export const BACKEND_DISPLAY_NAMES: Record<BackendId, string> =
+  backendCatalog.displayNames;
 
 export function isPlatformSupportedOn(
   platform: BackendPlatform,
-  nodePlatform: string = process.platform,
+  osPlatform: NodeJS.Platform = process.platform,
 ): boolean {
-  if (platform === "cross_platform") return true;
-  if (platform === "linux") return nodePlatform === "linux";
-  if (platform === "windows") return nodePlatform === "win32";
-  return false;
+  return (
+    platform === "cross_platform" ||
+    (platform === "linux" && osPlatform === "linux") ||
+    (platform === "windows" && osPlatform === "win32")
+  );
+}
+
+export function makeBackendStatus(
+  id: BackendId,
+  platform: BackendPlatform,
+  env: SteamEnvironment,
+  config: AppConfig,
+  fields: Pick<
+    BackendStatus,
+    | "installed"
+    | "ready"
+    | "summary"
+    | "details"
+    | "install_hint"
+    | "can_auto_install"
+  >,
+): BackendStatus {
+  return {
+    id,
+    display_name: BACKEND_DISPLAY_NAMES[id],
+    platform,
+    ...fields,
+    local_version: detectLocalVersion(id, env, config),
+    upstream_repo: upstreamRepoFor(id),
+  };
 }

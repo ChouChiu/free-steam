@@ -1,9 +1,6 @@
-// Core foundation (order matters!)
 import "@mantine/core/styles/baseline.css";
 import "@mantine/core/styles/default-css-variables.css";
 import "@mantine/core/styles/global.css";
-
-// Primitives & overlays
 import "@mantine/core/styles/UnstyledButton.css";
 import "@mantine/core/styles/VisuallyHidden.css";
 import "@mantine/core/styles/Paper.css";
@@ -14,8 +11,6 @@ import "@mantine/core/styles/InlineInput.css";
 import "@mantine/core/styles/Input.css";
 import "@mantine/core/styles/FloatingIndicator.css";
 import "@mantine/core/styles/ScrollArea.css";
-
-// Active components only (drops ~70 unused Mantine component stylesheets)
 import "@mantine/core/styles/ActionBar.css";
 import "@mantine/core/styles/ActionIcon.css";
 import "@mantine/core/styles/Affix.css";

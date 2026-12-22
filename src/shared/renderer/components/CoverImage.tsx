@@ -1,43 +1,48 @@
-import { Box, Center, Image, Text } from "@mantine/core";
-import { resolveCoverUrl } from "@shared/renderer/lib/coverUrl";
+import * as M from "@mantine/core";
 import { IconDeviceGamepad2 } from "@tabler/icons-react";
-import { type CSSProperties, memo, useMemo, useState } from "react";
-import classes from "./CoverImage.module.css";
+import {
+  type CSSProperties,
+  memo,
+  type ReactNode,
+  useMemo,
+  useState,
+} from "react";
+import { BRIGHT_TEXT, Split } from "./primitives";
 
 function CoverImageInner({
-  src,
+  initialSrc,
   fallbackSrc,
   alt,
-  vars,
+  cssVars,
 }: {
-  src: string;
+  initialSrc: string;
   fallbackSrc: string;
   alt: string;
-  vars: CSSProperties;
+  cssVars: CSSProperties;
 }) {
-  const [currentSrc, setCurrentSrc] = useState(src);
+  const [currentSrc, setCurrentSrc] = useState(initialSrc);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   if (failed || !currentSrc) {
     return (
-      <Center className={classes.fallback} style={vars}>
+      <M.Center className="fs-cover-fb" style={cssVars}>
         <IconDeviceGamepad2
           size={28}
           stroke={1.5}
           color="var(--mantine-color-text)"
           aria-hidden="true"
         />
-        <Text size="xs" lineClamp={1} px="xs">
+        <M.Text size="xs" lineClamp={1} px="xs">
           {alt}
-        </Text>
-      </Center>
+        </M.Text>
+      </M.Center>
     );
   }
 
   return (
-    <Box pos="relative" className={classes.wrapper} style={vars}>
-      <Image
+    <M.Box pos="relative" className="fs-cover-box" style={cssVars}>
+      <M.Image
         src={currentSrc}
         alt={alt}
         w="100%"
@@ -46,16 +51,14 @@ function CoverImageInner({
         loading="lazy"
         decoding="async"
         onLoad={() => setLoaded(true)}
-        onError={() => {
-          if (currentSrc !== fallbackSrc && fallbackSrc) {
-            setCurrentSrc(fallbackSrc);
-          } else {
-            setFailed(true);
-          }
-        }}
-        className={`${classes.image} ${loaded ? classes.imageLoaded : ""}`}
+        onError={() =>
+          currentSrc !== fallbackSrc && fallbackSrc
+            ? setCurrentSrc(fallbackSrc)
+            : setFailed(true)
+        }
+        className={`fs-cover-img ${loaded ? "fs-cover-loaded" : ""}`}
       />
-    </Box>
+    </M.Box>
   );
 }
 
@@ -74,24 +77,104 @@ export const CoverImage = memo(function CoverImage({
   radius?: number | string;
   height?: number;
 }) {
-  const resolved = resolveCoverUrl(appId, src);
-  const vars = useMemo(
+  const primarySrc = appId && appId > 0 ? `cover://localhost/${appId}` : src;
+  const cssVars = useMemo(
     () =>
       ({
-        "--cover-height": height ? `${height}px` : "auto",
-        "--cover-aspect-ratio": height ? "auto" : String(aspectRatio),
-        "--cover-radius": typeof radius === "number" ? `${radius}px` : radius,
+        "--cover-h": height ? `${height}px` : "auto",
+        "--cover-ar": height ? "auto" : String(aspectRatio),
+        "--cover-r": typeof radius === "number" ? `${radius}px` : radius,
       }) as CSSProperties,
     [height, aspectRatio, radius],
   );
 
   return (
     <CoverImageInner
-      key={resolved}
-      src={resolved}
+      key={primarySrc}
+      initialSrc={primarySrc}
       fallbackSrc={src}
       alt={alt}
-      vars={vars}
+      cssVars={cssVars}
     />
   );
 });
+
+export function GameCoverCard({
+  appId,
+  name,
+  headerUrl,
+  selected,
+  onClick,
+  onHover,
+  topLeft,
+  topRight,
+  quickActions,
+  metaRight,
+}: {
+  appId: number;
+  name: string;
+  headerUrl: string;
+  selected?: boolean;
+  onClick: () => void;
+  onHover?: () => void;
+  topLeft?: ReactNode;
+  topRight?: ReactNode;
+  quickActions?: ReactNode;
+  metaRight?: ReactNode;
+}) {
+  return (
+    <M.Box className="fs-gcard-wrap" onMouseEnter={onHover}>
+      <M.UnstyledButton
+        type="button"
+        onClick={onClick}
+        className="fs-gcard-btn"
+        aria-pressed={selected}
+      >
+        <M.Card p="sm" className={`fs-gcard ${selected ? "fs-gcard-sel" : ""}`}>
+          <M.Card.Section className="fs-gcard-cover">
+            <CoverImage appId={appId} src={headerUrl} alt={name} />
+            {topRight}
+          </M.Card.Section>
+          <M.Stack gap={6} pt="xs">
+            <M.Text fw={600} size="sm" lineClamp={1} c={BRIGHT_TEXT}>
+              {name}
+            </M.Text>
+            <Split>
+              <M.Text size="xs" ff="monospace">
+                {appId}
+              </M.Text>
+              {metaRight}
+            </Split>
+          </M.Stack>
+        </M.Card>
+      </M.UnstyledButton>
+      {topLeft && <div className="fs-gcard-tl">{topLeft}</div>}
+      {quickActions && (
+        <M.Group gap={4} className="fs-gcard-qa">
+          {quickActions}
+        </M.Group>
+      )}
+    </M.Box>
+  );
+}
+
+export function CoverCardSkeletonGrid({ count = 8 }: { count?: number }) {
+  return (
+    <M.SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 4 }} spacing="sm" pb="md">
+      {Array.from({ length: count }, (_, index) => index).map((index) => (
+        <M.Card key={`sk-${index}`} p="sm">
+          <M.Card.Section>
+            <M.Skeleton w="100%" radius={0} className="cover-skeleton" />
+          </M.Card.Section>
+          <M.Stack gap={6} pt="xs">
+            <M.Skeleton height={15} width="78%" />
+            <M.Group justify="space-between">
+              <M.Skeleton height={11} width={54} />
+              <M.Skeleton height={15} width={48} />
+            </M.Group>
+          </M.Stack>
+        </M.Card>
+      ))}
+    </M.SimpleGrid>
+  );
+}

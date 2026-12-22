@@ -1,3 +1,5 @@
+export const steamHeaderUrl = (id: number) =>
+  `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`;
 export type SmartQueryResult =
   | { kind: "empty" }
   | {
@@ -6,48 +8,24 @@ export type SmartQueryResult =
       source: "id" | "steam-url" | "steam-uri" | "steamdb";
     }
   | { kind: "keyword"; keyword: string };
-
-const PATTERNS: ReadonlyArray<{
-  source: "steam-url" | "steam-uri" | "steamdb";
-  regex: RegExp;
-}> = [
-  { source: "steam-url", regex: /store\.steampowered\.com\/app\/(\d+)/i },
-  {
-    source: "steam-uri",
-    regex: /steam:\/\/(?:run|install|store|rungameid)\/(\d+)/i,
-  },
-  { source: "steamdb", regex: /steamdb\.info\/app\/(\d+)/i },
-];
-
-export { steamHeaderUrl } from "./urls.ts";
-
+const PS = [
+  ["id", /^(\d+)$/],
+  ["steam-url", /store\.steampowered\.com\/app\/(\d+)/i],
+  ["steam-uri", /steam:\/\/(?:run|install|store|rungameid)\/(\d+)/i],
+  ["steamdb", /steamdb\.info\/app\/(\d+)/i],
+] as const;
 export function parseSmartQuery(raw: string): SmartQueryResult {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return { kind: "empty" };
+  const s = raw.trim();
+  if (!s) return { kind: "empty" };
+  for (const [source, re] of PS) {
+    const m = s.match(re);
+    const id = m?.[1] ? Number.parseInt(m[1], 10) : 0;
+    if (Number.isSafeInteger(id) && id > 0)
+      return { kind: "appid", appId: id, source };
   }
-
-  if (/^\d+$/.test(trimmed)) {
-    const appId = Number.parseInt(trimmed, 10);
-    if (Number.isSafeInteger(appId) && appId > 0) {
-      return { kind: "appid", appId, source: "id" };
-    }
-  }
-
-  for (const { source, regex } of PATTERNS) {
-    const match = trimmed.match(regex);
-    if (match?.[1]) {
-      const appId = Number.parseInt(match[1], 10);
-      if (Number.isSafeInteger(appId) && appId > 0) {
-        return { kind: "appid", appId, source };
-      }
-    }
-  }
-
-  return { kind: "keyword", keyword: trimmed };
+  return { kind: "keyword", keyword: s };
 }
-
-export function extractSmartAppId(raw: string): number | null {
-  const parsed = parseSmartQuery(raw);
-  return parsed.kind === "appid" ? parsed.appId : null;
-}
+export const extractSmartAppId = (raw: string) => {
+  const p = parseSmartQuery(raw);
+  return p.kind === "appid" ? p.appId : null;
+};

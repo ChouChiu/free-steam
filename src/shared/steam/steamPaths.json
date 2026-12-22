@@ -1,0 +1,20 @@
+{
+  "linuxCandidates": [
+    { "relativePath": ".local/share/Steam", "isFlatpak": false },
+    { "relativePath": ".steam/steam", "isFlatpak": false },
+    { "relativePath": ".steam/debian-installation", "isFlatpak": false },
+    {
+      "relativePath": ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+      "isFlatpak": true
+    }
+  ],
+  "windowsRegistryKeys": [
+    { "key": "HKCU\\Software\\Valve\\Steam", "valueName": "SteamPath" },
+    {
+      "key": "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam",
+      "valueName": "InstallPath"
+    }
+  ],
+  "windowsFallbackPaths": ["C:\\Program Files (x86)\\Steam"],
+  "darwinCandidates": ["Library/Application Support/Steam"]
+}

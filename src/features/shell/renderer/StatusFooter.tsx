@@ -9,21 +9,11 @@ import {
   useSettingsQuery,
 } from "@features/settings/renderer";
 import { useActiveTaskStats } from "@features/tasks/renderer";
-import {
-  ColorSwatch,
-  Divider,
-  Group,
-  Kbd,
-  Loader,
-  Menu,
-  Progress,
-  Text,
-  Tooltip,
-  UnstyledButton,
-} from "@mantine/core";
-import { useRefreshAll } from "@shared/renderer/hooks/useRefreshAll";
+import * as M from "@mantine/core";
+import { AppIcon, Row, Split } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
-import { formatShortcut } from "@shared/renderer/lib/platform";
+import { useRefreshAll } from "@shared/renderer/lib/query";
+import { formatShortcut } from "@shared/renderer/lib/utils";
 import {
   IconCheck,
   IconChevronUp,
@@ -32,42 +22,47 @@ import {
 } from "@tabler/icons-react";
 import { useIsFetching } from "@tanstack/react-query";
 import { memo, useState } from "react";
-import classes from "./StatusFooter.module.css";
-import { useShellStore } from "./store";
+import { useShellStore } from ".";
 
-/** Isolated leaf subscriber for global fetching spinner. */
-const FooterFetchingIndicator = memo(function FooterFetchingIndicator() {
-  const isFetching = useIsFetching() > 0;
-  return isFetching ? <Loader size={10} /> : null;
+function StatusDot({ colorVar }: { colorVar: string }) {
+  return (
+    <M.ColorSwatch
+      size={8}
+      withShadow={false}
+      color={`var(--mantine-color-${colorVar})`}
+      aria-hidden="true"
+      className="no-shrink"
+    />
+  );
+}
+
+const FetchIndicator = memo(function FetchIndicator() {
+  return useIsFetching() > 0 ? <M.Loader size={10} /> : null;
 });
 
-/** Isolated leaf subscriber so live task progress never re-renders the StatusFooter shell. */
-const FooterRightRegion = memo(function FooterRightRegion({
+const FooterShortcutsOrTasks = memo(function FooterShortcutsOrTasks({
   onFocusSearch,
 }: {
   onFocusSearch: () => void;
 }) {
   const t = useI18n();
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const openSpotlight = useShellStore((s) => s.openSpotlight);
-  const { data: taskStats } = useActiveTaskStats();
+  const { setActivePage, openSpotlight } = useShellStore();
+  const { activeTaskCount = 0, activeTaskProgress = 0 } =
+    useActiveTaskStats().data ?? {};
   const refreshAll = useRefreshAll();
-
-  const activeTaskCount = taskStats?.activeTaskCount ?? 0;
-  const activeTaskProgress = taskStats?.activeTaskProgress ?? 0;
 
   if (activeTaskCount > 0) {
     return (
-      <UnstyledButton
+      <M.UnstyledButton
         type="button"
-        className={classes.itemButton}
+        className="fs-footer-btn"
         onClick={() => setActivePage("tasks")}
         aria-live="polite"
       >
-        <Text size="xs">
+        <M.Text size="xs">
           {activeTaskCount} {t.tasksActiveSuffix}
-        </Text>
-        <Progress
+        </M.Text>
+        <M.Progress
           w={88}
           size="xs"
           value={activeTaskProgress}
@@ -75,209 +70,194 @@ const FooterRightRegion = memo(function FooterRightRegion({
           visibleFrom="xs"
           aria-label={t.ariaTaskProgress}
         />
-        <Text size="xs" className={classes.taskPercent} span>
+        <M.Text size="xs" ff="monospace" span>
           {activeTaskProgress}%
-        </Text>
-      </UnstyledButton>
+        </M.Text>
+      </M.UnstyledButton>
     );
   }
 
+  const quickHints = [
+    {
+      key: "K",
+      label: t.footerHintSearch,
+      onClick: openSpotlight,
+      leading: null,
+    },
+    {
+      key: "F",
+      label: t.footerHintFilter,
+      onClick: onFocusSearch,
+      leading: null,
+    },
+    {
+      key: "R",
+      label: t.footerHintRefresh,
+      onClick: () => void refreshAll(),
+      leading: <FetchIndicator />,
+    },
+  ];
+
   return (
-    <Group gap={4} wrap="nowrap" className={classes.hints} visibleFrom="sm">
-      <UnstyledButton
-        type="button"
-        className={classes.itemButton}
-        onClick={() => openSpotlight()}
-      >
-        <Text size="xs" span>
-          {t.footerHintSearch}
-        </Text>
-        <Kbd size="xs">{formatShortcut("K")}</Kbd>
-      </UnstyledButton>
-      <UnstyledButton
-        type="button"
-        className={classes.itemButton}
-        onClick={onFocusSearch}
-      >
-        <Text size="xs" span>
-          {t.footerHintFilter}
-        </Text>
-        <Kbd size="xs">{formatShortcut("F")}</Kbd>
-      </UnstyledButton>
-      <UnstyledButton
-        type="button"
-        className={classes.itemButton}
-        onClick={() => void refreshAll()}
-      >
-        <FooterFetchingIndicator />
-        <Text size="xs" span>
-          {t.footerHintRefresh}
-        </Text>
-        <Kbd size="xs">{formatShortcut("R")}</Kbd>
-      </UnstyledButton>
-    </Group>
+    <Row gap={4} className="no-shrink" visibleFrom="sm">
+      {quickHints.map((hint) => (
+        <M.UnstyledButton
+          key={hint.key}
+          type="button"
+          className="fs-footer-btn"
+          onClick={hint.onClick}
+        >
+          {hint.leading}
+          <M.Text size="xs" span>
+            {hint.label}
+          </M.Text>
+          <M.Kbd size="xs">{formatShortcut(hint.key)}</M.Kbd>
+        </M.UnstyledButton>
+      ))}
+    </Row>
   );
 });
 
 export function StatusFooter({ onFocusSearch }: { onFocusSearch: () => void }) {
   const t = useI18n();
-  const setActivePage = useShellStore((s) => s.setActivePage);
-  const [backendMenuOpened, setBackendMenuOpened] = useState(false);
-  const { data: healthReport } = useHealthReportQuery();
-  const { data: backends = [] } = useBackendsQuery({
-    enabled: backendMenuOpened,
-  });
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const [menuOpened, setMenuOpened] = useState(false);
+
+  const { data: health } = useHealthReportQuery();
+  const { data: backends = [] } = useBackendsQuery({ enabled: menuOpened });
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
   const activateBackend = useActivateBackendMutation();
   const restartSteam = useRestartSteamMutation();
 
-  const backendReady = healthReport?.active_backend_ready ?? false;
-  const backendLabel = healthReport?.active_backend_name ?? t.navBackends;
-  const steamRunning = healthReport?.steam_running ?? false;
+  const backendLabel = health?.active_backend_name ?? t.navBackends;
+  const steamRunning = health?.steam_running ?? false;
 
   return (
-    <Group justify="space-between" h="100%" px="sm" gap="sm" wrap="nowrap">
-      <Group gap={4} wrap="nowrap" className={classes.leftGroup}>
-        <Menu
-          opened={backendMenuOpened}
-          onChange={setBackendMenuOpened}
+    <Split h="100%" px="sm" gap="sm">
+      <Row gap={4} flex={1} miw={0} style={{ overflow: "hidden" }}>
+        <M.Menu
+          opened={menuOpened}
+          onChange={setMenuOpened}
           position="top-start"
           width={300}
           withinPortal
           floatingStrategy="fixed"
           shadow="md"
         >
-          <Menu.Target>
-            <UnstyledButton
+          <M.Menu.Target>
+            <M.UnstyledButton
               type="button"
-              className={`${classes.itemButton} ${classes.backendButton}`}
+              className="fs-footer-btn"
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                flexShrink: 1,
+                overflow: "hidden",
+              }}
               aria-label={`${t.footerSwitchBackend}: ${backendLabel}`}
             >
-              <ColorSwatch
-                size={8}
-                withShadow={false}
-                color={
-                  backendReady
-                    ? "var(--mantine-color-teal-filled)"
-                    : "var(--mantine-color-yellow-filled)"
+              <StatusDot
+                colorVar={
+                  health?.active_backend_ready ? "teal-filled" : "yellow-filled"
                 }
-                aria-hidden="true"
-                className={classes.icon}
               />
               <IconServer
                 size={13}
                 stroke={1.8}
-                className={classes.icon}
+                className="no-shrink"
                 aria-hidden="true"
               />
-              <Text size="xs" className={classes.backendLabel} span>
+              <M.Text size="xs" truncate="end" miw={0} span>
                 {backendLabel}
-              </Text>
+              </M.Text>
               <IconChevronUp
                 size={12}
                 stroke={1.8}
-                className={classes.chevron}
+                className="no-shrink"
+                style={{ opacity: 0.65 }}
                 aria-hidden="true"
               />
-            </UnstyledButton>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Label>{t.footerSwitchBackend}</Menu.Label>
-            {backends.map((b) => {
-              const isCurrent = b.id === settings.active_backend;
+            </M.UnstyledButton>
+          </M.Menu.Target>
+          <M.Menu.Dropdown>
+            <M.Menu.Label>{t.footerSwitchBackend}</M.Menu.Label>
+            {backends.map((backend) => {
+              const isCurrent = backend.id === settings.active_backend;
               return (
-                <Menu.Item
-                  key={b.id}
+                <M.Menu.Item
+                  key={backend.id}
                   leftSection={
-                    <ColorSwatch
-                      size={8}
-                      withShadow={false}
-                      color={
-                        b.ready
-                          ? "var(--mantine-color-teal-filled)"
-                          : "var(--mantine-color-yellow-filled)"
-                      }
-                      aria-hidden="true"
+                    <StatusDot
+                      colorVar={backend.ready ? "teal-filled" : "yellow-filled"}
                     />
                   }
                   rightSection={
-                    isCurrent ? (
-                      <IconCheck size={14} aria-hidden="true" />
-                    ) : null
+                    isCurrent && <AppIcon icon={IconCheck} size={14} />
                   }
-                  onClick={() => {
-                    if (!isCurrent) activateBackend.mutate(b.id);
-                  }}
+                  onClick={() =>
+                    !isCurrent && activateBackend.mutate(backend.id)
+                  }
                 >
-                  <Text size="sm" fw={isCurrent ? 600 : 400} lineClamp={1}>
-                    {b.display_name}
-                  </Text>
-                </Menu.Item>
+                  <M.Text size="sm" fw={isCurrent ? 600 : 400} lineClamp={1}>
+                    {backend.display_name}
+                  </M.Text>
+                </M.Menu.Item>
               );
             })}
-            <Menu.Divider />
-            <Menu.Item
-              leftSection={<IconServer size={14} aria-hidden="true" />}
+            <M.Menu.Divider />
+            <M.Menu.Item
+              leftSection={<AppIcon icon={IconServer} size={14} />}
               onClick={() => setActivePage("backends")}
             >
               {t.footerManageBackends}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+            </M.Menu.Item>
+          </M.Menu.Dropdown>
+        </M.Menu>
 
-        <Divider orientation="vertical" my={6} visibleFrom="xs" />
+        <M.Divider orientation="vertical" my={6} visibleFrom="xs" />
 
-        <Tooltip
+        <M.Tooltip
           label={t.footerClickRestartSteam}
           position="top"
           floatingStrategy="fixed"
         >
-          <UnstyledButton
+          <M.UnstyledButton
             type="button"
-            className={classes.itemButton}
+            className="fs-footer-btn"
             disabled={restartSteam.isPending}
             onClick={() => restartSteam.mutate()}
             visibleFrom="xs"
           >
             {restartSteam.isPending ? (
-              <Loader size={10} />
+              <M.Loader size={10} />
             ) : (
-              <ColorSwatch
-                size={8}
-                withShadow={false}
-                color={
-                  steamRunning
-                    ? "var(--mantine-color-teal-filled)"
-                    : "var(--mantine-color-gray-5)"
-                }
-                aria-hidden="true"
-              />
+              <StatusDot colorVar={steamRunning ? "teal-filled" : "gray-5"} />
             )}
-            <Text size="xs" span>
+            <M.Text size="xs" span>
               {steamRunning ? t.steamRunning : t.steamStopped}
-            </Text>
-          </UnstyledButton>
-        </Tooltip>
+            </M.Text>
+          </M.UnstyledButton>
+        </M.Tooltip>
 
-        {healthReport ? (
+        {health && (
           <>
-            <Divider orientation="vertical" my={6} visibleFrom="sm" />
-            <UnstyledButton
+            <M.Divider orientation="vertical" my={6} visibleFrom="sm" />
+            <M.UnstyledButton
               type="button"
-              className={classes.itemButton}
+              className="fs-footer-btn"
               onClick={() => setActivePage("sources")}
               visibleFrom="sm"
             >
               <IconWorld size={13} stroke={1.8} aria-hidden="true" />
-              <Text size="xs" span>
-                {healthReport.enabled_source_count} {t.footerSourcesSuffix}
-              </Text>
-            </UnstyledButton>
+              <M.Text size="xs" span>
+                {health.enabled_source_count} {t.footerSourcesSuffix}
+              </M.Text>
+            </M.UnstyledButton>
           </>
-        ) : null}
-      </Group>
+        )}
+      </Row>
 
-      <FooterRightRegion onFocusSearch={onFocusSearch} />
-    </Group>
+      <FooterShortcutsOrTasks onFocusSearch={onFocusSearch} />
+    </Split>
   );
 }

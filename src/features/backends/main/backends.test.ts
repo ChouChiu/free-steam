@@ -4,19 +4,21 @@ import os from "node:os";
 import path from "node:path";
 import { createSteamEnvironment } from "@shared/steam/detect.ts";
 import type { AppConfig } from "@shared/types/index.ts";
+import { clearLuaScanCache, listLuaGamesInDir } from "./helpers.ts";
+import {
+  LuaPluginAdapter,
+  ManualExportAdapter,
+  MillenniumAdapter,
+  SlsSteamMoonAdapter,
+} from "./luaBackends.ts";
+import { BackendRegistry } from "./registry.ts";
+import { type InstallPayload, isPlatformSupportedOn } from "./types.ts";
 import {
   GREENLUMA_MAX_APPIDS,
   GreenLumaAdapter,
+  SlsSteamAdapter,
   writeGreenLumaAppList,
-} from "./greenluma.ts";
-import { clearLuaScanCache, listLuaGamesInDir } from "./helpers.ts";
-import { LuaPluginAdapter } from "./luaPlugin.ts";
-import { ManualExportAdapter } from "./manualExport.ts";
-import { MillenniumAdapter } from "./millennium.ts";
-import { BackendRegistry } from "./registry.ts";
-import { SlsSteamAdapter } from "./slssteam.ts";
-import { SlsSteamMoonAdapter } from "./slsteamMoon.ts";
-import { type InstallPayload, isPlatformSupportedOn } from "./types.ts";
+} from "./vdfBackends.ts";
 
 const SAMPLE_KEY_A =
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -108,18 +110,18 @@ describe("backends (6 core adapters)", () => {
       env.slssteam_config_path = yamlPath;
       const cfg = testConfig();
 
-      const adapter = new SlsSteamAdapter();
+      const adapter = SlsSteamAdapter;
       await adapter.install(env, cfg, samplePayload(570));
       expect(fs.readFileSync(yamlPath, "utf8")).toContain(
         "PlayNotOwnedGames: true",
       );
-      const ids = (await adapter.listInstalled(env)).map((g) => g.app_id);
+      const ids = (await adapter.listInstalled(env, cfg)).map((g) => g.app_id);
       expect(ids).toContain(100);
       expect(ids).toContain(570);
       expect(ids).toContain(580);
       await adapter.uninstall(env, cfg, 570);
       expect(
-        (await adapter.listInstalled(env)).some((g) => g.app_id === 570),
+        (await adapter.listInstalled(env, cfg)).some((g) => g.app_id === 570),
       ).toBe(false);
     }),
   );
@@ -147,7 +149,7 @@ describe("backends (6 core adapters)", () => {
       ).toEqual([410]);
       await MillenniumAdapter.uninstall(env, cfg, 400);
 
-      const me = new ManualExportAdapter();
+      const me = ManualExportAdapter;
       await me.install(env, cfg, samplePayload(620));
       expect(await me.listInstalled(env, cfg)).toHaveLength(1);
     }),
@@ -160,7 +162,7 @@ describe("backends (6 core adapters)", () => {
       fs.mkdirSync(env.root_dir, { recursive: true });
       const cfg = testConfig({ greenluma_dir: path.join(dir, "GreenLuma") });
 
-      const gl = new GreenLumaAdapter();
+      const gl = GreenLumaAdapter;
       await gl.install(env, cfg, samplePayload(10));
       const applist = path.join(dir, "GreenLuma/AppList");
       expect(fs.existsSync(path.join(applist, "2.txt"))).toBe(true);
@@ -170,7 +172,7 @@ describe("backends (6 core adapters)", () => {
       const tooMany = new Set<number>(
         Array.from({ length: GREENLUMA_MAX_APPIDS + 1 }, (_, i) => i + 1),
       );
-      expect(() => writeGreenLumaAppList(applist, tooMany)).toThrow();
+      await expect(writeGreenLumaAppList(applist, tooMany)).rejects.toThrow();
     }),
   );
 

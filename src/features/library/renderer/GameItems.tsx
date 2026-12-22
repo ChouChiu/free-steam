@@ -1,0 +1,209 @@
+import * as M from "@mantine/core";
+import {
+  AppIcon,
+  BRIGHT_TEXT,
+  CoverImage,
+  GameCoverCard,
+  IconButton,
+  Row,
+  Split,
+  StatusBadge,
+} from "@shared/renderer/components/ui";
+import { useI18n } from "@shared/renderer/i18n";
+import type { LibraryItem } from "@shared/types/index.ts";
+import { IconBox, IconFileZip, IconRefresh } from "@tabler/icons-react";
+import { type KeyboardEvent, memo } from "react";
+
+export interface LibraryItemProps {
+  item: LibraryItem;
+  selected: boolean;
+  batchMode: boolean;
+  checked: boolean;
+  onSelect: (appId: number) => void;
+  onPrefetch?: (appId: number) => void;
+  onToggleCheck: (appId: number) => void;
+  onQuickUpdate: (item: LibraryItem) => void;
+  onQuickExport: (appId: number) => void;
+}
+
+function QuickActions({
+  item,
+  onQuickUpdate,
+  onQuickExport,
+}: Pick<LibraryItemProps, "item" | "onQuickUpdate" | "onQuickExport">) {
+  const t = useI18n();
+  return (
+    <>
+      <IconButton
+        size="sm"
+        icon={IconRefresh}
+        iconSize={14}
+        title={t.libQuickUpdate}
+        label={`${t.libQuickUpdate}: ${item.name}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onQuickUpdate(item);
+        }}
+      />
+      <IconButton
+        size="sm"
+        icon={IconFileZip}
+        iconSize={14}
+        title={t.libQuickExport}
+        label={`${t.libQuickExport}: ${item.name}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onQuickExport(item.app_id);
+        }}
+      />
+    </>
+  );
+}
+
+function SelectionCheckbox({
+  item,
+  checked,
+  onToggleCheck,
+}: Pick<LibraryItemProps, "item" | "checked" | "onToggleCheck">) {
+  const t = useI18n();
+  return (
+    <M.Checkbox
+      size="xs"
+      checked={checked}
+      onChange={() => onToggleCheck(item.app_id)}
+      onClick={(event) => event.stopPropagation()}
+      aria-label={`${t.ariaSelectGame}: ${item.name}`}
+    />
+  );
+}
+
+export const GameCard = memo(function GameCard(props: LibraryItemProps) {
+  const {
+    item,
+    batchMode,
+    checked,
+    selected,
+    onSelect,
+    onPrefetch,
+    onToggleCheck,
+  } = props;
+  return (
+    <GameCoverCard
+      appId={item.app_id}
+      name={item.name}
+      headerUrl={item.header_url}
+      selected={batchMode ? checked : selected}
+      onClick={() =>
+        batchMode ? onToggleCheck(item.app_id) : onSelect(item.app_id)
+      }
+      onHover={() => onPrefetch?.(item.app_id)}
+      topLeft={batchMode ? <SelectionCheckbox {...props} /> : undefined}
+      quickActions={!batchMode ? <QuickActions {...props} /> : undefined}
+      metaRight={
+        <Row gap={4}>
+          {item.installed_dlc_ids.length > 0 && (
+            <StatusBadge variant="default" color="brand">
+              DLC {item.installed_dlc_ids.length}
+            </StatusBadge>
+          )}
+          <StatusBadge
+            variant="default"
+            title={`${item.depot_count} Depots`}
+            leftSection={<AppIcon icon={IconBox} size={10} color="blue" />}
+          >
+            {item.depot_count}
+          </StatusBadge>
+        </Row>
+      }
+    />
+  );
+});
+
+export const GameRow = memo(function GameRow(props: LibraryItemProps) {
+  const {
+    item,
+    batchMode,
+    checked,
+    selected,
+    onSelect,
+    onPrefetch,
+    onToggleCheck,
+  } = props;
+  const isHighlighted = batchMode ? checked : selected;
+  const activate = () =>
+    batchMode ? onToggleCheck(item.app_id) : onSelect(item.app_id);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.target === event.currentTarget &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      activate();
+    }
+  };
+
+  return (
+    <M.Box
+      className="fs-lrow-wrap"
+      onMouseEnter={() => onPrefetch?.(item.app_id)}
+    >
+      <M.Paper
+        component="div"
+        role="button"
+        tabIndex={0}
+        withBorder
+        p="xs"
+        aria-pressed={isHighlighted}
+        aria-label={`${item.name} (AppID ${item.app_id})`}
+        onClick={activate}
+        onFocus={() => onPrefetch?.(item.app_id)}
+        onKeyDown={handleKeyDown}
+        className={`fs-lrow ${isHighlighted ? "ring-active" : ""}`}
+      >
+        <Split gap="sm">
+          <Row gap="sm" miw={0} flex={1}>
+            {batchMode && <SelectionCheckbox {...props} />}
+            <M.Box w={86} className="no-shrink">
+              <CoverImage
+                appId={item.app_id}
+                src={item.header_url}
+                alt={item.name}
+                height={40}
+                radius={4}
+              />
+            </M.Box>
+            <M.Box miw={0} flex={1}>
+              <M.Text size="sm" fw={600} c={BRIGHT_TEXT} lineClamp={1}>
+                {item.name}
+              </M.Text>
+              <M.Text size="xs" ff="monospace" lineClamp={1}>
+                {item.app_id}
+                {item.source_id ? ` · ${item.source_id}` : ""}
+              </M.Text>
+            </M.Box>
+          </Row>
+
+          <Row gap={6} className="no-shrink">
+            {!batchMode && (
+              <Row gap={4} className="fs-lrow-qa">
+                <QuickActions {...props} />
+              </Row>
+            )}
+            {item.installed_dlc_ids.length > 0 && (
+              <StatusBadge variant="default" color="brand">
+                DLC {item.installed_dlc_ids.length}
+              </StatusBadge>
+            )}
+            <StatusBadge variant="default" visibleFrom="xs">
+              Depots {item.depot_count}
+            </StatusBadge>
+            <StatusBadge variant="default" visibleFrom="sm">
+              Manifests {item.manifest_count}
+            </StatusBadge>
+          </Row>
+        </Split>
+      </M.Paper>
+    </M.Box>
+  );
+});

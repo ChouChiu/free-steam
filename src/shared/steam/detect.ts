@@ -3,47 +3,31 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { SteamEnvironment } from "../types/index.ts";
+import steamPaths from "./steamPaths.json";
 
-export function slssteamConfigRoot(): string | null {
-  const xdg = process.env.XDG_CONFIG_HOME?.trim();
-  if (xdg) return xdg;
-  const home = process.env.HOME || os.homedir();
-  return home ? path.join(home, ".config") : null;
+const getHomeDir = () => process.env.HOME || os.homedir() || "";
+
+function existingPath(...segments: string[]): string | null {
+  const target = path.join(...segments);
+  return fs.existsSync(target) ? target : null;
 }
 
-function existingPath(p: string | null | undefined): string | null {
-  return p && fs.existsSync(p) ? p : null;
+export function slssteamConfigRoot(): string | null {
+  const xdgConfig = process.env.XDG_CONFIG_HOME?.trim();
+  if (xdgConfig) return xdgConfig;
+  const homeDir = getHomeDir();
+  return homeDir ? path.join(homeDir, ".config") : null;
 }
 
 export function createSteamEnvironment(
   rootDir: string,
   isFlatpak: boolean,
 ): SteamEnvironment {
-  const home = process.env.HOME || os.homedir() || null;
+  const homeDir = getHomeDir();
   const configRoot = slssteamConfigRoot();
-
-  const slssteamDir = home
-    ? existingPath(path.join(home, ".local/share/SLSsteam"))
+  const slssteamDir = homeDir
+    ? existingPath(homeDir, ".local/share/SLSsteam")
     : null;
-  const slssteamWrapper = slssteamDir
-    ? existingPath(path.join(slssteamDir, "path/steam"))
-    : null;
-  const slssteamSo = slssteamDir
-    ? existingPath(path.join(slssteamDir, "SLSsteam.so"))
-    : null;
-  const slssteamConfigPath = configRoot
-    ? existingPath(path.join(configRoot, "SLSsteam/config.yaml"))
-    : null;
-  const lumenDir = home
-    ? existingPath(path.join(home, ".local/share/Lumen"))
-    : null;
-  const cloudredirectDir = home
-    ? existingPath(path.join(home, ".local/share/CloudRedirect"))
-    : null;
-  const millenniumPluginsDir =
-    [path.join(rootDir, "ext/plugins"), path.join(rootDir, "plugins")].find(
-      (p) => existingPath(p) !== null,
-    ) ?? null;
 
   return {
     root_dir: rootDir,
@@ -53,33 +37,44 @@ export function createSteamEnvironment(
     config_vdf_path: path.join(rootDir, "config/config.vdf"),
     stplugin_dir: path.join(rootDir, "config/stplug-in"),
     slssteam_dir: slssteamDir,
-    slssteam_wrapper: slssteamWrapper,
-    slssteam_so: slssteamSo,
-    slssteam_config_path: slssteamConfigPath,
-    lumen_dir: lumenDir,
-    cloudredirect_dir: cloudredirectDir,
-    millennium_plugins_dir: millenniumPluginsDir,
+    slssteam_wrapper: slssteamDir
+      ? existingPath(slssteamDir, "path/steam")
+      : null,
+    slssteam_so: slssteamDir ? existingPath(slssteamDir, "SLSsteam.so") : null,
+    slssteam_config_path: configRoot
+      ? existingPath(configRoot, "SLSsteam/config.yaml")
+      : null,
+    lumen_dir: homeDir ? existingPath(homeDir, ".local/share/Lumen") : null,
+    cloudredirect_dir: homeDir
+      ? existingPath(homeDir, ".local/share/CloudRedirect")
+      : null,
+    millennium_plugins_dir:
+      existingPath(rootDir, "ext/plugins") ?? existingPath(rootDir, "plugins"),
   };
 }
 
-export function isSteamEnvValid(env: SteamEnvironment): boolean {
-  return Boolean(env.root_dir) && fs.existsSync(env.root_dir);
-}
+export const isSteamEnvValid = (env: SteamEnvironment) =>
+  Boolean(env.root_dir) && fs.existsSync(env.root_dir);
 
-function queryWindowsRegistryValue(
-  key: string,
+function readWindowsRegistryValue(
+  registryKey: string,
   valueName: string,
 ): string | null {
   try {
-    const out = execFileSync("reg", ["query", key, "/v", valueName], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      windowsHide: true,
-    });
-    const match = out.match(
-      new RegExp(`${valueName}\\s+REG_\\w+\\s+(.+)`, "i"),
+    const stdout = execFileSync(
+      "reg",
+      ["query", registryKey, "/v", valueName],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
+      },
     );
-    return match?.[1]?.trim() || null;
+    return (
+      stdout
+        .match(new RegExp(`${valueName}\\s+REG_\\w+\\s+(.+)`, "i"))?.[1]
+        ?.trim() || null
+    );
   } catch {
     return null;
   }
@@ -88,54 +83,36 @@ function queryWindowsRegistryValue(
 export function detectSteamEnvironment(
   overridePath?: string | null,
 ): SteamEnvironment | null {
-  const trimmed = overridePath?.trim();
-  if (trimmed && fs.existsSync(trimmed)) {
+  const trimmedOverride = overridePath?.trim();
+  if (trimmedOverride && fs.existsSync(trimmedOverride)) {
     return createSteamEnvironment(
-      trimmed,
-      trimmed.includes("com.valvesoftware.Steam"),
+      trimmedOverride,
+      trimmedOverride.includes("com.valvesoftware.Steam"),
     );
   }
 
-  if (process.platform === "linux") {
-    const home = process.env.HOME || os.homedir();
-    if (!home) return null;
-    const candidates: Array<[string, boolean]> = [
-      [path.join(home, ".local/share/Steam"), false],
-      [path.join(home, ".steam/steam"), false],
-      [path.join(home, ".steam/debian-installation"), false],
-      [
-        path.join(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam"),
-        true,
-      ],
-    ];
-    for (const [candidate, isFlatpak] of candidates) {
-      if (fs.existsSync(candidate)) {
-        return createSteamEnvironment(candidate, isFlatpak);
-      }
+  const homeDir = getHomeDir();
+  if (process.platform === "linux" && homeDir) {
+    for (const candidate of steamPaths.linuxCandidates) {
+      const found = existingPath(homeDir, candidate.relativePath);
+      if (found) return createSteamEnvironment(found, candidate.isFlatpak);
     }
-    return null;
-  }
-
-  if (process.platform === "win32") {
-    const hkcu = queryWindowsRegistryValue(
-      "HKCU\\Software\\Valve\\Steam",
-      "SteamPath",
+  } else if (process.platform === "win32") {
+    const candidates = [
+      ...steamPaths.windowsRegistryKeys.map(({ key, valueName }) =>
+        readWindowsRegistryValue(key, valueName),
+      ),
+      ...steamPaths.windowsFallbackPaths,
+    ];
+    const found = candidates.find((candidate): candidate is string =>
+      Boolean(candidate && fs.existsSync(candidate)),
     );
-    if (hkcu && fs.existsSync(hkcu)) return createSteamEnvironment(hkcu, false);
-    const hklm = queryWindowsRegistryValue(
-      "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam",
-      "InstallPath",
-    );
-    if (hklm && fs.existsSync(hklm)) return createSteamEnvironment(hklm, false);
-    const fallback = "C:\\Program Files (x86)\\Steam";
-    if (fs.existsSync(fallback)) return createSteamEnvironment(fallback, false);
-    return null;
-  }
-
-  if (process.platform === "darwin") {
-    const home = process.env.HOME || os.homedir();
-    const macSteam = path.join(home, "Library/Application Support/Steam");
-    if (fs.existsSync(macSteam)) return createSteamEnvironment(macSteam, false);
+    if (found) return createSteamEnvironment(found, false);
+  } else if (process.platform === "darwin" && homeDir) {
+    for (const relativePath of steamPaths.darwinCandidates) {
+      const found = existingPath(homeDir, relativePath);
+      if (found) return createSteamEnvironment(found, false);
+    }
   }
 
   return null;

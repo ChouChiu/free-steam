@@ -1,247 +1,145 @@
 import type { AppDatabase } from "@shared/main/db.ts";
-import { AppError } from "@shared/main/error.ts";
+import { AppError, formatError } from "@shared/main/error.ts";
 import type { ManifestBundle } from "@shared/main/manifest.ts";
-import type { HttpClientPool } from "@shared/main/net.ts";
+import { type HttpClientPool, hedgeRace } from "@shared/main/net.ts";
 import type {
   AppConfig,
   ProbeResult,
   SourceConfig,
-  SourceHealth,
 } from "@shared/types/index.ts";
 import pLimit from "p-limit";
-import { fetchViaDepotKeysDb, isDepotKeysDbSource } from "./depotKeys.ts";
-import { fetchGithubRepo, pingGithubRepo } from "./githubRepo.ts";
+import {
+  isDepotHydrator,
+  isDepotKeysDbSource,
+} from "../shared/sourceClassify.ts";
+import { fetchViaDepotKeysDb } from "./depotKeys.ts";
 import {
   fetchDepotManifestBytes,
+  fetchGithubRepo,
   fetchHttpApi,
-  isDepotHydrator,
+  pingGithubRepo,
   pingHttpApi,
-} from "./httpApi/index.ts";
+} from "./httpApi.ts";
 
-const HYDRATE_CONCURRENCY = 4;
 export const HEDGE_DELAY_MS = 200;
 export const MAX_CONCURRENT_RACERS = 3;
 
-export interface RaceOptions {
-  hedgeDelayMs?: number;
-  maxConcurrent?: number;
-  onOutcome?: (id: string, ok: boolean, latencyMs: number) => void;
-  onLaunch?: (candidate: { id: string }) => void;
-}
-
-/**
- * Tiered hedged concurrent racer: launches candidate #0 immediately, then
- * hedges additional candidates every `hedgeDelayMs` up to `maxConcurrent`.
- * Resolves on the first valid winner and aborts all losing in-flight requests.
- */
 export async function raceCandidates<T extends { id: string }, R>(
   candidates: T[],
-  attempt: (candidate: T, signal: AbortSignal) => Promise<R>,
-  options: RaceOptions = {},
+  runCandidate: (candidate: T, signal: AbortSignal) => Promise<R>,
+  options: {
+    hedgeDelayMs?: number;
+    maxConcurrent?: number;
+    onOutcome?: (sourceId: string, ok: boolean, elapsedMs: number) => void;
+    onLaunch?: (candidate: { id: string }) => void;
+  } = {},
 ): Promise<R> {
-  if (candidates.length === 0) {
-    throw AppError.source("没有可用的启用清单源");
+  if (!candidates.length) throw AppError.source("没有可用的启用清单源");
+  try {
+    const winner = await hedgeRace(candidates, runCandidate, {
+      hedgeDelayMs: options.hedgeDelayMs ?? HEDGE_DELAY_MS,
+      maxConcurrent: options.maxConcurrent ?? MAX_CONCURRENT_RACERS,
+      onLaunch: options.onLaunch,
+      onSuccess: (candidate, _result, elapsedMs) =>
+        options.onOutcome?.(candidate.id, true, elapsedMs),
+      onFail: (candidate, _error, elapsedMs) =>
+        options.onOutcome?.(candidate.id, false, elapsedMs),
+    });
+    return winner.result;
+  } catch (errors) {
+    const lines = Array.isArray(errors)
+      ? (errors as { candidate: T; err: unknown }[]).map(
+          ({ candidate, err }) => `${candidate.id}: ${formatError(err)}`,
+        )
+      : [formatError(errors)];
+    throw AppError.source(`所有清单源均未能获取:\n${lines.join("\n")}`);
   }
-  const hedgeDelayMs = options.hedgeDelayMs ?? HEDGE_DELAY_MS;
-  const maxConcurrent = Math.max(
-    1,
-    options.maxConcurrent ?? MAX_CONCURRENT_RACERS,
-  );
-  const controller = new AbortController();
-
-  return new Promise<R>((resolve, reject) => {
-    let nextIdx = 0;
-    let inFlight = 0;
-    let settled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const errors: string[] = [];
-
-    const clearTimer = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-
-    const scheduleNext = () => {
-      if (
-        settled ||
-        nextIdx >= candidates.length ||
-        inFlight >= maxConcurrent
-      ) {
-        return;
-      }
-      clearTimer();
-      timer = setTimeout(launchNext, hedgeDelayMs);
-    };
-
-    const launchNext = () => {
-      if (
-        settled ||
-        nextIdx >= candidates.length ||
-        inFlight >= maxConcurrent
-      ) {
-        return;
-      }
-      const candidate = candidates[nextIdx++];
-      inFlight += 1;
-      options.onLaunch?.(candidate);
-      const startedAt = performance.now();
-
-      if (inFlight < maxConcurrent && nextIdx < candidates.length) {
-        scheduleNext();
-      }
-
-      attempt(candidate, controller.signal)
-        .then((result) => {
-          inFlight -= 1;
-          if (settled) return;
-          settled = true;
-          clearTimer();
-          options.onOutcome?.(
-            candidate.id,
-            true,
-            performance.now() - startedAt,
-          );
-          controller.abort();
-          resolve(result);
-        })
-        .catch((err) => {
-          inFlight -= 1;
-          if (settled) return;
-          const elapsed = performance.now() - startedAt;
-          if (!controller.signal.aborted) {
-            options.onOutcome?.(candidate.id, false, elapsed);
-          }
-          const msg = err instanceof Error ? err.message : String(err);
-          errors.push(`${candidate.id}: ${msg}`);
-
-          if (nextIdx < candidates.length && inFlight < maxConcurrent) {
-            clearTimer();
-            launchNext();
-          } else if (nextIdx >= candidates.length && inFlight === 0) {
-            settled = true;
-            clearTimer();
-            reject(
-              AppError.source(`所有清单源均未能获取:\n${errors.join("\n")}`),
-            );
-          }
-        });
-    };
-
-    launchNext();
-  });
-}
-
-function orderByCircuitAndPriority(
-  candidates: SourceConfig[],
-  healthMap: Map<string, SourceHealth>,
-  nowMs: number,
-): SourceConfig[] {
-  const healthy: SourceConfig[] = [];
-  const openCircuit: SourceConfig[] = [];
-  for (const src of candidates) {
-    const h = healthMap.get(src.id);
-    if (h && h.circuit_open_until > nowMs) {
-      openCircuit.push(src);
-    } else {
-      healthy.push(src);
-    }
-  }
-  const byPrio = (a: SourceConfig, b: SourceConfig) => a.priority - b.priority;
-  healthy.sort(byPrio);
-  openCircuit.sort(byPrio);
-  return [...healthy, ...openCircuit];
 }
 
 export async function fetchManifestBundle(
   http: HttpClientPool,
   db: AppDatabase,
-  cfg: AppConfig,
+  config: AppConfig,
   appId: number,
   preferredSourceId: string | null,
-  onStatus: (message: string) => void,
+  onProgress: (message: string) => void,
 ): Promise<ManifestBundle> {
-  const explicitTarget =
+  const explicitSourceId =
     preferredSourceId && preferredSourceId !== "auto"
       ? preferredSourceId
       : null;
-
-  let candidates: SourceConfig[];
-  if (explicitTarget) {
-    candidates = cfg.sources.filter((s) => s.id === explicitTarget);
-    if (candidates.some((s) => isDepotHydrator(s))) {
-      throw AppError.source(
-        "该源为按 Depot 补全 .manifest 的辅助 API，请使用 Auto 或选择其他主清单源",
+  const candidates = explicitSourceId
+    ? config.sources.filter((source) => source.id === explicitSourceId)
+    : config.sources.filter(
+        (source) => source.enabled && !isDepotHydrator(source),
       );
-    }
-  } else {
-    candidates = cfg.sources.filter((s) => s.enabled && !isDepotHydrator(s));
-  }
 
-  if (candidates.length === 0) {
-    throw AppError.source("没有可用的启用清单源");
+  if (explicitSourceId && candidates.some(isDepotHydrator)) {
+    throw AppError.source(
+      "该源为按 Depot 补全 .manifest 的辅助 API，请使用 Auto 或选择其他主清单源",
+    );
   }
+  if (!candidates.length) throw AppError.source("没有可用的启用清单源");
 
-  const healthMap = new Map(db.listSourceHealth().map((h) => [h.source_id, h]));
-  const ordered = explicitTarget
+  const healthById = new Map(
+    db.listSourceHealth().map((entry) => [entry.source_id, entry]),
+  );
+  const now = Date.now();
+  const ordered = explicitSourceId
     ? candidates
-    : orderByCircuitAndPriority(candidates, healthMap, Date.now());
+    : [...candidates].sort((a, b) => {
+        const aOpen = (healthById.get(a.id)?.circuit_open_until ?? 0) > now;
+        const bOpen = (healthById.get(b.id)?.circuit_open_until ?? 0) > now;
+        return Number(aOpen) - Number(bOpen) || a.priority - b.priority;
+      });
 
   const bundle = await raceCandidates(
     ordered,
-    (src, signal) => {
-      if (src.kind === "git_hub_repo") {
-        return fetchGithubRepo(http, src, cfg, appId, signal);
-      }
-      if (isDepotKeysDbSource(src)) {
-        return fetchViaDepotKeysDb(http, db, src, cfg, appId, signal);
-      }
-      return fetchHttpApi(http, cfg, src, appId, signal);
-    },
+    (source, signal) =>
+      source.kind === "git_hub_repo"
+        ? fetchGithubRepo(http, source, config, appId, signal)
+        : isDepotKeysDbSource(source)
+          ? fetchViaDepotKeysDb(http, db, source, config, appId, signal)
+          : fetchHttpApi(http, config, source, appId, signal),
     {
-      hedgeDelayMs: HEDGE_DELAY_MS,
-      maxConcurrent: explicitTarget ? 1 : MAX_CONCURRENT_RACERS,
-      onLaunch: (src) => {
-        const name = ordered.find((s) => s.id === src.id)?.name ?? src.id;
-        onStatus(`正在并发尝试清单源: ${name}`);
+      maxConcurrent: explicitSourceId ? 1 : MAX_CONCURRENT_RACERS,
+      onLaunch: (candidate) => {
+        const name =
+          ordered.find((source) => source.id === candidate.id)?.name ??
+          candidate.id;
+        onProgress(`正在并发尝试清单源: ${name}`);
       },
-      onOutcome: (id, ok, latencyMs) => {
-        db.recordSourceOutcome(id, ok, latencyMs);
-      },
+      onOutcome: (sourceId, ok, elapsedMs) =>
+        db.recordSourceOutcome(sourceId, ok, elapsedMs),
     },
   );
 
-  const hydrators = cfg.sources
-    .filter((s) => s.enabled && isDepotHydrator(s))
+  const hydrators = config.sources
+    .filter((source) => source.enabled && isDepotHydrator(source))
     .sort((a, b) => a.priority - b.priority);
-
-  const missingDepots = bundle.depots.filter(
-    (d) => d.manifest_id && !d.manifest_bytes,
+  const missingManifests = bundle.depots.filter(
+    (depot) => depot.manifest_id && !depot.manifest_bytes,
   );
-  if (hydrators.length > 0 && missingDepots.length > 0) {
-    onStatus("正在通过 Depot API 补全缺失的 .manifest 文件...");
-    const limit = pLimit(HYDRATE_CONCURRENCY);
+
+  if (hydrators.length && missingManifests.length) {
+    onProgress("正在通过 Depot API 补全缺失的 .manifest 文件...");
+    const limit = pLimit(4);
     await Promise.all(
-      missingDepots.map((depot) =>
+      missingManifests.map((depot) =>
         limit(async () => {
-          const manifestId = depot.manifest_id;
-          if (!manifestId) return;
+          if (!depot.manifest_id) return;
           for (const hydrator of hydrators) {
             try {
-              const bytes = await fetchDepotManifestBytes(
+              depot.manifest_bytes = await fetchDepotManifestBytes(
                 http,
-                cfg,
+                config,
                 hydrator,
                 depot.depot_id,
-                manifestId,
+                depot.manifest_id,
               );
-              depot.manifest_filename = `${depot.depot_id}_${manifestId}.manifest`;
-              depot.manifest_bytes = bytes;
+              depot.manifest_filename = `${depot.depot_id}_${depot.manifest_id}.manifest`;
               break;
-            } catch {
-              // Try next hydrator
-            }
+            } catch {}
           }
         }),
       ),
@@ -254,13 +152,13 @@ export async function fetchManifestBundle(
 export async function pingSource(
   http: HttpClientPool,
   db: AppDatabase,
-  src: SourceConfig,
-  cfg: AppConfig,
+  source: SourceConfig,
+  config: AppConfig,
 ): Promise<ProbeResult> {
   const result =
-    src.kind === "git_hub_repo"
-      ? await pingGithubRepo(http, src, cfg)
-      : await pingHttpApi(http, src, cfg);
-  db.recordSourceOutcome(src.id, result.ok, result.latency_ms);
+    source.kind === "git_hub_repo"
+      ? await pingGithubRepo(http, source, config)
+      : await pingHttpApi(http, source, config);
+  db.recordSourceOutcome(source.id, result.ok, result.latency_ms);
   return result;
 }

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { EN_DICT } from "@app/renderer/i18n/en-us.ts";
-import { ZH_DICT } from "@app/renderer/i18n/zh-cn.ts";
+import { EN_DICT, ZH_DICT } from "@shared/renderer/i18n/index.tsx";
 import {
   formatTaskAction,
   formatTaskDuration,

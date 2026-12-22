@@ -1,0 +1,17 @@
+{
+  "githubMirrors": [
+    "https://gh-proxy.org/",
+    "https://ghfast.top/",
+    "https://gh-proxy.com/"
+  ],
+  "githubDownloadPrefixes": [
+    "https://raw.githubusercontent.com/",
+    "https://github.com/",
+    "https://codeload.github.com/",
+    "https://objects.githubusercontent.com/"
+  ],
+  "steamcmdEndpoints": [
+    "https://api.steamcmd.net/v1/info",
+    "https://steam.ddxnb.cn/v1/info"
+  ]
+}

@@ -3,18 +3,16 @@ import {
   DEFAULT_SETTINGS,
   useSettingsQuery,
 } from "@features/settings/renderer";
+import * as M from "@mantine/core";
 import {
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Paper,
-  ScrollArea,
-  Stack,
-  Stepper,
-  Text,
-} from "@mantine/core";
-import { PathPickerInput } from "@shared/renderer/components/PathPickerInput";
+  ActionButton,
+  AppIcon,
+  BRIGHT_TEXT,
+  PathPickerInput,
+  Row,
+  Split,
+  StatusBadge,
+} from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import type { BatchExportItemResult } from "@shared/types/index.ts";
 import {
@@ -24,7 +22,7 @@ import {
   IconPackage,
 } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
-import { useBatchExportPackagesMutation } from "./queries";
+import { useBatchExportPackagesMutation } from ".";
 
 export function ExportWizardBody({
   appIds,
@@ -34,7 +32,7 @@ export function ExportWizardBody({
   onClose: () => void;
 }) {
   const t = useI18n();
-  const { data: libraryItems = [] } = useLibraryQuery();
+  const { data: library = [] } = useLibraryQuery();
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
   const batchExport = useBatchExportPackagesMutation();
 
@@ -44,171 +42,147 @@ export function ExportWizardBody({
   const [results, setResults] = useState<BatchExportItemResult[]>([]);
 
   useEffect(() => {
-    if (!outputDir && settings.export_dir) {
-      setOutputDir(settings.export_dir);
-    }
+    if (!outputDir && settings.export_dir) setOutputDir(settings.export_dir);
   }, [outputDir, settings.export_dir]);
 
-  const gameNameMap = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const item of libraryItems) {
-      map.set(item.app_id, item.name);
-    }
-    return map;
-  }, [libraryItems]);
-
-  const handleExport = async () => {
-    const trimmed = outputDir.trim();
-    if (!trimmed) {
-      setDirError(t.pkgExportDirRequired);
-      return;
-    }
-    setDirError(null);
-    try {
-      const res = await batchExport.mutateAsync({
-        appIds,
-        outputDir: trimmed,
-      });
-      setResults(res);
-      setStep(1);
-    } catch {
-      // toast handled by mutation
-    }
-  };
-
-  const successCount = results.filter((r) => r.ok).length;
+  const nameByAppId = useMemo(
+    () => new Map(library.map((item) => [item.app_id, item.name])),
+    [library],
+  );
+  const successCount = results.filter((item) => item.ok).length;
 
   return (
-    <Stack gap="md">
-      <Stepper active={step} allowNextStepsSelect={false}>
-        <Stepper.Step label={t.pkgStepExportConfig} />
-        <Stepper.Step label={t.pkgStepExportResult} />
-      </Stepper>
+    <M.Stack gap="md">
+      <M.Stepper active={step} allowNextStepsSelect={false}>
+        <M.Stepper.Step label={t.pkgStepExportConfig} />
+        <M.Stepper.Step label={t.pkgStepExportResult} />
+      </M.Stepper>
 
       {step === 0 ? (
-        <Stack gap="md">
-          <Paper withBorder p="sm">
-            <Stack gap="xs">
-              <Group justify="space-between">
-                <Text size="sm" fw={600} c="var(--mantine-color-bright)">
+        <M.Stack gap="md">
+          <M.Paper withBorder p="sm">
+            <M.Stack gap="xs">
+              <M.Group justify="space-between">
+                <M.Text size="sm" fw={600} c={BRIGHT_TEXT}>
                   {t.pkgExportSelectedCount}
-                </Text>
-                <Badge size="sm" variant="outline" color="blue">
+                </M.Text>
+                <StatusBadge size="sm" color="blue">
                   {appIds.length}
-                </Badge>
-              </Group>
-              <ScrollArea.Autosize mah={180} offsetScrollbars>
-                <Stack gap={4}>
-                  {appIds.map((id) => (
-                    <Group
-                      key={id}
-                      justify="space-between"
-                      wrap="nowrap"
-                      gap="xs"
-                    >
-                      <Group gap="xs" wrap="nowrap" miw={0}>
+                </StatusBadge>
+              </M.Group>
+              <M.ScrollArea.Autosize mah={180} offsetScrollbars>
+                <M.Stack gap={4}>
+                  {appIds.map((appId) => (
+                    <Split key={appId}>
+                      <Row miw={0}>
                         <IconPackage
                           size={14}
                           color="var(--mantine-color-text)"
                           aria-hidden="true"
                         />
-                        <Text size="xs" lineClamp={1}>
-                          {gameNameMap.get(id) ?? `App ${id}`}
-                        </Text>
-                      </Group>
-                      <Text size="xs" ff="monospace">
-                        {id}
-                      </Text>
-                    </Group>
+                        <M.Text size="xs" lineClamp={1}>
+                          {nameByAppId.get(appId) ?? `App ${appId}`}
+                        </M.Text>
+                      </Row>
+                      <M.Text size="xs" ff="monospace">
+                        {appId}
+                      </M.Text>
+                    </Split>
                   ))}
-                </Stack>
-              </ScrollArea.Autosize>
-            </Stack>
-          </Paper>
+                </M.Stack>
+              </M.ScrollArea.Autosize>
+            </M.Stack>
+          </M.Paper>
 
           <PathPickerInput
             label={t.pkgExportChooseDir}
             placeholder="~/.local/share/free-steam/exports"
             value={outputDir}
-            onChange={(val) => {
-              setOutputDir(val);
+            onChange={(value) => {
+              setOutputDir(value);
               if (dirError) setDirError(null);
             }}
             error={dirError}
-            leftSection={<IconFolderOpen size={15} aria-hidden="true" />}
+            leftSection={<AppIcon icon={IconFolderOpen} />}
           />
 
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
+          <M.Group justify="flex-end">
+            <ActionButton secondary onClick={onClose}>
               {t.inspCancel}
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
+              icon={IconFileZip}
               loading={batchExport.isPending}
-              disabled={appIds.length === 0}
-              leftSection={<IconFileZip size={15} aria-hidden="true" />}
-              onClick={() => void handleExport()}
+              disabled={!appIds.length}
+              onClick={async () => {
+                if (!outputDir.trim()) {
+                  setDirError(t.pkgExportDirRequired);
+                  return;
+                }
+                setDirError(null);
+                try {
+                  setResults(
+                    await batchExport.mutateAsync({
+                      appIds,
+                      outputDir: outputDir.trim(),
+                    }),
+                  );
+                  setStep(1);
+                } catch {}
+              }}
             >
               {t.pkgExportStart}
-            </Button>
-          </Group>
-        </Stack>
+            </ActionButton>
+          </M.Group>
+        </M.Stack>
       ) : (
-        <Stack gap="md">
-          <Alert
+        <M.Stack gap="md">
+          <M.Alert
             color={successCount === results.length ? "teal" : "yellow"}
             variant="outline"
-            icon={<IconCheck size={18} aria-hidden="true" />}
+            icon={<AppIcon icon={IconCheck} size={18} />}
             title={`${t.pkgExportSummary}: ${successCount}/${results.length}`}
           >
-            <Text size="xs" ff="monospace" className="selectable">
+            <M.Text size="xs" ff="monospace" className="selectable">
               {outputDir}
-            </Text>
-          </Alert>
+            </M.Text>
+          </M.Alert>
 
-          <ScrollArea.Autosize mah={220} offsetScrollbars>
-            <Stack gap="xs">
-              {results.map((r) => (
-                <Paper key={r.app_id} withBorder p="xs">
-                  <Group justify="space-between" wrap="nowrap" gap="xs">
-                    <Stack gap={2} miw={0} flex={1}>
-                      <Text
+          <M.ScrollArea.Autosize mah={220} offsetScrollbars>
+            <M.Stack gap="xs">
+              {results.map((item) => (
+                <M.Paper key={item.app_id} withBorder p="xs">
+                  <Split>
+                    <M.Stack gap={2} miw={0} flex={1}>
+                      <M.Text size="xs" fw={600} c={BRIGHT_TEXT} lineClamp={1}>
+                        {nameByAppId.get(item.app_id) ?? `App ${item.app_id}`} (
+                        {item.app_id})
+                      </M.Text>
+                      <M.Text
                         size="xs"
-                        fw={600}
-                        c="var(--mantine-color-bright)"
-                        lineClamp={1}
-                      >
-                        {gameNameMap.get(r.app_id) ?? `App ${r.app_id}`} (
-                        {r.app_id})
-                      </Text>
-                      <Text
-                        size="xs"
-                        c={r.ok ? undefined : "red"}
+                        c={item.ok ? undefined : "red"}
                         lineClamp={1}
                         className="selectable"
                       >
-                        {r.ok
-                          ? `${r.files_written} ${t.pkgExportFilesSuffix}`
-                          : r.error}
-                      </Text>
-                    </Stack>
-                    <Badge
-                      size="xs"
-                      variant="outline"
-                      color={r.ok ? "teal" : "red"}
-                    >
-                      {r.ok ? t.pkgExportOk : t.pkgExportFail}
-                    </Badge>
-                  </Group>
-                </Paper>
+                        {item.ok
+                          ? `${item.files_written} ${t.pkgExportFilesSuffix}`
+                          : item.error}
+                      </M.Text>
+                    </M.Stack>
+                    <StatusBadge color={item.ok ? "teal" : "red"}>
+                      {item.ok ? t.pkgExportOk : t.pkgExportFail}
+                    </StatusBadge>
+                  </Split>
+                </M.Paper>
               ))}
-            </Stack>
-          </ScrollArea.Autosize>
+            </M.Stack>
+          </M.ScrollArea.Autosize>
 
-          <Group justify="flex-end">
-            <Button onClick={onClose}>{t.pkgClose}</Button>
-          </Group>
-        </Stack>
+          <M.Group justify="flex-end">
+            <ActionButton onClick={onClose}>{t.pkgClose}</ActionButton>
+          </M.Group>
+        </M.Stack>
       )}
-    </Stack>
+    </M.Stack>
   );
 }

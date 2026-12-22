@@ -17,7 +17,9 @@ export function registerCoverProtocol(container: MainContainer): void {
     try {
       const rawId = new URL(request.url).pathname.replace(/^\/+|\/+$/g, "");
       if (/^\d+$/.test(rawId)) appId = Number(rawId);
-    } catch {}
+    } catch {
+      appId = 0;
+    }
 
     if (!Number.isInteger(appId) || appId <= 0) {
       return textResponse("invalid app_id", 400);
@@ -29,16 +31,11 @@ export function registerCoverProtocol(container: MainContainer): void {
         container.http,
         container.configRef().proxy_url,
       );
-      const body = (bytes.byteOffset === 0 &&
-      bytes.byteLength === bytes.buffer.byteLength
-        ? bytes
-        : bytes.subarray(0, bytes.byteLength)) as unknown as ArrayBuffer;
-
-      return new Response(body, {
+      return new Response(Buffer.from(bytes), {
         status: 200,
         headers: {
           "content-type": "image/jpeg",
-          "cache-control": "private, no-store",
+          "cache-control": "private, max-age=3600",
         },
       });
     } catch {

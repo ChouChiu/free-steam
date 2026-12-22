@@ -12,31 +12,9 @@ export interface LuaManifestScript {
   tokens: [number, string][];
 }
 
-const SIMPLE_ADD_APP_RE = /^addappid\s*\(\s*(\d+)(?:\s*,\s*\d+)?\s*\)$/i;
-const KEYED_ADD_APP_RE =
-  /^addappid\s*\(\s*(\d+)\s*,\s*(?:(\d+)\s*,\s*)?(["'])([0-9a-f]{64})\3\s*\)$/i;
-const SET_MANIFEST_RE =
-  /^setmanifestid\s*\(\s*(\d+)\s*,\s*(?:(["'])(\d+)\2|(\d+))(?:\s*,\s*\d+)?\s*\)$/i;
-const ADD_TOKEN_RE =
-  /^addtoken\s*\(\s*(\d+)\s*,\s*(?:(["'])((?:(?!\2).)+)\2|(\d+))\s*\)$/i;
-
-function stripLuaInlineComment(line: string): string {
-  let quoteChar = "";
-  let escaped = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quoteChar) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === quoteChar) quoteChar = "";
-    } else if (ch === '"' || ch === "'") {
-      quoteChar = ch;
-    } else if (ch === "-" && line[i + 1] === "-") {
-      return line.slice(0, i);
-    }
-  }
-  return line;
-}
+// Single-pass compiled regex matching full lines for addappid, setManifestid, addtoken
+const LUA_STMT_RE =
+  /^[ \t]*(?:(addappid)\s*\(\s*(\d+)(?:\s*,\s*(\d+))?(?:\s*,\s*(["'])([0-9a-f]{64})\4)?\s*\)|(setmanifestid)\s*\(\s*(\d+)\s*,\s*(?:(["'])(\d+)\8|(\d+))(?:\s*,\s*\d+)?\s*\)|(addtoken)\s*\(\s*(\d+)\s*,\s*(?:(["'])((?:(?!\13).)+)\13|(\d+))\s*\))[ \t]*(?:--[^\r\n]*)?$/gim;
 
 export function generateLua(script: LuaManifestScript): string {
   const lines = [
@@ -99,46 +77,33 @@ export function parseLua(
     return entry;
   };
 
-  for (const rawLine of source.split("\n")) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith("--")) continue;
-    const line = trimmed.includes("--")
-      ? stripLuaInlineComment(trimmed).trim()
-      : trimmed;
-    if (!line) continue;
-
-    const simpleMatch = line.match(SIMPLE_ADD_APP_RE);
-    if (simpleMatch) {
-      const id = Number(simpleMatch[1]);
-      if (!firstAppId) firstAppId = id;
-      simpleAppIds.add(id);
-      continue;
-    }
-
-    const keyedMatch = line.match(KEYED_ADD_APP_RE);
-    if (keyedMatch) {
-      const depot = ensureDepot(Number(keyedMatch[1]));
-      const key = keyedMatch[4].toLowerCase();
-      if (keyedMatch[2] !== undefined) {
-        depot.decryption_key = key;
-        depot.flags = Number(keyedMatch[2]);
-      } else if (!depot.decryption_key) {
-        depot.decryption_key = key;
+  LUA_STMT_RE.lastIndex = 0;
+  for (
+    let m = LUA_STMT_RE.exec(source);
+    m !== null;
+    m = LUA_STMT_RE.exec(source)
+  ) {
+    if (m[1]) {
+      const id = Number(m[2]);
+      const key = m[5];
+      if (key) {
+        const depot = ensureDepot(id);
+        const lowerKey = key.toLowerCase();
+        if (m[3] !== undefined) {
+          depot.decryption_key = lowerKey;
+          depot.flags = Number(m[3]);
+        } else if (!depot.decryption_key) {
+          depot.decryption_key = lowerKey;
+        }
+      } else {
+        if (!firstAppId) firstAppId = id;
+        simpleAppIds.add(id);
       }
-      continue;
-    }
-
-    const manifestMatch = line.match(SET_MANIFEST_RE);
-    if (manifestMatch) {
-      ensureDepot(Number(manifestMatch[1])).manifest_id =
-        manifestMatch[3] ?? manifestMatch[4];
-      continue;
-    }
-
-    const tokenMatch = line.match(ADD_TOKEN_RE);
-    if (tokenMatch) {
-      const appId = Number(tokenMatch[1]);
-      const token = tokenMatch[3] ?? tokenMatch[4];
+    } else if (m[6]) {
+      ensureDepot(Number(m[7])).manifest_id = m[9] ?? m[10];
+    } else if (m[11]) {
+      const appId = Number(m[12]);
+      const token = m[14] ?? m[15];
       const dedupeKey = `${appId}:${token}`;
       if (!seenTokens.has(dedupeKey)) {
         seenTokens.add(dedupeKey);

@@ -10,12 +10,21 @@ const DEPOTS_SECTION_PATH = [
   "steam",
   "depots",
 ];
-const VDF_TOKEN_RE = /\/\/[^\n]*|\{|\}|"((?:\\[\s\S]|[^"\\])*)"?|[^\s{}]+/g;
+const HEX_64_RE = /^[0-9a-f]{64}$/i;
+const DIGITS_RE = /^\d+$/;
 
-export const isValidHexKey = (value: string) =>
-  /^[0-9a-f]{64}$/i.test(value.trim());
+export const isValidHexKey = (value: string) => HEX_64_RE.test(value.trim());
 
 type VdfTokenKind = "string" | "{" | "}";
+
+function isDigits(s: string): boolean {
+  if (!s.length) return false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 48 || c > 57) return false;
+  }
+  return true;
+}
 
 function scanVdfTokens(
   source: string,
@@ -26,29 +35,70 @@ function scanVdfTokens(
     end: number,
   ) => void,
 ): void {
-  VDF_TOKEN_RE.lastIndex = 0;
-  for (
-    let match = VDF_TOKEN_RE.exec(source);
-    match;
-    match = VDF_TOKEN_RE.exec(source)
-  ) {
-    const raw = match[0];
-    if (raw[0] === "/" && raw[1] === "/") continue;
-    if (raw === "{" || raw === "}") {
-      onToken(raw, raw, match.index, match.index + 1);
-    } else if (match[1] !== undefined) {
-      const unescaped = match[1].includes("\\")
-        ? match[1].replace(/\\([\s\S])/g, "$1")
-        : match[1];
-      onToken(
-        "string",
-        unescaped,
-        match.index + 1,
-        match.index + 1 + match[1].length,
-      );
-    } else {
-      onToken("string", raw, match.index, match.index + raw.length);
+  const len = source.length;
+  let nextSlash = source.indexOf("\\");
+  let i = 0;
+  while (i < len) {
+    const ch = source.charCodeAt(i);
+    if (ch <= 32) {
+      i++;
+      continue;
     }
+    if (ch === 47 && source.charCodeAt(i + 1) === 47) {
+      const nl = source.indexOf("\n", i + 2);
+      i = nl === -1 ? len : nl + 1;
+      continue;
+    }
+    if (ch === 123) {
+      onToken("{", "{", i, i + 1);
+      i++;
+      continue;
+    }
+    if (ch === 125) {
+      onToken("}", "}", i, i + 1);
+      i++;
+      continue;
+    }
+    if (ch === 34) {
+      const start = i + 1;
+      const nextQuote = source.indexOf('"', start);
+      if (nextSlash !== -1 && nextSlash < start) {
+        nextSlash = source.indexOf("\\", start);
+      }
+      if (nextSlash === -1 || (nextQuote !== -1 && nextQuote < nextSlash)) {
+        const end = nextQuote === -1 ? len : nextQuote;
+        onToken("string", source.slice(start, end), start, end);
+        i = nextQuote === -1 ? len : nextQuote + 1;
+        continue;
+      }
+      let out = "";
+      let segStart = start;
+      let j = start;
+      while (j < len) {
+        const c = source.charCodeAt(j);
+        if (c === 92 && j + 1 < len) {
+          out += source.slice(segStart, j);
+          out += source[j + 1];
+          j += 2;
+          segStart = j;
+          continue;
+        }
+        if (c === 34) break;
+        j++;
+      }
+      out += source.slice(segStart, j);
+      onToken("string", out, start, j);
+      i = j < len ? j + 1 : len;
+      continue;
+    }
+    const start = i;
+    i++;
+    while (i < len) {
+      const c = source.charCodeAt(i);
+      if (c <= 32 || c === 123 || c === 125) break;
+      i++;
+    }
+    onToken("string", source.slice(start, i), start, i);
   }
 }
 
@@ -60,14 +110,18 @@ export function readDepotKeys(vdfText: string): Map<number, string> {
   scanVdfTokens(vdfText, (kind, value) => {
     if (kind === "string") {
       if (pendingKey !== null) {
-        const parentSection = sectionStack.at(-1);
         if (
-          pendingKey.toLowerCase() === "decryptionkey" &&
-          parentSection &&
-          /^\d+$/.test(parentSection) &&
-          isValidHexKey(value)
+          pendingKey.length === 13 &&
+          pendingKey.toLowerCase() === "decryptionkey"
         ) {
-          keys.set(Number(parentSection), value.trim().toLowerCase());
+          const parentSection = sectionStack[sectionStack.length - 1];
+          if (
+            parentSection &&
+            isDigits(parentSection) &&
+            isValidHexKey(value)
+          ) {
+            keys.set(Number(parentSection), value.trim().toLowerCase());
+          }
         }
         pendingKey = null;
       } else {
@@ -88,20 +142,29 @@ export function readDepotKeys(vdfText: string): Map<number, string> {
 const lineStartAt = (text: string, pos: number) =>
   text.lastIndexOf("\n", Math.max(0, pos - 1)) + 1;
 
-const indentAt = (text: string, pos: number) =>
-  text.slice(lineStartAt(text, pos), pos).match(/^[ \t]*/)?.[0] ?? "";
+const indentAt = (text: string, pos: number) => {
+  const start = lineStartAt(text, pos);
+  let end = start;
+  while (end < pos) {
+    const c = text.charCodeAt(end);
+    if (c !== 32 && c !== 9) break;
+    end++;
+  }
+  return text.slice(start, end);
+};
 
 function formatDepotBlocks(
   entries: [number, string][],
   indent: string,
   newline: string,
 ): string {
-  return entries
-    .map(
-      ([depotId, key]) =>
-        `${indent}"${depotId}"${newline}${indent}{${newline}${indent}\t"DecryptionKey"\t\t"${key}"${newline}${indent}}${newline}`,
-    )
-    .join("");
+  const parts = new Array<string>(entries.length);
+  for (let i = 0; i < entries.length; i++) {
+    const [depotId, key] = entries[i];
+    parts[i] =
+      `${indent}"${depotId}"${newline}${indent}{${newline}${indent}\t"DecryptionKey"\t\t"${key}"${newline}${indent}}${newline}`;
+  }
+  return parts.join("");
 }
 
 export function mergeDepotKeys(
@@ -136,8 +199,9 @@ export function mergeDepotKeys(
         if (
           matchedPathDepth === 5 &&
           sectionStack.length === 6 &&
+          pendingKey.length === 13 &&
           pendingKey.toLowerCase() === "decryptionkey" &&
-          /^\d+$/.test(sectionStack[5])
+          DIGITS_RE.test(sectionStack[5])
         ) {
           pendingKeySpans.set(Number(sectionStack[5]), [start, end]);
         }
@@ -164,7 +228,7 @@ export function mergeDepotKeys(
       if (
         matchedPathDepth === 5 &&
         depthAfterPop === 5 &&
-        /^\d+$/.test(closedName)
+        isDigits(closedName)
       ) {
         const depotId = Number(closedName);
         existingDepots.set(depotId, {
@@ -264,7 +328,9 @@ export async function writeDepotKeysAtomicAsync(
     await fsp
       .access(backupPath)
       .catch(() => fsp.writeFile(backupPath, original, "utf8"));
-  } catch {}
+  } catch {
+    original = "";
+  }
   await writeFileAtomicAsync(configVdfPath, mergeDepotKeys(original, updates), {
     ensureDir: false,
   });

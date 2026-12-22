@@ -16,9 +16,9 @@ const PRUNE_EVERY_N_WRITES = 64;
 export class CoverCache {
   readonly dir: string;
   private readonly memoryCache = new LRUCache<number, Uint8Array>({
-    maxSize: 8 * 1024 * 1024,
+    maxSize: 4 * 1024 * 1024,
     sizeCalculation: (bytes) => bytes.byteLength,
-    ttl: 600_000,
+    ttl: 300_000,
   });
   private readonly missingIds = new LRUCache<number, true>({
     max: 512,

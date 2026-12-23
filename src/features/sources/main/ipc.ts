@@ -12,9 +12,9 @@ import { AppError } from "@shared/main/error.ts";
 import type { HttpClientPool } from "@shared/main/net.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { ipcMain } from "electron";
-import { isDepotHydrator } from "../shared/sourceClassify.ts";
+import { resolveSourceAdapter } from "../shared/sourceClassify.ts";
 import { pingSource } from "./aggregator.ts";
-import { getDefaultSources } from "./defaults.ts";
+import { DEFAULT_SOURCES_REVISION, getDefaultSourceSeeds } from "./defaults.ts";
 import { resolveSourceProbeUrl } from "./httpApi.ts";
 import type { SourcesRepo } from "./repo.ts";
 
@@ -25,7 +25,9 @@ function autoSortSourcesByHealth(repo: SourcesRepo): SourceConfig[] {
   const now = Date.now();
 
   const scoreSource = (source: SourceConfig): [number, number, number] => {
-    const hydratorTier = isDepotHydrator(source) ? 1 : 0;
+    const adapter = resolveSourceAdapter(source);
+    const hydratorTier =
+      adapter === "steam_cdn" ? 1 : adapter === "hydrator" ? 2 : 0;
     const health = healthById.get(source.id);
     if (!health) return [hydratorTier, 1, source.priority];
     if (health.circuit_open_until > now) {
@@ -88,6 +90,9 @@ export function registerSourcesIpc(deps: SourcesIpcDeps): void {
           repo_or_url: params.url,
           api_key: params.apiKey?.trim() || null,
           branch_template: params.kind === "git_hub_repo" ? "{appid}" : null,
+          headers: params.headers ?? {},
+          adapter: "auto",
+          index_url: null,
         },
         false,
       ),
@@ -107,6 +112,7 @@ export function registerSourcesIpc(deps: SourcesIpcDeps): void {
           repo_or_url: params.url,
           api_key: params.apiKey?.trim() || null,
           kind: params.kind,
+          headers: params.headers ?? existing.headers,
           branch_template:
             params.kind === "git_hub_repo"
               ? (existing.branch_template ?? "{appid}")
@@ -167,6 +173,11 @@ export function registerSourcesIpc(deps: SourcesIpcDeps): void {
     );
   });
   ipcMain.handle(channels.resetDefaults, () =>
-    syncAndReturn(deps.sourcesRepo.resetBuiltinSources(getDefaultSources())),
+    syncAndReturn(
+      deps.sourcesRepo.resetBuiltinSources(
+        getDefaultSourceSeeds(),
+        DEFAULT_SOURCES_REVISION,
+      ),
+    ),
   );
 }

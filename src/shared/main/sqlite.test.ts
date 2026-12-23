@@ -20,6 +20,9 @@ const sampleSources = (): SourceConfig[] => [
     repo_or_url: "https://example.com/{appid}.zip",
     api_key: null,
     branch_template: null,
+    headers: {},
+    adapter: "auto",
+    index_url: null,
   },
   {
     id: "src-b",
@@ -30,6 +33,9 @@ const sampleSources = (): SourceConfig[] => [
     repo_or_url: "owner/repo",
     api_key: null,
     branch_template: "{appid}",
+    headers: {},
+    adapter: "auto",
+    index_url: null,
   },
 ];
 
@@ -108,6 +114,9 @@ describe("SqliteConnection & Feature Repositories", () => {
       repo_or_url: "https://custom/{appid}.zip",
       api_key: "k",
       branch_template: null,
+      headers: {},
+      adapter: "auto",
+      index_url: null,
     });
     expect(repo.listSources().map((s) => s.id)).toEqual([
       "src-a",

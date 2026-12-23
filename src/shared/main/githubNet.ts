@@ -101,10 +101,7 @@ export function hedgeRace<T, R>(
   options: HedgeRaceOptions<T, R>,
 ): Promise<{ candidate: T; result: R }> {
   const maxConcurrent = Math.max(1, options.maxConcurrent ?? candidates.length);
-  const controller = new AbortController();
-  const raceSignal = options.signal
-    ? AbortSignal.any([options.signal, controller.signal])
-    : controller.signal;
+  const inFlightControllers = new Set<AbortController>();
 
   return new Promise((resolve, reject) => {
     let nextIndex = 0;
@@ -132,15 +129,21 @@ export function hedgeRace<T, R>(
       inFlight++;
       options.onLaunch?.(candidate);
       const startedAt = performance.now();
+      const attemptController = new AbortController();
+      inFlightControllers.add(attemptController);
+      const attemptSignal = options.signal
+        ? AbortSignal.any([options.signal, attemptController.signal])
+        : attemptController.signal;
 
       if (inFlight < maxConcurrent && nextIndex < candidates.length) {
         clearHedgeTimer();
         hedgeTimer = setTimeout(launchNext, options.hedgeDelayMs);
       }
 
-      runCandidate(candidate, raceSignal).then(
+      runCandidate(candidate, attemptSignal).then(
         (result) => {
           inFlight--;
+          inFlightControllers.delete(attemptController);
           if (settled) {
             options.onLateSuccess?.(result);
             return;
@@ -148,13 +151,15 @@ export function hedgeRace<T, R>(
           settled = true;
           clearHedgeTimer();
           options.onSuccess?.(candidate, result, performance.now() - startedAt);
-          controller.abort();
+          for (const pending of inFlightControllers) pending.abort();
+          inFlightControllers.clear();
           resolve({ candidate, result });
         },
         (error) => {
           inFlight--;
+          inFlightControllers.delete(attemptController);
           if (settled) return;
-          if (!controller.signal.aborted) {
+          if (!options.signal?.aborted) {
             options.onFail?.(candidate, error, performance.now() - startedAt);
           }
           errors.push({ candidate, err: error });

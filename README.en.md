@@ -25,6 +25,8 @@ Free Steam — A brand-new Steam library tool built on Electron, fully open-sour
 - Detect installed backends automatically, check upstream releases, and install or update supported backends in-app.
 - Includes a task queue, quick search (`Ctrl/Cmd + K`), light/dark themes, and Chinese/English UI, plus settings for custom Steam paths, HTTP/SOCKS5 proxies, GitHub mirrors, and GitHub tokens.
 
+Source provenance, request headers, and quality screening are documented in [`docs/data-sources.md`](./docs/data-sources.md).
+
 ## Supported Backends
 
 | Backend               | Platform        | Notes                                          |

@@ -30,6 +30,11 @@ export const installGameParamsSchema = z.object({
   dlcIds: z.optional(dlcIdsSchema),
 });
 
+export const completeDlcsParamsSchema = z.object({
+  appId: appIdSchema,
+  dlcIds: z.optional(dlcIdsSchema),
+});
+
 export const batchInstallInputSchema = z.object({
   app_id: appIdSchema,
   game_name: stringField,
@@ -42,11 +47,37 @@ export const batchInstallParamsSchema = z.object({
   action: taskActionSchema,
 });
 
+const headerNameSchema = z
+  .string()
+  .check(z.maxLength(128), z.regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/));
+const headerValueSchema = z
+  .string()
+  .check(z.maxLength(2048), z.regex(/^[^\r\n]*$/));
+const sourceHeadersSchema = z.record(headerNameSchema, headerValueSchema).check(
+  z.custom<Record<string, string>>((value) => {
+    const entries = Object.entries(value);
+    if (entries.length > 32) return false;
+    let totalLength = 0;
+    for (const [name, headerValue] of entries) {
+      if (
+        name === "__proto__" ||
+        name === "constructor" ||
+        name === "prototype"
+      ) {
+        return false;
+      }
+      totalLength += name.length + headerValue.length;
+    }
+    return totalLength <= 8192;
+  }, "Invalid request headers"),
+);
+
 export const addSourceParamsSchema = z.object({
   name: nonEmptyString,
   url: nonEmptyString,
   apiKey: nullableOptionalString,
   kind: sourceKindSchema,
+  headers: z.optional(sourceHeadersSchema),
 });
 
 export const updateSourceParamsSchema = z.extend(addSourceParamsSchema, {

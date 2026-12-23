@@ -1,11 +1,5 @@
 [
   {
-    "id": "api-sushitools-jsdelivr",
-    "name": "SushiTools (jsDelivr CDN)",
-    "kind": "http_api",
-    "repo_or_url": "https://cdn.jsdelivr.net/gh/sushi-dev55/sushitools-games-repo@main/{appid}.zip"
-  },
-  {
     "id": "api-valvex-r2",
     "name": "ValveX R2 CDN",
     "kind": "http_api",
@@ -18,16 +12,28 @@
     "repo_or_url": "https://cdn.jsdelivr.net/gh/skyflarefox/Skyapi@main/{appid}.zip"
   },
   {
+    "id": "api-sushitools-jsdelivr",
+    "name": "SushiTools (jsDelivr CDN)",
+    "kind": "http_api",
+    "repo_or_url": "https://cdn.jsdelivr.net/gh/sushi-dev55/sushitools-games-repo@main/{appid}.zip"
+  },
+  {
+    "id": "api-walftech",
+    "name": "Walftech",
+    "kind": "http_api",
+    "adapter": "bundle_archive",
+    "repo_or_url": "https://walftech.com/proxy.php?url=https%3A%2F%2Fsteamgames554.s3.us-east-1.amazonaws.com%2F{appid}.zip",
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "Referer": "https://walftech.com/"
+    },
+    "since": 2
+  },
+  {
     "id": "gh-zhouchentao-manifesthub",
     "name": "zhouchentao666 / ManifestHubFork",
     "kind": "git_hub_repo",
     "repo_or_url": "zhouchentao666/ManifestHubFork"
-  },
-  {
-    "id": "gh-dc190-manifesthub",
-    "name": "dc190 / ManifestHub",
-    "kind": "git_hub_repo",
-    "repo_or_url": "dc190/ManifestHub"
   },
   {
     "id": "gh-steamtools-manifesthub3",
@@ -36,22 +42,11 @@
     "repo_or_url": "steamtools-games/ManifestHub3"
   },
   {
-    "id": "gh-steamtoolsapp-manifesthub",
-    "name": "steamtoolsapp / ManifestHub",
+    "id": "gh-auiowu-mau",
+    "name": "Auiowu / ManifestAutoUpdate",
     "kind": "git_hub_repo",
-    "repo_or_url": "steamtoolsapp/ManifestHub"
-  },
-  {
-    "id": "gh-manilua-manifesthub3",
-    "name": "manilua-hub / ManifestHub3",
-    "kind": "git_hub_repo",
-    "repo_or_url": "manilua-hub/ManifestHub3"
-  },
-  {
-    "id": "gh-nsymptotic-manifesthub2",
-    "name": "Nsymptotic / ManifestHub2",
-    "kind": "git_hub_repo",
-    "repo_or_url": "Nsymptotic/ManifestHub2"
+    "repo_or_url": "Auiowu/ManifestAutoUpdate",
+    "since": 3
   },
   {
     "id": "gh-tymolu233-mau",
@@ -60,27 +55,114 @@
     "repo_or_url": "tymolu233/ManifestAutoUpdate-fix"
   },
   {
+    "id": "api-lingxi-depotkeys",
+    "name": "Merged DepotKeys (SAC + Sudama CDN)",
+    "kind": "http_api",
+    "adapter": "key_db",
+    "repo_or_url": "https://cdn.jsdelivr.net/gh/lingxi7562/steam-depot-keys@data/depotkeys.json",
+    "since": 3
+  },
+  {
     "id": "api-sudama-keys",
     "name": "Sudama DepotKeys",
     "kind": "http_api",
     "repo_or_url": "https://api.993499094.xyz/depotkeys.json"
   },
   {
-    "id": "api-depotsdata-jsdelivr",
-    "name": "pvzcxw / DepotsData (CDN)",
+    "id": "api-sac-depotkeys-jsdelivr",
+    "name": "SteamAutoCracks DepotKeys (CDN)",
     "kind": "http_api",
-    "repo_or_url": "https://cdn.jsdelivr.net/gh/pvzcxw/DepotsData@main/depotkeys.json"
+    "adapter": "key_db",
+    "repo_or_url": "https://cdn.jsdelivr.net/gh/SteamAutoCracks/ManifestHub@main/depotkeys.json",
+    "since": 3
   },
   {
-    "id": "api-manifesthubfork-keys-jsdelivr",
-    "name": "ManifestHubFork Keys (CDN)",
+    "id": "api-onlydead-depotkeys-jsdelivr",
+    "name": "ManifestHub3 DepotKeys (CDN)",
     "kind": "http_api",
-    "repo_or_url": "https://cdn.jsdelivr.net/gh/zhouchentao666/ManifestHubFork@main/depotkeys.json"
+    "adapter": "key_db",
+    "repo_or_url": "https://cdn.jsdelivr.net/gh/onlydead512/ManifestHub3@main/archive/depotkeys.json",
+    "since": 3
+  },
+  {
+    "id": "api-steam-cdn",
+    "name": "Steam CDN (官方)",
+    "kind": "http_api",
+    "adapter": "steam_cdn",
+    "repo_or_url": "https://api.steampowered.com/IContentServerDirectoryService/GetServersForSteamPipe/v1/?cell_id=0&max_servers=20",
+    "since": 2
+  },
+  {
+    "id": "api-luatools-manifest-hydrator",
+    "name": "LuaTools Manifest Cache",
+    "kind": "http_api",
+    "adapter": "hydrator",
+    "repo_or_url": "https://lua.tools/api/givemethemanifestpunk/{depotid}/{manifestid}",
+    "since": 3
   },
   {
     "id": "api-qwe-manifest-hydrator",
     "name": "qwe213312 / Manifest Cache",
     "kind": "http_api",
     "repo_or_url": "https://raw.githubusercontent.com/qwe213312/k25FCdfEOoEJ42S6/main/{depotid}_{manifestid}.manifest"
+  },
+  {
+    "id": "api-shikilua-keysteam",
+    "name": "KeySteam Lua 镜像 (ShikiLua)",
+    "kind": "http_api",
+    "adapter": "key_lua",
+    "repo_or_url": "https://raw.githubusercontent.com/bsinwhg/ManifestHubLua/main/luas/{folder}/{appid}.lua",
+    "index_url": "https://raw.githubusercontent.com/trionine/ManifestHub/main/data/lua-map.json",
+    "since": 2
+  },
+  {
+    "id": "api-steamrun-depot",
+    "name": "manifest.steam.run (KeySteam)",
+    "kind": "http_api",
+    "adapter": "depot_index",
+    "repo_or_url": "https://manifest.steam.run/api/depot/{appid}",
+    "since": 2
+  },
+  {
+    "id": "api-hubcap",
+    "name": "Hubcap (API Key)",
+    "kind": "http_api",
+    "enabled": false,
+    "repo_or_url": "https://hubcapmanifest.com/api/v1/manifest/{appid}",
+    "headers": {
+      "Authorization": "Bearer {apikey}"
+    },
+    "since": 2
+  },
+  {
+    "id": "api-ryuu",
+    "name": "Ryuu (API Key)",
+    "kind": "http_api",
+    "enabled": false,
+    "repo_or_url": "https://generator.ryuu.lol/api/download/{appid}",
+    "headers": {
+      "X-Auth-Key": "{apikey}"
+    },
+    "since": 2
+  },
+  {
+    "id": "api-manifesthub2",
+    "name": "ManifestHub API (API Key)",
+    "kind": "http_api",
+    "enabled": false,
+    "adapter": "hydrator",
+    "repo_or_url": "https://api.manifesthub2.filegear-sg.me/manifest?apikey={apikey}&depotid={depotid}&manifestid={manifestid}",
+    "since": 2
+  },
+  {
+    "id": "api-depotbox",
+    "name": "DepotBox (API Key)",
+    "kind": "http_api",
+    "enabled": false,
+    "repo_or_url": "https://depotbox.lol/api/direct-download?appid={appid}",
+    "headers": {
+      "X-API-Key": "{apikey}"
+    },
+    "since": 2
   }
 ]

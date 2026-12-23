@@ -63,6 +63,19 @@ export const useUpdateDlcsMutation = () =>
     },
   });
 
+export const useCompleteDlcsMutation = () =>
+  useAppMutation({
+    mutationFn: (vars: { appId: number; dlcIds?: number[] }) =>
+      api().library.completeDlcs(vars),
+    invalidate: [libraryKeys.library, settingsKeys.healthReport],
+    onSuccess: (data, _vars, { t }) => {
+      showToast(
+        "success",
+        `${t.inspDlcCompleted} (${data.dlc_count} DLC · +${data.added_depots} Depots · ${data.manifests_written} Manifests)`,
+      );
+    },
+  });
+
 export function useUninstallGameMutation() {
   const closeInspector = useInspectorStore((state) => state.closeInspector);
   return useAppMutation({

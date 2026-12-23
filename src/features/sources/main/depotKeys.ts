@@ -1,5 +1,5 @@
 import { AppError } from "@shared/main/error.ts";
-import type { DepotManifest, ManifestBundle } from "@shared/main/manifest.ts";
+import type { ManifestBundle } from "@shared/main/manifest.ts";
 import {
   drainResponse,
   fetchWithGithubFallback,
@@ -11,6 +11,8 @@ import {
 } from "@shared/steam/steamcmd.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { isDepotKeysDbSource } from "../shared/sourceClassify.ts";
+import { buildSourceHeaders } from "./httpApi.ts";
+import { buildPublicDepotBundle, extractPublicDepots } from "./publicDepots.ts";
 import type { SourcesRepo } from "./repo.ts";
 
 export { isDepotKeysDbSource };
@@ -111,32 +113,6 @@ export function parseDepotKeysEntries(jsonText: string): [number, string][] {
   return entries;
 }
 
-function parseManifestGid(raw: unknown): string | null {
-  if (typeof raw === "string" && /^\d+$/.test(raw.trim())) return raw.trim();
-  if (typeof raw === "number" && Number.isFinite(raw)) {
-    return String(Math.trunc(raw));
-  }
-  return null;
-}
-
-function extractPublicDepots(
-  depotsObj: Record<string, unknown>,
-): [number, string | null][] {
-  const result: [number, string | null][] = [];
-  for (const [depotIdStr, rawDepot] of Object.entries(depotsObj)) {
-    if (!/^\d+$/.test(depotIdStr)) continue;
-    const publicManifest = (
-      rawDepot as { manifests?: { public?: unknown } } | null
-    )?.manifests?.public;
-    const gid =
-      publicManifest && typeof publicManifest === "object"
-        ? parseManifestGid((publicManifest as { gid?: unknown }).gid)
-        : parseManifestGid(publicManifest);
-    result.push([Number(depotIdStr), gid]);
-  }
-  return result.sort((a, b) => a[0] - b[0]);
-}
-
 export function parseSteamcmdDepots(appId: number, payload: unknown) {
   const info = parseSteamcmdAppInfo(appId, payload);
   return info
@@ -154,6 +130,7 @@ export async function ensureDepotKeysSynced(
   url: string,
   config: AppConfig,
   signal?: AbortSignal,
+  extraHeaders?: Record<string, string>,
 ): Promise<void> {
   const meta = repo.getDepotKeyMeta(sourceId);
   if (
@@ -167,7 +144,7 @@ export async function ensureDepotKeysSynced(
   if (existingSync) return existingSync;
 
   const task = (async () => {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...(extraHeaders ?? {}) };
     if (meta?.key_count) {
       if (meta.etag) headers["If-None-Match"] = meta.etag;
       if (meta.last_modified) headers["If-Modified-Since"] = meta.last_modified;
@@ -235,6 +212,7 @@ export async function fetchViaDepotKeysDb(
       source.repo_or_url,
       config,
       signal,
+      buildSourceHeaders(source),
     ),
   ]);
   if (!appInfo) {
@@ -252,30 +230,12 @@ export async function fetchViaDepotKeysDb(
     source.id,
     publicDepots.map(([depotId]) => depotId),
   );
-  const depots: DepotManifest[] = [];
-  for (const [depotId, manifestId] of publicDepots) {
-    const decryptionKey = keysByDepotId.get(depotId);
-    if (decryptionKey) {
-      depots.push({
-        depot_id: depotId,
-        manifest_id: manifestId,
-        decryption_key: decryptionKey,
-        manifest_filename: null,
-        manifest_bytes: null,
-      });
-    }
-  }
-  if (!depots.length) {
-    throw AppError.source(
-      `[${source.name}] No depot keys found for AppID ${appId}`,
-    );
-  }
-
-  return {
-    app_id: appId,
-    source_id: source.id,
-    depots,
-    dlc_ids: [...new Set(appInfo.dlc_ids)].sort((a, b) => a - b),
-    tokens: [],
-  };
+  return buildPublicDepotBundle(
+    source.id,
+    source.name,
+    appId,
+    publicDepots,
+    keysByDepotId,
+    appInfo.dlc_ids,
+  );
 }

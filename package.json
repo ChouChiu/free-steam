@@ -16,6 +16,7 @@
     "package": "electron-vite build && electron-builder",
     "package:lite": "electron-vite build && node scripts/package-lite-deb.mjs",
     "bench": "bun scripts/bench.mjs",
+    "audit:sources": "bun scripts/audit-sources.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

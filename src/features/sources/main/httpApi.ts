@@ -16,7 +16,10 @@ import type {
   ProbeResult,
   SourceConfig,
 } from "@shared/types/index.ts";
-import { isDepotHydrator } from "../shared/sourceClassify.ts";
+import {
+  isDepotHydrator,
+  resolveSourceAdapter,
+} from "../shared/sourceClassify.ts";
 import {
   parseJsonManifestBundle,
   parsePayloadBytes,
@@ -28,12 +31,26 @@ export { isDepotHydrator };
 const encodeApiKey = (apiKey: string | null | undefined) =>
   apiKey?.trim() ? encodeURIComponent(apiKey.trim()) : "";
 
-export function buildApiAuthHeaders(
+export function buildSourceHeaders(
   source: SourceConfig,
 ): Record<string, string> {
-  const apiKey = source.api_key?.trim();
-  if (!apiKey || source.repo_or_url.includes("{apikey}")) return {};
-  return { "X-API-Key": apiKey };
+  const apiKey = source.api_key?.trim() ?? "";
+  const headers: Record<string, string> = {};
+  let usedHeaderPlaceholder = false;
+  for (const [name, rawValue] of Object.entries(source.headers ?? {})) {
+    if (rawValue.includes("{apikey}")) usedHeaderPlaceholder = true;
+    headers[name] = rawValue.replaceAll("{apikey}", apiKey);
+  }
+  if (!apiKey) return headers;
+  const urlUsesPlaceholder = source.repo_or_url.includes("{apikey}");
+  const hasExplicitAuth = Object.keys(headers).some((name) => {
+    const lower = name.toLowerCase();
+    return lower === "x-api-key" || lower === "authorization";
+  });
+  if (!urlUsesPlaceholder && !usedHeaderPlaceholder && !hasExplicitAuth) {
+    headers["X-API-Key"] = apiKey;
+  }
+  return headers;
 }
 
 export function resolveSourceProbeUrl(
@@ -43,6 +60,9 @@ export function resolveSourceProbeUrl(
   if (source.kind === "git_hub_repo") {
     const repo = source.repo_or_url.trim().replace(/^\/+|\/+$/g, "");
     return rewriteGithubUrl(`https://github.com/${repo}`, config.github_mirror);
+  }
+  if (resolveSourceAdapter(source) === "key_lua" && source.index_url?.trim()) {
+    return rewriteGithubUrl(source.index_url.trim(), config.github_mirror);
   }
   const probeUrl = source.repo_or_url
     .replace("{appid}", "440")
@@ -107,7 +127,7 @@ export async function fetchHttpApi(
     .replace("{appid}", String(appId))
     .replace("{apikey}", encodeApiKey(source.api_key));
   const response = await fetchWithGithubFallback(http, url, config, {
-    headers: buildApiAuthHeaders(source),
+    headers: buildSourceHeaders(source),
     signal,
   });
   if (!response.ok) {
@@ -178,7 +198,7 @@ export async function fetchDepotManifestBytes(
     .replace("{manifestid}", manifestId)
     .replace("{apikey}", encodeApiKey(source.api_key));
   const response = await fetchWithGithubFallback(http, url, config, {
-    headers: buildApiAuthHeaders(source),
+    headers: buildSourceHeaders(source),
   });
   if (!response.ok) {
     await drainResponse(response);
@@ -201,13 +221,19 @@ export function pingHttpApi(
   source: SourceConfig,
   config: AppConfig,
 ): Promise<ProbeResult> {
+  const adapter = resolveSourceAdapter(source);
+  const isHealthyStatus =
+    adapter === "hydrator"
+      ? (status: number) =>
+          (status >= 200 && status < 400) || status === 404 || status === 405
+      : (status: number) => (status >= 200 && status < 400) || status === 405;
   return pingHead(
     http,
     source.id,
     resolveSourceProbeUrl(source, config),
     config,
-    (status) => status < 500,
-    buildApiAuthHeaders(source),
+    isHealthyStatus,
+    buildSourceHeaders(source),
   );
 }
 

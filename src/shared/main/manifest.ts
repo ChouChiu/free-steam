@@ -59,6 +59,115 @@ export function mergeDepot(
   }
 }
 
+export function mergeMissingManifestData(
+  target: ManifestBundle,
+  donor: ManifestBundle,
+): number {
+  const byDepotId = new Map(
+    target.depots.map((depot) => [depot.depot_id, depot]),
+  );
+  let changed = 0;
+
+  for (const incoming of donor.depots) {
+    const existing = byDepotId.get(incoming.depot_id);
+    if (!existing) {
+      if (incoming.decryption_key) {
+        const copy: DepotManifest = {
+          ...incoming,
+          manifest_bytes: incoming.manifest_bytes
+            ? new Uint8Array(incoming.manifest_bytes)
+            : null,
+        };
+        target.depots.push(copy);
+        byDepotId.set(copy.depot_id, copy);
+        changed++;
+      }
+      continue;
+    }
+
+    let touched = false;
+    if (!existing.manifest_id && incoming.manifest_id) {
+      existing.manifest_id = incoming.manifest_id;
+      touched = true;
+    }
+    if (!existing.decryption_key && incoming.decryption_key) {
+      existing.decryption_key = incoming.decryption_key;
+      touched = true;
+    }
+    if (
+      !existing.manifest_bytes &&
+      incoming.manifest_bytes &&
+      (!existing.manifest_id || existing.manifest_id === incoming.manifest_id)
+    ) {
+      existing.manifest_id = incoming.manifest_id ?? existing.manifest_id;
+      existing.manifest_bytes = new Uint8Array(incoming.manifest_bytes);
+      existing.manifest_filename = incoming.manifest_filename;
+      touched = true;
+    }
+    if (touched) changed++;
+  }
+
+  if (changed) {
+    target.depots.sort((a, b) => a.depot_id - b.depot_id);
+  }
+
+  const dlcIds = new Set([...target.dlc_ids, ...donor.dlc_ids]);
+  target.dlc_ids = [...dlcIds].sort((a, b) => a - b);
+  const tokenIds = new Set(target.tokens.map(([appId]) => appId));
+  for (const token of donor.tokens) {
+    if (!tokenIds.has(token[0])) {
+      target.tokens.push(token);
+      tokenIds.add(token[0]);
+    }
+  }
+  return changed;
+}
+
+function scoreBundleRichness(bundle: ManifestBundle): number {
+  let keys = 0;
+  let manifestBytes = 0;
+  let manifestIds = 0;
+  for (const depot of bundle.depots) {
+    if (depot.decryption_key) keys++;
+    if (depot.manifest_bytes) manifestBytes++;
+    if (depot.manifest_id) manifestIds++;
+  }
+  return (
+    keys * 4 +
+    manifestBytes * 3 +
+    manifestIds +
+    Math.min(bundle.dlc_ids.length, 20)
+  );
+}
+
+export function mergeManifestBundles(
+  bundles: ManifestBundle[],
+): ManifestBundle {
+  if (!bundles.length) {
+    throw AppError.source("Cannot merge an empty list of manifest bundles");
+  }
+  if (bundles.length === 1) return bundles[0];
+  const ranked = [...bundles].sort(
+    (a, b) => scoreBundleRichness(b) - scoreBundleRichness(a),
+  );
+  const primary: ManifestBundle = {
+    app_id: ranked[0].app_id,
+    source_id: ranked[0].source_id,
+    depots: ranked[0].depots.map((depot) => ({
+      ...depot,
+      manifest_bytes: depot.manifest_bytes
+        ? new Uint8Array(depot.manifest_bytes)
+        : null,
+    })),
+    dlc_ids: [...new Set(ranked[0].dlc_ids)].sort((a, b) => a - b),
+    tokens: [...ranked[0].tokens],
+  };
+  for (let i = 1; i < ranked.length; i++) {
+    mergeMissingManifestData(primary, ranked[i]);
+  }
+  return primary;
+}
+
 export function isZipMagic(bytes: Uint8Array): boolean {
   return (
     bytes.byteLength >= 4 &&

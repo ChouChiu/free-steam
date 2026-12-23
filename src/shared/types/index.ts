@@ -144,6 +144,14 @@ export interface InstallReport {
   message: string;
 }
 
+export interface DlcCompletionResult {
+  app_id: number;
+  dlc_count: number;
+  added_depots: number;
+  manifests_written: number;
+  message: string;
+}
+
 export interface PackagePreview {
   app_id: number;
   file_kind: string;
@@ -166,6 +174,18 @@ export interface BatchExportItemResult {
 export const SOURCE_KINDS = ["git_hub_repo", "http_api"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
+export const SOURCE_ADAPTERS = [
+  "auto",
+  "bundle",
+  "bundle_archive",
+  "hydrator",
+  "key_db",
+  "key_lua",
+  "depot_index",
+  "steam_cdn",
+] as const;
+export type SourceAdapter = (typeof SOURCE_ADAPTERS)[number];
+
 export interface SourceConfig {
   id: string;
   name: string;
@@ -175,6 +195,9 @@ export interface SourceConfig {
   repo_or_url: string;
   api_key: string | null;
   branch_template: string | null;
+  headers: Record<string, string>;
+  adapter: SourceAdapter;
+  index_url: string | null;
 }
 
 export interface SourceHealth {

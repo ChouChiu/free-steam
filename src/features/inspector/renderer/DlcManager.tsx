@@ -15,6 +15,7 @@ import type { CachedDlc } from "@shared/types/index.ts";
 import {
   IconAlertTriangle,
   IconCheck,
+  IconDownload,
   IconPuzzle,
   IconRotate2,
 } from "@tabler/icons-react";
@@ -27,13 +28,17 @@ export function DlcManager({
   installedIds,
   isInstalled,
   isSaving,
+  isCompleting = false,
   onSave,
+  onComplete,
 }: {
   dlcs: CachedDlc[];
   installedIds: number[];
   isInstalled: boolean;
   isSaving: boolean;
+  isCompleting?: boolean;
   onSave: (dlcIds: number[]) => void;
+  onComplete?: (dlcIds?: number[]) => void;
 }) {
   const t = useI18n();
   const [filterText, setFilterText] = useState("");
@@ -80,6 +85,19 @@ export function DlcManager({
           </StatusBadge>
         </M.Group>
         <M.Group gap={4}>
+          {onComplete && (
+            <ActionButton
+              size="compact-xs"
+              icon={IconDownload}
+              iconSize={12}
+              loading={isCompleting}
+              onClick={() =>
+                onComplete(checkedIds.length ? checkedIds : undefined)
+              }
+            >
+              {t.inspDlcComplete}
+            </ActionButton>
+          )}
           <ActionButton
             secondary
             size="compact-xs"

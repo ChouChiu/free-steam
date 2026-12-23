@@ -182,3 +182,67 @@ export async function updateLuaDlcsFile(
   await fsp.writeFile(luaPath, updated, "utf8");
   return updated;
 }
+
+export async function mergeLuaDlcsFile(
+  luaPath: string,
+  payload: InstallPayload,
+  replaceDlcIds = false,
+): Promise<{ luaText: string; addedDepots: number }> {
+  const existing = await fsp.readFile(luaPath, "utf8").catch(() => null);
+  await fsp.mkdir(path.dirname(luaPath), { recursive: true });
+
+  if (existing === null) {
+    const luaText = buildLuaFromPayload(payload);
+    await fsp.writeFile(luaPath, luaText, "utf8");
+    return { luaText, addedDepots: payload.depots.length };
+  }
+
+  const parsed = parseLua(existing, payload.app_id);
+  const byDepotId = new Map(
+    parsed.depots.map((depot) => [depot.depot_id, depot]),
+  );
+  let addedDepots = 0;
+
+  for (const incoming of payload.depots) {
+    const current = byDepotId.get(incoming.depot_id);
+    if (!current) {
+      const created = {
+        depot_id: incoming.depot_id,
+        decryption_key: incoming.decryption_key,
+        manifest_id: incoming.manifest_id,
+        flags: 1,
+      };
+      parsed.depots.push(created);
+      byDepotId.set(created.depot_id, created);
+      addedDepots++;
+    } else {
+      if (!current.decryption_key && incoming.decryption_key) {
+        current.decryption_key = incoming.decryption_key;
+      }
+      if (!current.manifest_id && incoming.manifest_id) {
+        current.manifest_id = incoming.manifest_id;
+      }
+    }
+  }
+  if (addedDepots > 0) {
+    parsed.depots.sort((a, b) => a.depot_id - b.depot_id);
+  }
+
+  parsed.dlc_ids = replaceDlcIds
+    ? [...new Set(payload.dlc_ids)].sort((a, b) => a - b)
+    : [...new Set([...parsed.dlc_ids, ...payload.dlc_ids])].sort(
+        (a, b) => a - b,
+      );
+
+  const tokenIds = new Set(parsed.tokens.map(([id]) => id));
+  for (const token of payload.tokens) {
+    if (!tokenIds.has(token[0])) {
+      parsed.tokens.push(token);
+      tokenIds.add(token[0]);
+    }
+  }
+
+  const luaText = generateLua(parsed);
+  await fsp.writeFile(luaPath, luaText, "utf8");
+  return { luaText, addedDepots };
+}

@@ -2,6 +2,7 @@ export const IPC_CHANNELS = {
   library: {
     scan: "library:scan",
     updateDlcs: "library:update-dlcs",
+    completeDlcs: "library:complete-dlcs",
     uninstall: "library:uninstall",
   },
   discover: {

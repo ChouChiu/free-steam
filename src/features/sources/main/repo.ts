@@ -1,10 +1,12 @@
 import type { SQLInputValue } from "node:sqlite";
 import type { SqliteConnection } from "@shared/main/sqlite.ts";
 import type {
+  SourceAdapter,
   SourceConfig,
   SourceHealth,
   SourceKind,
 } from "@shared/types/index.ts";
+import { SOURCE_ADAPTERS } from "@shared/types/index.ts";
 
 const CIRCUIT_BREAKER_THRESHOLD = 3;
 const CIRCUIT_BREAKER_BASE_MS = 300_000;
@@ -37,6 +39,36 @@ interface RawSourceRow {
   repo_or_url: string;
   api_key: string | null;
   branch_template: string | null;
+  headers_json: string | null;
+  adapter: string | null;
+  index_url: string | null;
+}
+
+export interface DefaultSourceSeed extends SourceConfig {
+  since?: number;
+}
+
+function parseSourceHeaders(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(parsed)) {
+      if (typeof value === "string") headers[name] = value;
+    }
+    return headers;
+  } catch {
+    return {};
+  }
+}
+
+function parseSourceAdapter(raw: string | null): SourceAdapter {
+  return SOURCE_ADAPTERS.includes(raw as SourceAdapter)
+    ? (raw as SourceAdapter)
+    : "auto";
 }
 
 function mapSourceRow(row: RawSourceRow): SourceConfig {
@@ -49,6 +81,9 @@ function mapSourceRow(row: RawSourceRow): SourceConfig {
     repo_or_url: row.repo_or_url,
     api_key: row.api_key,
     branch_template: row.branch_template,
+    headers: parseSourceHeaders(row.headers_json),
+    adapter: parseSourceAdapter(row.adapter),
+    index_url: row.index_url,
   };
 }
 
@@ -104,13 +139,39 @@ export class SourcesRepo {
         key_count INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS source_catalog_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
+    this.ensureSourceColumns();
+  }
+
+  private ensureSourceColumns(): void {
+    const columns = new Set(
+      this.conn
+        .all<{ name: string }>("PRAGMA table_info(sources)")
+        .map((column) => column.name),
+    );
+    if (!columns.has("headers_json")) {
+      this.conn.exec(
+        "ALTER TABLE sources ADD COLUMN headers_json TEXT NOT NULL DEFAULT '{}'",
+      );
+    }
+    if (!columns.has("adapter")) {
+      this.conn.exec(
+        "ALTER TABLE sources ADD COLUMN adapter TEXT NOT NULL DEFAULT 'auto'",
+      );
+    }
+    if (!columns.has("index_url")) {
+      this.conn.exec("ALTER TABLE sources ADD COLUMN index_url TEXT");
+    }
   }
 
   listSources(): SourceConfig[] {
     return this.conn
       .all<RawSourceRow>(
-        "SELECT id, name, kind, enabled, priority, repo_or_url, api_key, branch_template FROM sources ORDER BY priority ASC, id ASC",
+        "SELECT id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, headers_json, adapter, index_url FROM sources ORDER BY priority ASC, id ASC",
       )
       .map(mapSourceRow);
   }
@@ -125,9 +186,64 @@ export class SourcesRepo {
     });
   }
 
+  private getCatalogRevision(): number | null {
+    const row = this.conn.get<{ value: string }>(
+      "SELECT value FROM source_catalog_meta WHERE key = 'defaults_revision'",
+    );
+    if (!row) return null;
+    const parsed = Number.parseInt(row.value, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private setCatalogRevision(revision: number): void {
+    this.conn.run(
+      "INSERT OR REPLACE INTO source_catalog_meta (key, value) VALUES ('defaults_revision', ?)",
+      String(revision),
+    );
+  }
+
+  syncBuiltinDefaults(
+    defaults: DefaultSourceSeed[],
+    revision: number,
+    deprecatedIds: readonly string[] = [],
+  ): void {
+    if (!defaults.length) return;
+    this.conn.transaction(() => {
+      const count =
+        this.conn.get<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM sources",
+        )?.count ?? 0;
+      if (count === 0) {
+        for (const source of defaults) this.writeSourceRow(source, true);
+        this.setCatalogRevision(revision);
+        return;
+      }
+      const storedRevision = this.getCatalogRevision() ?? 1;
+      if (storedRevision >= revision) return;
+      const existingIds = new Set(
+        this.listSources().map((source) => source.id),
+      );
+      for (const source of defaults) {
+        if (
+          (source.since ?? 1) > storedRevision &&
+          !existingIds.has(source.id)
+        ) {
+          this.writeSourceRow(source, true);
+        }
+      }
+      for (const deprecatedId of deprecatedIds) {
+        this.conn.run(
+          "UPDATE sources SET enabled = 0 WHERE id = ? AND is_builtin = 1",
+          deprecatedId,
+        );
+      }
+      this.setCatalogRevision(revision);
+    });
+  }
+
   private writeSourceRow(source: SourceConfig, isBuiltin: boolean): void {
     this.conn.run(
-      "INSERT OR REPLACE INTO sources (id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, is_builtin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT OR REPLACE INTO sources (id, name, kind, enabled, priority, repo_or_url, api_key, branch_template, headers_json, adapter, index_url, is_builtin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       source.id,
       source.name,
       source.kind,
@@ -136,6 +252,9 @@ export class SourcesRepo {
       source.repo_or_url,
       source.api_key,
       source.branch_template,
+      JSON.stringify(source.headers ?? {}),
+      source.adapter ?? "auto",
+      source.index_url ?? null,
       isBuiltin ? 1 : 0,
     );
   }
@@ -198,10 +317,14 @@ export class SourcesRepo {
     return this.reorderSources(ids);
   }
 
-  resetBuiltinSources(defaults: SourceConfig[]): SourceConfig[] {
+  resetBuiltinSources(
+    defaults: DefaultSourceSeed[],
+    revision?: number,
+  ): SourceConfig[] {
     this.conn.transaction(() => {
       this.conn.exec("DELETE FROM sources; DELETE FROM source_health;");
       for (const source of defaults) this.writeSourceRow(source, true);
+      if (revision !== undefined) this.setCatalogRevision(revision);
     });
     return this.listSources();
   }

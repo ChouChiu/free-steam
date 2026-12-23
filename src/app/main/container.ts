@@ -10,8 +10,12 @@ import {
 import { LibraryRepo } from "@features/library/main/index.ts";
 import { SettingsRepo } from "@features/settings/main/index.ts";
 import {
+  clearAppAccessTokenCache,
+  DEFAULT_SOURCES_REVISION,
+  DEPRECATED_BUILTIN_SOURCE_IDS,
+  fetchDlcCompletionBundle,
   fetchManifestBundle,
-  getDefaultSources,
+  getDefaultSourceSeeds,
   SourcesRepo,
 } from "@features/sources/main/index.ts";
 import {
@@ -30,9 +34,11 @@ import {
   createSteamEnvironment,
   detectSteamEnvironment,
 } from "@shared/steam/detect.ts";
+import { clearSteamcmdCache } from "@shared/steam/steamcmd.ts";
 import type {
   AppConfig,
   BackendId,
+  DlcCompletionResult,
   InstallReport,
   SteamEnvironment,
   StoreGameDetail,
@@ -87,6 +93,10 @@ export interface MainContainer {
     env: SteamEnvironment,
     config: AppConfig,
   ) => Promise<InstallReport>;
+  completeDlcs: (
+    appId: number,
+    dlcIds?: number[],
+  ) => Promise<DlcCompletionResult>;
   trimMemory: () => void;
   dispose: () => void;
 }
@@ -100,7 +110,11 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
   const tasksRepo = new TasksRepo(conn);
 
   const loadConfig = (): AppConfig => {
-    sourcesRepo.seedSourcesIfEmpty(getDefaultSources());
+    sourcesRepo.syncBuiltinDefaults(
+      getDefaultSourceSeeds(),
+      DEFAULT_SOURCES_REVISION,
+      DEPRECATED_BUILTIN_SOURCE_IDS,
+    );
     return settingsRepo.loadConfig(sourcesRepo.listSources());
   };
 
@@ -138,6 +152,8 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
     discoverService.clearCaches();
     updateCache.clear();
     clearLuaScanCache();
+    clearSteamcmdCache();
+    clearAppAccessTokenCache();
     http.trimIdle();
     conn.shrinkMemory();
   };
@@ -210,6 +226,28 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
         cfg,
         recordInstall,
       ),
+    completeDlcs: async (appId, dlcIds) => {
+      const cfg = config as AppConfig;
+      const bundle = await fetchDlcCompletionBundle(
+        http,
+        sourcesRepo,
+        cfg,
+        appId,
+        dlcIds?.length ? dlcIds : null,
+      );
+      const merged = await backends
+        .get(cfg.active_backend)
+        .mergeDlcs({ ...steamEnvironment }, cfg, bundle, {
+          replaceDlcIds: Boolean(dlcIds?.length),
+        });
+      return {
+        app_id: appId,
+        dlc_count: bundle.dlc_ids.length,
+        added_depots: merged.added_depots,
+        manifests_written: merged.manifests_written,
+        message: merged.message,
+      };
+    },
     trimMemory,
     dispose: () => {
       if (libraryDebounceTimer) {

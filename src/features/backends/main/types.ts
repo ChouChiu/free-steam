@@ -21,6 +21,12 @@ export interface BackendInstallReport {
   message: string;
 }
 
+export interface BackendDlcMergeResult {
+  added_depots: number;
+  manifests_written: number;
+  message: string;
+}
+
 export interface InstalledGame {
   app_id: number;
   depot_count: number;
@@ -49,6 +55,12 @@ export interface BackendAdapter {
     appId: number,
     dlcIds: number[],
   ): Promise<void>;
+  mergeDlcs(
+    env: SteamEnvironment,
+    config: AppConfig,
+    payload: InstallPayload,
+    options?: { replaceDlcIds?: boolean },
+  ): Promise<BackendDlcMergeResult>;
   uninstall(
     env: SteamEnvironment,
     config: AppConfig,

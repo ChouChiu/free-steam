@@ -49,6 +49,30 @@ describe("ipc zod schemas", () => {
         kind: "git_hub_repo",
       }).success,
     ).toBe(false);
+    expect(
+      addSourceParamsSchema.safeParse({
+        name: "Header Source",
+        url: "https://example.com/{appid}.zip",
+        kind: "http_api",
+        headers: { Referer: "https://walftech.com/", "X-Test": "{apikey}" },
+      }).success,
+    ).toBe(true);
+    expect(
+      addSourceParamsSchema.safeParse({
+        name: "Bad Header Source",
+        url: "https://example.com/{appid}.zip",
+        kind: "http_api",
+        headers: { "Bad Name": "value" },
+      }).success,
+    ).toBe(false);
+    expect(
+      addSourceParamsSchema.safeParse({
+        name: "Injected Header Source",
+        url: "https://example.com/{appid}.zip",
+        kind: "http_api",
+        headers: { "X-Test": "value\r\nInjected: 1" },
+      }).success,
+    ).toBe(false);
   });
 
   test("validates settings patch schema", () => {

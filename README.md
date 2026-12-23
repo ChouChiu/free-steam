@@ -25,6 +25,8 @@ Free Steam —— 一款基于 Electron 构建的全新 Steam 入库工具，完
 - 自动检测系统上可用的解锁/插件后端，检查上游更新，部分后端可直接从应用内安装或升级。
 - 自带任务队列、全局搜索（`Ctrl/Cmd + K`）、深浅主题与中英文界面；如遇网络受限，可在设置中配置自定义 Steam 路径、HTTP/SOCKS5 代理、GitHub 镜像与 Token。
 
+数据源、请求头与质量筛选记录见 [`docs/data-sources.md`](./docs/data-sources.md)。
+
 ## 支持的后端
 
 | 后端                  | 平台            | 说明                                    |

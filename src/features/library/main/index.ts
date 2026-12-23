@@ -1,8 +1,13 @@
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
-import { appIdSchema, dlcIdsSchema } from "@shared/ipc/schemas.ts";
+import {
+  appIdSchema,
+  completeDlcsParamsSchema,
+  dlcIdsSchema,
+} from "@shared/ipc/schemas.ts";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import type {
   AppConfig,
+  DlcCompletionResult,
   LibraryItem,
   SteamEnvironment,
   StoreGameDetail,
@@ -46,6 +51,10 @@ export interface LibraryIpcDeps {
       appId: number,
     ) => Promise<void>;
   };
+  completeDlcs: (
+    appId: number,
+    dlcIds?: number[],
+  ) => Promise<DlcCompletionResult>;
   emitLibraryUpdated: () => void;
 }
 
@@ -97,6 +106,16 @@ export function registerLibraryIpc(deps: LibraryIpcDeps): void {
           dlcIdsSchema.parse(rawDlcIds),
         );
       deps.emitLibraryUpdated();
+    },
+  );
+
+  ipcMain.handle(
+    channels.completeDlcs,
+    async (_event, rawParams: unknown): Promise<DlcCompletionResult> => {
+      const params = completeDlcsParamsSchema.parse(rawParams);
+      const result = await deps.completeDlcs(params.appId, params.dlcIds);
+      deps.emitLibraryUpdated();
+      return result;
     },
   );
 

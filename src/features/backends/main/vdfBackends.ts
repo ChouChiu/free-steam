@@ -161,6 +161,29 @@ function createVdfBackend<State>(spec: VdfBackendSpec<State>): BackendAdapter {
       await spec.save(env, config, loaded.appIds, loaded.state);
     },
 
+    async mergeDlcs(env, config, payload) {
+      if (spec.requiresSteam && !isSteamEnvValid(env)) {
+        throw AppError.steamNotFound();
+      }
+      const loaded = await spec.load(env, config);
+      if (!loaded) throw AppError.backend("Backend config missing");
+      loaded.appIds.add(payload.app_id);
+      for (const dlcId of payload.dlc_ids) loaded.appIds.add(dlcId);
+      spec.validate?.(loaded.appIds);
+      const manifestsWritten = payload.depots.filter(
+        (depot) => depot.manifest_bytes !== null,
+      ).length;
+      if (payload.depots.length) {
+        await installVdfAndManifests(env, payload);
+      }
+      const message = await spec.save(env, config, loaded.appIds, loaded.state);
+      return {
+        added_depots: payload.depots.length,
+        manifests_written: manifestsWritten,
+        message,
+      };
+    },
+
     async uninstall(env, config, appId) {
       const loaded = await spec.load(env, config);
       if (!loaded) return;

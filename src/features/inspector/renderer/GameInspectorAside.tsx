@@ -1,5 +1,6 @@
 import { useGameDetailQuery } from "@features/discover/renderer";
 import {
+  useCompleteDlcsMutation,
   useLibraryQuery,
   useUninstallGameMutation,
   useUpdateDlcsMutation,
@@ -53,6 +54,7 @@ export function GameInspectorAside() {
   const { data: sources = [] } = useSourcesQuery();
   const detailQuery = useGameDetailQuery(selectedAppId);
   const updateDlcs = useUpdateDlcsMutation();
+  const completeDlcs = useCompleteDlcsMutation();
   const installGame = useInstallGameMutation();
   const exportPackage = useExportPackageMutation();
   const uninstallGame = useUninstallGameMutation();
@@ -389,9 +391,19 @@ export function GameInspectorAside() {
             dlcs={mergedDlcs}
             installedIds={installedDlcIds}
             isInstalled={isInstalled}
-            isSaving={updateDlcs.isPending}
-            onSave={(dlcIds) =>
-              updateDlcs.mutate({ appId: selectedAppId, dlcIds })
+            isSaving={updateDlcs.isPending || completeDlcs.isPending}
+            isCompleting={completeDlcs.isPending}
+            onSave={(dlcIds) => {
+              const prevSet = new Set(installedDlcIds);
+              const addedNew = dlcIds.some((id) => !prevSet.has(id));
+              if (addedNew) {
+                completeDlcs.mutate({ appId: selectedAppId, dlcIds });
+              } else {
+                updateDlcs.mutate({ appId: selectedAppId, dlcIds });
+              }
+            }}
+            onComplete={(dlcIds) =>
+              completeDlcs.mutate({ appId: selectedAppId, dlcIds })
             }
           />
         </M.Stack>

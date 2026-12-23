@@ -1,4 +1,5 @@
 import "@mantine/core/styles/PasswordInput.css";
+import "@mantine/core/styles/Input.css";
 import * as M from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { ActionButton, AppIcon } from "@shared/renderer/components/ui";
@@ -8,6 +9,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   createSourceValidator,
+  parseSourceHeadersText,
   type SourceFormValues,
 } from "../shared/sourceSchema";
 import { useAddSourceMutation, useUpdateSourceMutation } from ".";
@@ -17,6 +19,7 @@ const EMPTY_FORM_VALUES: SourceFormValues = {
   name: "",
   url: "",
   apiKey: "",
+  headersText: "",
 };
 
 export function SourceModal({
@@ -54,6 +57,10 @@ export function SourceModal({
           name: editingSource.name,
           url: editingSource.repo_or_url,
           apiKey: editingSource.api_key ?? "",
+          headersText:
+            Object.keys(editingSource.headers ?? {}).length > 0
+              ? JSON.stringify(editingSource.headers, null, 2)
+              : "",
         }
       : EMPTY_FORM_VALUES;
     setKind(values.kind);
@@ -69,6 +76,10 @@ export function SourceModal({
         url: values.url.trim(),
         apiKey: values.apiKey.trim() || null,
         kind: values.kind,
+        headers:
+          values.kind === "http_api"
+            ? (parseSourceHeadersText(values.headersText) ?? {})
+            : {},
       };
       if (editingSource) {
         await updateSource.mutateAsync({
@@ -128,11 +139,22 @@ export function SourceModal({
             {...form.getInputProps("url")}
           />
           {kind === "http_api" && (
-            <M.PasswordInput
-              label={t.sourcesApiKey}
-              placeholder="Optional API key"
-              {...form.getInputProps("apiKey")}
-            />
+            <>
+              <M.PasswordInput
+                label={t.sourcesApiKey}
+                placeholder="Optional API key"
+                {...form.getInputProps("apiKey")}
+              />
+              <M.Textarea
+                label={t.sourcesHeaders}
+                description={t.sourcesHeadersHint}
+                placeholder='{"Referer": "https://example.com/"}'
+                autosize
+                minRows={2}
+                maxRows={6}
+                {...form.getInputProps("headersText")}
+              />
+            </>
           )}
           {submitError && (
             <M.Alert

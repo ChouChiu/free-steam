@@ -15,6 +15,7 @@ import backendCatalog from "./backendCatalog.json";
 import {
   buildLuaFromPayload,
   listLuaGamesInDir,
+  mergeLuaDlcsFile,
   updateLuaDlcsFile,
   writeManifestFiles,
 } from "./helpers.ts";
@@ -108,6 +109,47 @@ function createLuaBackend(spec: LuaBackendSpec): BackendAdapter {
           )
           .catch(() => {});
       }
+    },
+
+    async mergeDlcs(env, config, payload, options) {
+      if (spec.requiresSteam !== false && !isSteamEnvValid(env)) {
+        throw AppError.steamNotFound();
+      }
+      const primaryLuaDir = resolveLuaDir(env, config);
+      const primaryLuaPath = path.join(primaryLuaDir, `${payload.app_id}.lua`);
+      const [primaryManifestDir, secondaryManifestDir] = spec.manifestDirs(
+        env,
+        config,
+      );
+      const mirrorLuaDir = spec.mirrorLuaDir?.(env) ?? null;
+
+      const [manifestsWritten, merged] = await Promise.all([
+        writeManifestFiles(primaryManifestDir, secondaryManifestDir, payload),
+        mergeLuaDlcsFile(
+          primaryLuaPath,
+          payload,
+          options?.replaceDlcIds ?? false,
+        ),
+      ]);
+
+      if (mirrorLuaDir) {
+        await fsp
+          .mkdir(mirrorLuaDir, { recursive: true })
+          .then(() =>
+            fsp.writeFile(
+              path.join(mirrorLuaDir, `${payload.app_id}.lua`),
+              merged.luaText,
+              "utf8",
+            ),
+          )
+          .catch(() => {});
+      }
+
+      return {
+        added_depots: merged.addedDepots,
+        manifests_written: manifestsWritten,
+        message: `${spec.installVerb ?? "Merged"} DLCs into ${primaryLuaPath}`,
+      };
     },
 
     async uninstall(env, config, appId) {

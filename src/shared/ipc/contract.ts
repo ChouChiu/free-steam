@@ -10,6 +10,9 @@ export type SaveDialogOptions = NonNullable<
   z.infer<typeof Schemas.saveDialogOptionsSchema>
 >;
 export type InstallGameParams = z.infer<typeof Schemas.installGameParamsSchema>;
+export type CompleteDlcsParams = z.infer<
+  typeof Schemas.completeDlcsParamsSchema
+>;
 export type BatchInstallGamesParams = z.infer<
   typeof Schemas.batchInstallParamsSchema
 >;
@@ -27,6 +30,9 @@ export interface DesktopApi {
   library: {
     scan: () => Promise<Types.LibraryItem[]>;
     updateDlcs: (appId: number, dlcIds: number[]) => Promise<void>;
+    completeDlcs: (
+      params: CompleteDlcsParams,
+    ) => Promise<Types.DlcCompletionResult>;
     uninstall: (appId: number) => Promise<void>;
   };
   discover: {

@@ -23,8 +23,8 @@ import {
 import { type DragEvent, type KeyboardEvent, memo } from "react";
 import {
   isCdnSource,
-  isDepotHydrator,
-  isDepotKeysDbSource,
+  resolveSourceAdapter,
+  sourceNeedsApiKey,
 } from "../shared/sourceClassify";
 import classes from "./SourcesPage.module.css";
 
@@ -79,11 +79,12 @@ export const SourceRow = memo(function SourceRow({
 }: SourceRowProps) {
   const t = useI18n();
 
-  const isHydrator = isDepotHydrator(source);
-  const isKeyDb = isDepotKeysDbSource(source);
+  const adapter = resolveSourceAdapter(source);
   const isCdn = isCdnSource(source);
   const hasApiKey =
     source.kind === "http_api" && Boolean(source.api_key?.trim());
+  const needsApiKey = sourceNeedsApiKey(source);
+  const hasHeaders = Object.keys(source.headers ?? {}).length > 0;
 
   const isCircuitOpen = Boolean(
     health && health.circuit_open_until > Date.now(),
@@ -95,13 +96,24 @@ export const SourceRow = memo(function SourceRow({
       : null;
   const latencyMs = probe?.latency_ms ?? (health?.ewma_ms || null);
 
-  const kindBadge = isHydrator
-    ? { color: "violet", label: t.sourcesBadgeHydrator }
-    : isKeyDb
-      ? { color: "indigo", label: t.sourcesBadgeKeyDb }
-      : isCdn
-        ? { color: "teal", label: t.sourcesBadgeCdn }
-        : { color: "blue", label: t.sourcesBadgeGithub };
+  const kindBadge =
+    adapter === "steam_cdn"
+      ? { color: "cyan", label: t.sourcesBadgeSteamCdn }
+      : adapter === "hydrator"
+        ? { color: "violet", label: t.sourcesBadgeHydrator }
+        : adapter === "key_db"
+          ? { color: "indigo", label: t.sourcesBadgeKeyDb }
+          : adapter === "key_lua"
+            ? { color: "indigo", label: t.sourcesBadgeKeyLua }
+            : adapter === "depot_index"
+              ? { color: "blue", label: t.sourcesBadgeDepotIndex }
+              : adapter === "bundle_archive"
+                ? { color: "green", label: t.sourcesBadgeArchive }
+                : isCdn
+                  ? { color: "teal", label: t.sourcesBadgeCdn }
+                  : source.kind === "git_hub_repo"
+                    ? { color: "blue", label: t.sourcesBadgeGithub }
+                    : { color: "blue", label: t.sourcesBadgeHttp };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!event.altKey || dragDisabled) return;
@@ -189,6 +201,16 @@ export const SourceRow = memo(function SourceRow({
               )}
               {hasApiKey && (
                 <StatusBadge color="teal">{t.sourcesBadgeKeySet}</StatusBadge>
+              )}
+              {!hasApiKey && needsApiKey && (
+                <StatusBadge color="orange">
+                  {t.sourcesBadgeKeyNeeded}
+                </StatusBadge>
+              )}
+              {hasHeaders && (
+                <StatusBadge variant="default">
+                  {t.sourcesBadgeHeaders}
+                </StatusBadge>
               )}
               {successRatePct !== null && (
                 <StatusBadge variant="default">{successRatePct}%</StatusBadge>

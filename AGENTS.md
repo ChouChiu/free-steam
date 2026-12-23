@@ -6,8 +6,8 @@ Engineering rules and workflow conventions for AI coding agents working in `free
 
 ## First Step Before Any Task
 
-1. Read [`HANDOFF.md`](./HANDOFF.md) **before starting any new task** to avoid repeating previously encountered traps, edge cases, and architectural pitfalls.
-2. Whenever you discover a non-obvious pitfall, bug root cause, or environment quirk, append it to [`HANDOFF.md`](./HANDOFF.md) immediately.
+1. Read [`docs/HANDOFF.md`](./docs/HANDOFF.md) **before starting any new task** to avoid repeating previously encountered traps, edge cases, and architectural pitfalls.
+2. Whenever you discover a non-obvious pitfall, bug root cause, or environment quirk, append it to [`docs/HANDOFF.md`](./docs/HANDOFF.md) immediately.
 
 ---
 
@@ -28,7 +28,7 @@ Engineering rules and workflow conventions for AI coding agents working in `free
 
 1. **First-principles thinking:** Confirm the real goal, constraints, and success criteria before writing code. Do not blindly copy conventions or cargo-cult patterns.
 2. **Proportional communication:** Answer simple questions directly in concise plain text. Use `answer-me-with-html` for complex explanations, architectures, trade-offs, or visual walkthroughs.
-3. **Institutional memory via `HANDOFF.md`:** Document every trap and lesson learned in [`HANDOFF.md`](./HANDOFF.md), and always check it before starting a new task.
+3. **Institutional memory via `docs/HANDOFF.md`:** Document every trap and lesson learned in [`docs/HANDOFF.md`](./docs/HANDOFF.md), and always check it before starting a new task.
 4. **Production performance as acceptance criteria:** For any task involving release, packaging, deployment, or production runtime behavior, treat startup time, memory footprint, bundle size, and I/O overhead as first-class design and acceptance criteria.
 5. **UI minimalism:** Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
 6. **No comments by default:** Do not write code comments unless they have a direct functional role in code (e.g., compiler/linter directives such as `/// <reference ... />` or `biome-ignore`) or warn of severe consequences (e.g., breaking startup or corrupting data).

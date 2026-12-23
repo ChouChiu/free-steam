@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./build/icon.svg" alt="Free Steam" width="96" height="96" />
+<img src="../build/icon.svg" alt="Free Steam" width="96" height="96" />
 
 # Free Steam
 
@@ -12,7 +12,7 @@ Free Steam — A brand-new Steam library tool built on Electron, fully open-sour
 ![Electron](https://img.shields.io/badge/Electron-45-2f4858?logo=electron&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-147c94?logo=react&logoColor=white)
 
-[简体中文](./README.md) | English
+[简体中文](../README.md) | English
 
 </div>
 
@@ -25,7 +25,7 @@ Free Steam — A brand-new Steam library tool built on Electron, fully open-sour
 - Detect installed backends automatically, check upstream releases, and install or update supported backends in-app.
 - Includes a task queue, quick search (`Ctrl/Cmd + K`), light/dark themes, and Chinese/English UI, plus settings for custom Steam paths, HTTP/SOCKS5 proxies, GitHub mirrors, and GitHub tokens.
 
-Source provenance, request headers, and quality screening are documented in [`docs/data-sources.md`](./docs/data-sources.md).
+Source provenance, request headers, and quality screening are documented in [`data-sources.md`](./data-sources.md).
 
 ## Supported Backends
 
@@ -59,6 +59,10 @@ bun run typecheck
 bun test
 ```
 
+## Contributing
+
+Issues and pull requests are welcome! See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for development setup, architecture boundaries, coding conventions, testing guidelines, and PR workflow, and [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) for our Code of Conduct.
+
 ## License
 
-Licensed under [GNU AGPL-3.0-or-later](./LICENSE).
+Licensed under [GNU AGPL-3.0-or-later](../LICENSE).

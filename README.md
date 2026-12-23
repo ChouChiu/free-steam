@@ -12,7 +12,7 @@ Free Steam —— 一款基于 Electron 构建的全新 Steam 入库工具，完
 ![Electron](https://img.shields.io/badge/Electron-45-2f4858?logo=electron&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-147c94?logo=react&logoColor=white)
 
-简体中文 | [English](./README.en.md)
+简体中文 | [English](./docs/README.en.md)
 
 </div>
 
@@ -58,6 +58,10 @@ bun run lint
 bun run typecheck
 bun test
 ```
+
+## 参与贡献
+
+欢迎提交 Issue 与 Pull Request！详细的开发环境搭建、架构规范、测试要求与提交流程请参阅 [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md)，社区行为准则请参阅 [`docs/CODE_OF_CONDUCT.md`](./docs/CODE_OF_CONDUCT.md)。
 
 ## 开源协议
 

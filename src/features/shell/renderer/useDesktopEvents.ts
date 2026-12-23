@@ -1,7 +1,10 @@
-import { backendsKeys } from "@features/backends/renderer";
-import { libraryKeys } from "@features/library/renderer";
-import { settingsKeys } from "@features/settings/renderer";
-import { tasksKeys, upsertTaskInList } from "@features/tasks/renderer";
+import {
+  backendsKeys,
+  libraryKeys,
+  settingsKeys,
+  tasksKeys,
+} from "@shared/renderer/lib/query";
+import { upsertTaskInList } from "@shared/renderer/queries";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 

@@ -21,25 +21,20 @@
   position: relative;
   overflow: hidden;
   contain: paint;
+}
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      110deg,
-      transparent 20%,
-      light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)) 50%,
-      transparent 80%
-    );
-    animation: cover-shimmer 1.5s ease-in-out infinite;
-    pointer-events: none;
-  }
-
-  &:has(.coverLoaded)::before {
-    animation: none;
-    opacity: 0;
-  }
+.coverLoading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)) 50%,
+    transparent 80%
+  );
+  animation: cover-shimmer 1.5s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .coverImg {
@@ -81,10 +76,10 @@
   overflow: hidden;
   min-height: 100%;
   background-color: var(--mantine-color-surface-panel);
+  background-clip: padding-box;
   transition:
     transform var(--motion-base) var(--motion-spring-gentle),
-    border-color var(--motion-fast) var(--motion-ease-out),
-    box-shadow var(--motion-base) var(--motion-ease-out);
+    border-color var(--motion-fast) var(--motion-ease-out);
 }
 
 .cardSelected {
@@ -121,7 +116,7 @@
   padding: 4px;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-surface-panel);
-  border: 1px solid var(--mantine-color-border);
+  border: var(--rounded-border-width) solid var(--mantine-color-border);
   box-shadow: var(--mantine-shadow-xs);
   transition: transform var(--motion-base) var(--motion-spring-gentle);
 }
@@ -134,7 +129,7 @@
 .cardQuickActions {
   border-radius: var(--mantine-radius-md);
   opacity: 0;
-  transform: translate3d(0, 3px, 0) scale(0.95);
+  transform: translateY(2px) scale(0.95);
   pointer-events: none;
   transition:
     opacity var(--motion-fast) ease,
@@ -142,11 +137,11 @@
 }
 
 .cardWrap:hover .card {
-  transform: translate3d(0, -3px, 0);
+  transform: translateY(-2px);
   box-shadow: var(--mantine-shadow-md);
   border-color: light-dark(
-    var(--mantine-color-gray-4),
-    var(--mantine-color-dark-3)
+    var(--mantine-color-gray-5),
+    var(--mantine-color-dark-2)
   );
 }
 
@@ -160,12 +155,12 @@
 }
 
 .cardWrap:hover .cardTopLeft {
-  transform: translate3d(0, -3px, 0);
+  transform: translateY(-2px);
 }
 
 .cardWrap:hover .cardQuickActions,
 .cardWrap:focus-within .cardQuickActions {
   opacity: 1;
-  transform: translate3d(0, -3px, 0) scale(1);
+  transform: translateY(-2px) scale(1);
   pointer-events: auto;
 }

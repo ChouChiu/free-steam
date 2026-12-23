@@ -1,103 +1,17 @@
-import { useShellStore } from "@features/shell/renderer";
-import type { InstallGameParams } from "@shared/ipc/contract.ts";
-import {
-  api,
-  tasksKeys,
-  useAppMutation,
-  useAppQuery,
-} from "@shared/renderer/lib/query";
+import { api, tasksKeys, useAppMutation } from "@shared/renderer/lib/query";
 import { showToast } from "@shared/renderer/lib/utils";
-import type { BatchInstallInput, TaskItem } from "@shared/types/index.ts";
+import { upsertTaskInList } from "@shared/renderer/queries";
+import type { TaskItem } from "@shared/types/index.ts";
 
+export {
+  selectActiveTaskStats,
+  upsertTaskInList,
+  useActiveTaskStats,
+  useBatchInstallGamesMutation,
+  useInstallGameMutation,
+  useTasksQuery,
+} from "@shared/renderer/queries";
 export { tasksKeys };
-
-export function upsertTaskInList(
-  previous: TaskItem[] | undefined,
-  updated: TaskItem,
-): TaskItem[] {
-  if (!Array.isArray(previous)) return [updated];
-  const index = previous.findIndex((item) => item.id === updated.id);
-  if (index === -1) return [updated, ...previous];
-  const next = previous.slice();
-  next[index] = updated;
-  return next;
-}
-
-export function selectActiveTaskStats(tasks: TaskItem[]) {
-  const active = tasks.filter(
-    (task) => task.status === "pending" || task.status === "running",
-  );
-  return {
-    activeTaskCount: active.length,
-    activeTaskProgress: active.length
-      ? Math.round(
-          (active.reduce((sum, task) => sum + task.progress, 0) /
-            active.length) *
-            100,
-        )
-      : 0,
-  };
-}
-
-export const useTasksQuery = () =>
-  useAppQuery(
-    tasksKeys.tasks,
-    () => api().tasks.list(),
-    Number.POSITIVE_INFINITY,
-  );
-
-export const useActiveTaskStats = () =>
-  useAppQuery(
-    tasksKeys.tasks,
-    () => api().tasks.list(),
-    Number.POSITIVE_INFINITY,
-    { select: selectActiveTaskStats },
-  );
-
-export function useInstallGameMutation() {
-  const setActivePage = useShellStore((state) => state.setActivePage);
-  return useAppMutation({
-    mutationFn: (params: InstallGameParams) =>
-      api().tasks.installGame({
-        ...params,
-        action: params.action ?? "install",
-        preferredSourceId: params.preferredSourceId ?? null,
-        dlcIds: params.dlcIds ?? [],
-      }),
-    onSuccess: (task, _variables, { queryClient, t }) => {
-      queryClient.setQueryData<TaskItem[]>(tasksKeys.tasks, (prev) =>
-        upsertTaskInList(prev, task),
-      );
-      showToast("success", `${t.taskQueued}: ${task.game_name}`, {
-        label: t.actionViewTasks,
-        onClick: () => setActivePage("tasks"),
-      });
-    },
-  });
-}
-
-export function useBatchInstallGamesMutation() {
-  const setActivePage = useShellStore((state) => state.setActivePage);
-  return useAppMutation({
-    mutationFn: (vars: {
-      items: BatchInstallInput[];
-      action?: "install" | "update";
-    }) =>
-      api().tasks.batchInstallGames({
-        items: vars.items,
-        action: vars.action ?? "update",
-      }),
-    onSuccess: (tasks, _variables, { queryClient, t }) => {
-      queryClient.setQueryData<TaskItem[]>(tasksKeys.tasks, (prev) =>
-        tasks.reduce<TaskItem[]>(upsertTaskInList, prev ?? []),
-      );
-      showToast("success", `${t.taskQueued} (${tasks.length})`, {
-        label: t.actionViewTasks,
-        onClick: () => setActivePage("tasks"),
-      });
-    },
-  });
-}
 
 export const useRetryTaskMutation = () =>
   useAppMutation({

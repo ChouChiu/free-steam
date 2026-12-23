@@ -2,15 +2,14 @@
   background-color: var(--mantine-color-surface-panel);
   transition:
     transform var(--motion-base) var(--motion-spring-gentle),
-    border-color var(--motion-fast) var(--motion-ease-out),
-    box-shadow var(--motion-base) var(--motion-ease-out);
+    border-color var(--motion-fast) var(--motion-ease-out);
 
   &:hover {
-    transform: translate3d(0, -2px, 0);
+    transform: translateY(-2px);
     box-shadow: var(--mantine-shadow-sm);
     border-color: light-dark(
-      var(--mantine-color-gray-4),
-      var(--mantine-color-dark-3)
+      var(--mantine-color-gray-5),
+      var(--mantine-color-dark-2)
     );
   }
 }

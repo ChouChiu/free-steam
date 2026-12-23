@@ -1,11 +1,3 @@
-import { useRestartSteamMutation } from "@features/backends/renderer";
-import { usePackagesStore } from "@features/packages/renderer";
-import {
-  DEFAULT_SETTINGS,
-  useSettingsQuery,
-  useToggleThemeMutation,
-} from "@features/settings/renderer";
-import { useActiveTaskStats } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
@@ -23,6 +15,14 @@ import {
   iconColor,
   PAGE_ICON_COLOR,
 } from "@shared/renderer/lib/utils";
+import {
+  DEFAULT_SETTINGS,
+  useActiveTaskStats,
+  useRestartSteamMutation,
+  useSettingsQuery,
+  useToggleThemeMutation,
+} from "@shared/renderer/queries";
+import { usePackagesStore } from "@shared/renderer/state";
 import type { AppPage } from "@shared/types/index.ts";
 import {
   IconFileImport,
@@ -83,7 +83,9 @@ export function Sidebar({
   const heldModifier = useModifierHold();
   const showShortcuts = !compact && heldModifier !== null;
 
-  const { activePage, setActivePage, openSpotlight } = useShellStore();
+  const activePage = useShellStore((state) => state.activePage);
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const openSpotlight = useShellStore((state) => state.openSpotlight);
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
   const openImportWizard = usePackagesStore((state) => state.openImportWizard);
   const restartSteam = useRestartSteamMutation();

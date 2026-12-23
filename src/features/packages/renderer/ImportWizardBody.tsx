@@ -1,5 +1,3 @@
-import { useHealthReportQuery } from "@features/settings/renderer";
-import { useShellStore } from "@features/shell/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
@@ -11,6 +9,8 @@ import {
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
+import { useHealthReportQuery } from "@shared/renderer/queries";
+import { useShellStore } from "@shared/renderer/state";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import type { InstallReport, PackagePreview } from "@shared/types/index.ts";
 import {
@@ -79,7 +79,7 @@ export function ImportWizardBody({
 
   return (
     <M.Stack gap="md">
-      <M.Stepper active={step} allowNextStepsSelect={false}>
+      <M.Stepper size="sm" active={step} allowNextStepsSelect={false}>
         <M.Stepper.Step label={t.pkgStepSelect} />
         <M.Stepper.Step label={t.pkgStepPreview} />
         <M.Stepper.Step label={t.pkgStepDone} />

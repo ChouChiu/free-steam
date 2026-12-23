@@ -25,7 +25,6 @@ export function PageFrame({
   icon: TablerIcon;
   color: CategoryColorName;
   title: string;
-  subtitle?: string;
   badge?: ReactNode;
   actions?: ReactNode;
   top?: ReactNode;

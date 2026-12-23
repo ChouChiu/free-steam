@@ -76,7 +76,7 @@ const SPRING_SNAPPY =
   "linear(0, 0.402 7.4%, 0.711 15.3%, 0.929 23.7%, 1.008 28.2%, 1.067 33%, 1.099 36.9%, 1.12 41%, 1.13 45.4%, 1.13 50.1%, 1.111 58.5%, 1.019 83.2%, 1.004 91.3%, 1)";
 const SPRING_GENTLE =
   "linear(0, 0.234 7.7%, 0.562 17.5%, 0.806 27.6%, 0.954 37.9%, 1.028 48.2%, 1.045 58.1%, 1.024 72.8%, 1.004 88.2%, 1)";
-const OVERLAY_PROPS = { backgroundOpacity: 0.42, blur: 4 };
+const OVERLAY_PROPS = { backgroundOpacity: 0.52 };
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 const DARK_PAGE_SURFACE = "oklch(0.172 0.012 255)";
 const DARK_PANEL_SURFACE = "oklch(0.208 0.013 255)";
@@ -237,8 +237,6 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
         },
       }),
       SegmentedControl: extendComponent(M.SegmentedControl, RADIUS_MD),
-      Tabs: extendComponent(M.Tabs, RADIUS_MD),
-      Stepper: extendComponent(M.Stepper, { size: "sm" }),
       Code: extendComponent(M.Code, { fw: 500 }),
       Kbd: extendComponent(M.Kbd, { fw: 500 }),
       Notification: extendComponent(M.Notification, {
@@ -273,7 +271,8 @@ export const cssVariablesResolver: M.CSSVariablesResolver = () => ({
   light: {
     "--mantine-color-body": LIGHT_SURFACE,
     "--mantine-color-default": LIGHT_SURFACE,
-    "--mantine-color-border": "oklch(0.91 0.007 255)",
+    "--mantine-color-border": "oklch(0.85 0.009 255)",
+    "--mantine-color-default-border": "oklch(0.85 0.009 255)",
     "--mantine-color-surface-page": LIGHT_SURFACE,
     "--mantine-color-surface-panel": LIGHT_SURFACE,
     "--mantine-color-surface-input": LIGHT_SURFACE,
@@ -281,7 +280,8 @@ export const cssVariablesResolver: M.CSSVariablesResolver = () => ({
   dark: {
     "--mantine-color-body": DARK_PAGE_SURFACE,
     "--mantine-color-default": "oklch(0.22 0.013 255)",
-    "--mantine-color-border": "oklch(0.30 0.013 255)",
+    "--mantine-color-border": "oklch(0.37 0.014 255)",
+    "--mantine-color-default-border": "oklch(0.37 0.014 255)",
     "--mantine-color-surface-page": DARK_PAGE_SURFACE,
     "--mantine-color-surface-panel": DARK_PANEL_SURFACE,
     "--mantine-color-surface-input": "oklch(0.19 0.012 255)",

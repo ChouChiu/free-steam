@@ -19,7 +19,7 @@ export function clearLuaScanCache(): void {
   luaScanCache.clear();
 }
 
-export function manifestFilenameFor(depot: DepotPayload): string {
+function manifestFilenameFor(depot: DepotPayload): string {
   return (
     depot.manifest_filename ??
     `${depot.depot_id}_${depot.manifest_id ?? "0"}.manifest`

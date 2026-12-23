@@ -16,6 +16,9 @@ import { createMainContainer } from "./container.ts";
 import { registerCoverProtocol } from "./coverProtocol.ts";
 import { createMainWindow } from "./window.ts";
 
+const MAIN_START_MS = performance.now();
+const BENCH_STARTUP = process.env.FREESTEAM_BENCH_STARTUP === "1";
+
 function mergeFeatureSwitch(switchName: string, features: string[]): void {
   const existing = (app.commandLine.getSwitchValue(switchName) || "")
     .split(",")
@@ -28,17 +31,26 @@ function mergeFeatureSwitch(switchName: string, features: string[]): void {
 }
 
 function configureChromiumFlags(): void {
-  mergeFeatureSwitch("enable-features", chromiumFlags.enabledFeatures);
+  const isLinux = process.platform === "linux";
+  mergeFeatureSwitch("enable-features", [
+    ...chromiumFlags.enabledFeatures,
+    ...(isLinux ? chromiumFlags.linuxEnabledFeatures : []),
+  ]);
   mergeFeatureSwitch("disable-features", [
     ...chromiumFlags.disabledFeatures,
-    ...(process.platform === "linux"
-      ? chromiumFlags.linuxDisabledFeatures
-      : []),
+    ...(isLinux ? chromiumFlags.linuxDisabledFeatures : []),
   ]);
-  for (const switchName of chromiumFlags.switches) {
+  for (const switchName of [
+    ...chromiumFlags.switches,
+    ...(isLinux ? chromiumFlags.linuxSwitches : []),
+  ]) {
     app.commandLine.appendSwitch(switchName);
   }
-  for (const [key, value] of Object.entries(chromiumFlags.valueSwitches)) {
+  const valueSwitches = {
+    ...chromiumFlags.valueSwitches,
+    ...(isLinux ? chromiumFlags.linuxValueSwitches : {}),
+  };
+  for (const [key, value] of Object.entries(valueSwitches)) {
     app.commandLine.appendSwitch(key, value);
   }
   app.commandLine.appendSwitch("js-flags", chromiumFlags.jsFlags);
@@ -79,10 +91,12 @@ function sendToRenderer(channel: string, payload?: unknown): void {
 
 void app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
+  const appReadyMs = performance.now() - MAIN_START_MS;
   Menu.setApplicationMenu(null);
 
   const container = createMainContainer(sendToRenderer);
   let unsubscribeAccent: (() => void) | null = null;
+  let warmedUp = false;
 
   disposeApplication = () => {
     unsubscribeAccent?.();
@@ -108,6 +122,18 @@ void app.whenReady().then(() => {
     createMainWindow({
       darkTheme: container.configRef().dark_theme !== false,
       onReadyToShow: () => {
+        if (BENCH_STARTUP && !warmedUp) {
+          const readyToShowMs = performance.now() - MAIN_START_MS;
+          console.log(
+            `[bench:startup] ${JSON.stringify({ appReadyMs: +appReadyMs.toFixed(1), readyToShowMs: +readyToShowMs.toFixed(1) })}`,
+          );
+        }
+        if (!warmedUp) {
+          warmedUp = true;
+          void container.http
+            .warmup(container.configRef().proxy_url)
+            .catch(() => undefined);
+        }
         unsubscribeAccent ??= subscribeSystemAccentColor((hex) =>
           sendToRenderer(IPC_CHANNELS.events.accentColorChanged, hex),
         );

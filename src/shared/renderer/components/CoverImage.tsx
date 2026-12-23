@@ -42,7 +42,10 @@ function CoverImageInner({
   }
 
   return (
-    <M.Box className={classes.coverBox} style={cssVars}>
+    <M.Box
+      className={`${classes.coverBox} ${loaded ? "" : classes.coverLoading}`}
+      style={cssVars}
+    >
       <M.Image
         src={currentSrc}
         alt={alt}
@@ -164,7 +167,12 @@ export function GameCoverCard({
 
 export function CoverCardSkeletonGrid({ count = 8 }: { count?: number }) {
   return (
-    <M.SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 4 }} spacing="sm" pb="md">
+    <M.SimpleGrid
+      cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
+      spacing="sm"
+      pb="md"
+      aria-hidden="true"
+    >
       {Array.from({ length: count }, (_, index) => index).map((index) => (
         <M.Card key={`sk-${index}`} p="sm">
           <M.Card.Section>

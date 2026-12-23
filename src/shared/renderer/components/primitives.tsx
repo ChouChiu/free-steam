@@ -97,9 +97,10 @@ export function CategoryIcon({
 export function SmoothScrollArea(props: M.ScrollAreaProps) {
   return (
     <M.ScrollArea
-      type="scroll"
-      scrollbarSize={6}
-      scrollHideDelay={400}
+      type="auto"
+      scrollbars="y"
+      scrollbarSize={10}
+      offsetScrollbars="y"
       {...props}
     />
   );

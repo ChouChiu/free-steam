@@ -1,6 +1,17 @@
-import { useInspectorStore } from "@features/inspector/renderer";
+import { BackendsPage } from "@features/backends/renderer";
+import { DiscoverPage } from "@features/discover/renderer";
+import { GameInspectorAside } from "@features/inspector/renderer";
 import { LibraryPage } from "@features/library/renderer";
 import { PackagesHost } from "@features/packages/renderer";
+import { SettingsPage } from "@features/settings/renderer";
+import {
+  HealthBanner,
+  NAV_ITEMS,
+  Sidebar,
+  StatusFooter,
+} from "@features/shell/renderer";
+import { SourcesPage } from "@features/sources/renderer";
+import { TasksPage } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
 import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import {
@@ -12,55 +23,34 @@ import {
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
-import { type ComponentType, lazy, Suspense, useCallback, useRef } from "react";
-import { NAV_ITEMS, useShellStore } from ".";
+import { useInspectorStore, useShellStore } from "@shared/renderer/state";
+import type { AppPage } from "@shared/types/index.ts";
+import { lazy, type RefObject, Suspense, useCallback, useRef } from "react";
 import classes from "./AppShellLayout.module.css";
-import { HealthBanner } from "./HealthBanner";
-import { Sidebar } from "./Sidebar";
-import { StatusFooter } from "./StatusFooter";
 
-function lazyNamed<K extends string, Props>(
-  loader: () => Promise<Record<K, ComponentType<Props>>>,
-  exportName: K,
+const GlobalSpotlight = lazy(() =>
+  import("./GlobalSpotlight").then((mod) => ({ default: mod.GlobalSpotlight })),
+);
+
+function renderActivePage(
+  activePage: AppPage,
+  librarySearchRef: RefObject<HTMLInputElement | null>,
+  discoverSearchRef: RefObject<HTMLInputElement | null>,
 ) {
-  return lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
-}
-
-const GlobalSpotlight = lazyNamed(
-  () => import("./GlobalSpotlight"),
-  "GlobalSpotlight",
-);
-const GameInspectorAside = lazyNamed(
-  () => import("@features/inspector/renderer/GameInspectorAside"),
-  "GameInspectorAside",
-);
-const DiscoverPage = lazyNamed(
-  () => import("@features/discover/renderer/DiscoverPage"),
-  "DiscoverPage",
-);
-const TasksPage = lazyNamed(
-  () => import("@features/tasks/renderer/TasksPage"),
-  "TasksPage",
-);
-const SourcesPage = lazyNamed(
-  () => import("@features/sources/renderer/SourcesPage"),
-  "SourcesPage",
-);
-const BackendsPage = lazyNamed(
-  () => import("@features/backends/renderer/BackendsPage"),
-  "BackendsPage",
-);
-const SettingsPage = lazyNamed(
-  () => import("@features/settings/renderer/SettingsPage"),
-  "SettingsPage",
-);
-
-function PageLoadingFallback() {
-  return (
-    <M.Center h="100%">
-      <M.Loader size="sm" />
-    </M.Center>
-  );
+  switch (activePage) {
+    case "library":
+      return <LibraryPage searchInputRef={librarySearchRef} />;
+    case "discover":
+      return <DiscoverPage searchInputRef={discoverSearchRef} />;
+    case "tasks":
+      return <TasksPage />;
+    case "sources":
+      return <SourcesPage />;
+    case "backends":
+      return <BackendsPage />;
+    case "settings":
+      return <SettingsPage />;
+  }
 }
 
 export function AppShellLayout() {
@@ -68,16 +58,17 @@ export function AppShellLayout() {
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
   const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
 
-  const {
-    activePage,
-    mobileNavOpened,
-    spotlightMounted,
-    setActivePage,
-    toggleMobileNav,
-    setMobileNavOpened,
-    openSpotlight,
-  } = useShellStore();
-  const { inspectorOpen, selectedAppId, closeInspector } = useInspectorStore();
+  const activePage = useShellStore((state) => state.activePage);
+  const mobileNavOpened = useShellStore((state) => state.mobileNavOpened);
+  const spotlightMounted = useShellStore((state) => state.spotlightMounted);
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const toggleMobileNav = useShellStore((state) => state.toggleMobileNav);
+  const setMobileNavOpened = useShellStore((state) => state.setMobileNavOpened);
+  const openSpotlight = useShellStore((state) => state.openSpotlight);
+
+  const inspectorOpen = useInspectorStore((state) => state.inspectorOpen);
+  const selectedAppId = useInspectorStore((state) => state.selectedAppId);
+  const closeInspector = useInspectorStore((state) => state.closeInspector);
   const refreshAll = useRefreshAll();
 
   const librarySearchRef = useRef<HTMLInputElement | null>(null);
@@ -113,21 +104,6 @@ export function AppShellLayout() {
     inspectorOpen &&
     selectedAppId !== null &&
     (activePage === "library" || activePage === "discover");
-
-  const pageContent = {
-    library: <LibraryPage searchInputRef={librarySearchRef} />,
-    discover: <DiscoverPage searchInputRef={discoverSearchRef} />,
-    tasks: <TasksPage />,
-    sources: <SourcesPage />,
-    backends: <BackendsPage />,
-    settings: <SettingsPage />,
-  };
-
-  const inspectorNode = (
-    <Suspense fallback={<PageLoadingFallback />}>
-      <GameInspectorAside />
-    </Suspense>
-  );
 
   return (
     <>
@@ -202,9 +178,11 @@ export function AppShellLayout() {
                 resetKeys={[activePage]}
               >
                 <div key={activePage} className={classes.pageTransition}>
-                  <Suspense fallback={<PageLoadingFallback />}>
-                    {pageContent[activePage]}
-                  </Suspense>
+                  {renderActivePage(
+                    activePage,
+                    librarySearchRef,
+                    discoverSearchRef,
+                  )}
                 </div>
               </ErrorBoundary>
             </div>
@@ -216,7 +194,7 @@ export function AppShellLayout() {
           className={classes.shellSurface}
           visibleFrom="sm"
         >
-          {!useInspectorDrawer && showInspector && inspectorNode}
+          {!useInspectorDrawer && showInspector && <GameInspectorAside />}
         </M.AppShell.Aside>
 
         <M.AppShell.Footer
@@ -236,7 +214,7 @@ export function AppShellLayout() {
         padding={0}
         aria-label={t.ariaGameInspector}
       >
-        {useInspectorDrawer && showInspector && inspectorNode}
+        {useInspectorDrawer && showInspector && <GameInspectorAside />}
       </M.Drawer>
     </>
   );

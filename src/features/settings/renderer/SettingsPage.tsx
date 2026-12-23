@@ -1,7 +1,5 @@
+import "@mantine/core/styles/ColorSwatch.css";
 import "@mantine/core/styles/PasswordInput.css";
-import { useSteamEnvQuery } from "@features/backends/renderer";
-import { useLibraryCount } from "@features/library/renderer";
-import { useShellStore } from "@features/shell/renderer";
 import * as M from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useMediaQuery } from "@mantine/hooks";
@@ -16,6 +14,8 @@ import {
   openExternalLink,
   useSystemAccentStore,
 } from "@shared/renderer/lib/utils";
+import { useLibraryCount, useSteamEnvQuery } from "@shared/renderer/queries";
+import { useShellStore } from "@shared/renderer/state";
 import {
   IconCheck,
   IconExternalLink,

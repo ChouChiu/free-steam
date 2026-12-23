@@ -1,5 +1,4 @@
 import type { I18nKey } from "@shared/renderer/i18n";
-import { withViewTransition } from "@shared/renderer/lib/utils";
 import type { AppPage } from "@shared/types/index.ts";
 import {
   IconBooks,
@@ -9,9 +8,11 @@ import {
   IconSettings,
   IconWorld,
 } from "@tabler/icons-react";
-import { create } from "zustand";
 
-export { AppShellLayout } from "./AppShellLayout";
+export { useShellStore } from "@shared/renderer/state";
+export { HealthBanner } from "./HealthBanner";
+export { Sidebar } from "./Sidebar";
+export { StatusFooter } from "./StatusFooter";
 export { useDesktopEvents } from "./useDesktopEvents";
 
 export interface NavItem {
@@ -44,29 +45,3 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortcut: "6",
   },
 ];
-
-export const useShellStore = create<{
-  activePage: AppPage;
-  mobileNavOpened: boolean;
-  spotlightMounted: boolean;
-  spotlightOpenSeq: number;
-  setActivePage: (page: AppPage) => void;
-  toggleMobileNav: () => void;
-  setMobileNavOpened: (opened: boolean) => void;
-  openSpotlight: () => void;
-}>((set) => ({
-  activePage: "library",
-  mobileNavOpened: false,
-  spotlightMounted: false,
-  spotlightOpenSeq: 0,
-  setActivePage: (activePage) =>
-    withViewTransition(() => set({ activePage, mobileNavOpened: false })),
-  toggleMobileNav: () =>
-    set((state) => ({ mobileNavOpened: !state.mobileNavOpened })),
-  setMobileNavOpened: (mobileNavOpened) => set({ mobileNavOpened }),
-  openSpotlight: () =>
-    set((state) => ({
-      spotlightMounted: true,
-      spotlightOpenSeq: state.spotlightOpenSeq + 1,
-    })),
-}));

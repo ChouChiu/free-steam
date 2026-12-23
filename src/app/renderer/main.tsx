@@ -2,9 +2,9 @@ import "./mantineStyles";
 import "@mantine/notifications/styles.css";
 import "./global.css";
 
-import { AppShellLayout } from "@features/shell/renderer";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { AppShellLayout } from "./AppShellLayout";
 import { AppProviders } from "./providers";
 
 const app = (

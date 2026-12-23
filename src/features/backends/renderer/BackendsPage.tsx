@@ -1,32 +1,24 @@
+import * as M from "@mantine/core";
+import {
+  ActionButton,
+  EmptyState,
+  PageFrame,
+  SearchInput,
+} from "@shared/renderer/components/ui";
+import { useI18n } from "@shared/renderer/i18n";
 import {
   DEFAULT_SETTINGS,
   useHealthReportQuery,
   useSettingsQuery,
-} from "@features/settings/renderer";
-import { useShellStore } from "@features/shell/renderer";
-import * as M from "@mantine/core";
-import {
-  ActionButton,
-  AppIcon,
-  BRIGHT_TEXT,
-  CategoryIcon,
-  CopyActionIcon,
-  EmptyState,
-  PageFrame,
-  Row,
-  SearchInput,
-  StatusBadge,
-} from "@shared/renderer/components/ui";
-import { useI18n } from "@shared/renderer/i18n";
+} from "@shared/renderer/queries";
+import { useShellStore } from "@shared/renderer/state";
 import type { BackendId } from "@shared/types/index.ts";
 import {
-  IconCheck,
   IconCloudDownload,
   IconPower,
   IconRefresh,
   IconServer,
   IconServerOff,
-  IconSettings,
 } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -41,6 +33,7 @@ import {
   useSteamEnvQuery,
 } from ".";
 import { BackendCard } from "./BackendCard";
+import { SteamEnvBanner } from "./SteamEnvBanner";
 
 export function BackendsPage() {
   const t = useI18n();
@@ -48,7 +41,8 @@ export function BackendsPage() {
   const { data: steamEnv = null } = useSteamEnvQuery();
   const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
   const { data: health = null } = useHealthReportQuery();
-  const { updates, checkingAll } = useBackendsStore();
+  const updates = useBackendsStore((state) => state.updates);
+  const checkingAll = useBackendsStore((state) => state.checkingAll);
   const setActivePage = useShellStore((state) => state.setActivePage);
 
   const activateBackend = useActivateBackendMutation();
@@ -84,14 +78,6 @@ export function BackendsPage() {
     () => backends.filter((backend) => backend.ready).length,
     [backends],
   );
-
-  const detectedComponents = [
-    { label: "SLSsteam.so", present: Boolean(steamEnv?.slssteam_so) },
-    { label: "wrapper", present: Boolean(steamEnv?.slssteam_wrapper) },
-    { label: "Lumen", present: Boolean(steamEnv?.lumen_dir) },
-    { label: "CloudRedirect", present: Boolean(steamEnv?.cloudredirect_dir) },
-    { label: "Millennium", present: Boolean(steamEnv?.millennium_plugins_dir) },
-  ].sort((a, b) => Number(b.present) - Number(a.present));
 
   const { mutate: activateMutate } = activateBackend;
   const { mutate: checkUpdateMutate } = checkUpdate;
@@ -148,79 +134,11 @@ export function BackendsPage() {
       }
       top={
         <>
-          <M.Paper withBorder p="md">
-            <M.Group justify="space-between" align="center" gap="sm">
-              <Row gap="sm" miw={0} flex="1 1 240px">
-                <CategoryIcon
-                  icon={IconServer}
-                  color={health?.steam_detected ? "teal" : "orange"}
-                  size={34}
-                  iconSize={18}
-                />
-                <M.Stack gap={2} miw={0}>
-                  <M.Group gap="xs">
-                    <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
-                      {t.backendsSteamRoot}
-                    </M.Text>
-                    <StatusBadge
-                      variant="dot"
-                      color={health?.steam_running ? "teal" : "gray"}
-                    >
-                      {health?.steam_running ? t.steamRunning : t.steamStopped}
-                    </StatusBadge>
-                    {steamEnv?.is_flatpak && (
-                      <StatusBadge color="brand">
-                        {t.backendsFlatpak}
-                      </StatusBadge>
-                    )}
-                  </M.Group>
-                  <Row gap={6}>
-                    <M.Text
-                      size="xs"
-                      ff="monospace"
-                      lineClamp={1}
-                      className="selectable"
-                    >
-                      {steamEnv?.root_dir || t.backendsNotDetected}
-                    </M.Text>
-                    {steamEnv?.root_dir ? (
-                      <CopyActionIcon
-                        value={steamEnv.root_dir}
-                        label={t.backendsCopyPath}
-                        copiedLabel={t.backendsPathCopied}
-                      />
-                    ) : (
-                      <ActionButton
-                        secondary
-                        size="compact-xs"
-                        icon={IconSettings}
-                        iconSize={12}
-                        onClick={() => setActivePage("settings")}
-                      >
-                        {t.backendsConfigurePath}
-                      </ActionButton>
-                    )}
-                  </Row>
-                </M.Stack>
-              </Row>
-              <M.Group gap={6} aria-label={t.backendsDetectedComponents}>
-                {detectedComponents.map((component) => (
-                  <StatusBadge
-                    key={component.label}
-                    variant={component.present ? "outline" : "dot"}
-                    color={component.present ? "teal" : "gray"}
-                    leftSection={
-                      component.present && (
-                        <AppIcon icon={IconCheck} size={10} />
-                      )
-                    }
-                  >
-                    {component.label}
-                  </StatusBadge>
-                ))}
-              </M.Group>
-            </M.Group>
-          </M.Paper>
+          <SteamEnvBanner
+            steamEnv={steamEnv}
+            health={health}
+            onOpenSettings={() => setActivePage("settings")}
+          />
 
           <M.Group justify="space-between" gap="xs">
             <M.SegmentedControl

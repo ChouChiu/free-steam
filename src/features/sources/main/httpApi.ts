@@ -72,7 +72,7 @@ export function resolveSourceProbeUrl(
   return rewriteGithubUrl(probeUrl, config.github_mirror);
 }
 
-export async function pingHead(
+async function pingHead(
   http: HttpClientPool,
   sourceId: string,
   url: string,

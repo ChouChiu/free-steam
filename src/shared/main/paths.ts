@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 
-export function getProjectPaths() {
+function getProjectPaths() {
   const h = os.homedir();
   const j = path.join;
   if (process.platform === "win32") {

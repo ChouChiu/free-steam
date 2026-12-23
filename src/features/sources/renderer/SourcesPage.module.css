@@ -2,8 +2,7 @@
   background-color: var(--mantine-color-surface-panel);
   transition:
     opacity var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    box-shadow var(--motion-base) var(--motion-ease-out);
+    border-color var(--motion-fast) ease;
 
   &:hover:not(.dimmed) {
     border-color: light-dark(

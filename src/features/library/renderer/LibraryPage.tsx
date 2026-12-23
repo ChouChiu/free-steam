@@ -1,35 +1,20 @@
-import { usePrefetchGameDetail } from "@features/discover/renderer";
-import { useInspectorStore } from "@features/inspector/renderer";
-import { usePackagesStore } from "@features/packages/renderer";
-import { useShellStore } from "@features/shell/renderer";
+import * as M from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { ActionButton, PageFrame, Row } from "@shared/renderer/components/ui";
+import { useI18n } from "@shared/renderer/i18n";
 import {
   useBatchInstallGamesMutation,
   useInstallGameMutation,
-} from "@features/tasks/renderer";
-import * as M from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+  usePrefetchGameDetail,
+} from "@shared/renderer/queries";
 import {
-  ActionButton,
-  CoverCardSkeletonGrid,
-  EmptyState,
-  PageFrame,
-  Row,
-  Split,
-  VirtualList,
-} from "@shared/renderer/components/ui";
-import { useI18n } from "@shared/renderer/i18n";
+  useInspectorStore,
+  usePackagesStore,
+  useShellStore,
+} from "@shared/renderer/state";
 import type { LibraryItem } from "@shared/types/index.ts";
+import { IconBooks, IconChecklist } from "@tabler/icons-react";
 import {
-  IconBooks,
-  IconChecklist,
-  IconCompass,
-  IconFileImport,
-  IconPackageOff,
-  IconRotate2,
-  IconSearch,
-} from "@tabler/icons-react";
-import {
-  type CSSProperties,
   type RefObject,
   useCallback,
   useDeferredValue,
@@ -44,9 +29,9 @@ import {
   useLibraryQuery,
   useLibraryStore,
 } from ".";
-import { GameCard, GameRow, type LibraryItemProps } from "./GameItems";
+import type { LibraryItemProps } from "./GameItems";
+import { LibraryContent } from "./LibraryContent";
 import { BatchActionBar, LibraryToolbar } from "./LibraryControls";
-import classes from "./LibraryPage.module.css";
 import {
   useLibraryKeyboardNav,
   useVirtualizedGridLayout,
@@ -66,12 +51,20 @@ export function LibraryPage({
   const batchInstall = useBatchInstallGamesMutation();
   const batchUninstall = useBatchUninstallGamesMutation();
 
-  const { inspectorOpen, selectedAppId, selectGame } = useInspectorStore();
+  const inspectorOpen = useInspectorStore((state) => state.inspectorOpen);
+  const selectedAppId = useInspectorStore((state) => state.selectedAppId);
+  const selectGame = useInspectorStore((state) => state.selectGame);
   const prefetchDetail = usePrefetchGameDetail();
   const setActivePage = useShellStore((state) => state.setActivePage);
-  const { openImportWizard, openExportWizard } = usePackagesStore();
-  const { viewMode, setViewMode, sortBy, setSortBy, filterBy, setFilterBy } =
-    useLibraryStore();
+  const openImportWizard = usePackagesStore((state) => state.openImportWizard);
+  const openExportWizard = usePackagesStore((state) => state.openExportWizard);
+
+  const viewMode = useLibraryStore((state) => state.viewMode);
+  const setViewMode = useLibraryStore((state) => state.setViewMode);
+  const sortBy = useLibraryStore((state) => state.sortBy);
+  const setSortBy = useLibraryStore((state) => state.setSortBy);
+  const filterBy = useLibraryStore((state) => state.filterBy);
+  const setFilterBy = useLibraryStore((state) => state.setFilterBy);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState("");
@@ -206,125 +199,26 @@ export function LibraryPage({
         />
       }
     >
-      {isLoading && !library.length ? (
-        viewMode === "grid" ? (
-          <CoverCardSkeletonGrid count={8} />
-        ) : (
-          <M.Stack gap="xs" pb="md" aria-hidden="true">
-            {[0, 1, 2, 3, 4, 5].map((index) => (
-              <M.Paper key={index} withBorder p="xs">
-                <Split gap="sm">
-                  <Row gap="sm" flex={1}>
-                    <M.Skeleton h={40} w={86} radius={4} />
-                    <M.Stack gap={6} flex={1}>
-                      <M.Skeleton h={14} w="45%" />
-                      <M.Skeleton h={10} w="25%" />
-                    </M.Stack>
-                  </Row>
-                  <M.Skeleton h={18} w={96} />
-                </Split>
-              </M.Paper>
-            ))}
-          </M.Stack>
-        )
-      ) : !library.length ? (
-        <EmptyState
-          icon={IconPackageOff}
-          color="blue"
-          title={t.libEmptyTitle}
-          description={t.libEmptyDesc}
-          actions={
-            <>
-              <ActionButton
-                icon={IconCompass}
-                onClick={() => setActivePage("discover")}
-              >
-                {t.libGoDiscover}
-              </ActionButton>
-              <ActionButton
-                secondary
-                icon={IconFileImport}
-                onClick={() => openImportWizard()}
-              >
-                {t.actionImport}
-              </ActionButton>
-            </>
-          }
-        />
-      ) : !visibleGames.length ? (
-        <EmptyState
-          icon={IconSearch}
-          color="blue"
-          title={t.libNoMatch}
-          actions={
-            (query.trim() || filterBy !== "all") && (
-              <ActionButton
-                secondary
-                icon={IconRotate2}
-                onClick={() => {
-                  setQuery("");
-                  setFilterBy("all");
-                }}
-              >
-                {t.libResetFilters}
-              </ActionButton>
-            )
-          }
-        />
-      ) : viewMode === "grid" ? (
-        !shouldVirtualize ? (
-          <M.SimpleGrid
-            cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-            spacing="sm"
-            px={2}
-            pt={6}
-            pb={batchMode ? 88 : "md"}
-          >
-            {visibleGames.map((item) => (
-              <GameCard key={item.app_id} {...buildItemProps(item)} />
-            ))}
-          </M.SimpleGrid>
-        ) : (
-          <VirtualList
-            key={`g-${columns}-${estimatedRowHeight}`}
-            items={rows}
-            scrollRef={scrollRef}
-            estimateSize={estimatedRowHeight}
-            overscan={2}
-            paddingStart={6}
-            paddingEnd={batchMode ? 88 : 24}
-            mb="var(--mantine-spacing-lg)"
-            rowPaddingInline="2px"
-            rowPaddingBottom="var(--mantine-spacing-sm)"
-            getKey={(_, rowIndex) => rowIndex}
-            renderItem={(rowItems) => (
-              <div
-                className={classes.virtualGridRow}
-                style={{ "--lib-cols": columns } as CSSProperties}
-              >
-                {rowItems.map((item) => (
-                  <GameCard key={item.app_id} {...buildItemProps(item)} />
-                ))}
-              </div>
-            )}
-          />
-        )
-      ) : (
-        <VirtualList
-          items={visibleGames}
-          scrollRef={scrollRef}
-          estimateSize={74}
-          overscan={2}
-          paddingStart={6}
-          paddingEnd={batchMode ? 88 : 24}
-          measure
-          mb="var(--mantine-spacing-lg)"
-          rowPaddingInline="2px"
-          rowPaddingBottom="var(--mantine-spacing-sm)"
-          getKey={(item) => item.app_id}
-          renderItem={(item) => <GameRow {...buildItemProps(item)} />}
-        />
-      )}
+      <LibraryContent
+        isLoading={isLoading}
+        hasLibrary={library.length > 0}
+        visibleGames={visibleGames}
+        viewMode={viewMode}
+        batchMode={batchMode}
+        hasActiveFilters={Boolean(query.trim() || filterBy !== "all")}
+        shouldVirtualize={shouldVirtualize}
+        columns={columns}
+        rows={rows}
+        estimatedRowHeight={estimatedRowHeight}
+        scrollRef={scrollRef}
+        buildItemProps={buildItemProps}
+        onGoDiscover={() => setActivePage("discover")}
+        onOpenImport={() => openImportWizard()}
+        onResetFilters={() => {
+          setQuery("");
+          setFilterBy("all");
+        }}
+      />
     </PageFrame>
   );
 }

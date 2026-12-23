@@ -1,45 +1,32 @@
 import "@mantine/core/styles/Tabs.css";
-import { useInspectorStore } from "@features/inspector/renderer";
-import { useLibraryQuery } from "@features/library/renderer";
-import { useInstallGameMutation } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
   AppIcon,
   CoverCardSkeletonGrid,
   EmptyState,
-  GameCoverCard,
   IconButton,
   PageFrame,
-  Row,
-  SearchInput,
   Split,
-  StatusBadge,
 } from "@shared/renderer/components/ui";
 import { type I18nKey, useI18n, useLang } from "@shared/renderer/i18n";
 import type { CategoryColorName } from "@shared/renderer/lib/utils";
+import {
+  useInstallGameMutation,
+  useLibraryQuery,
+} from "@shared/renderer/queries";
+import { useInspectorStore } from "@shared/renderer/state";
 import { parseSmartQuery, steamHeaderUrl } from "@shared/steam/smartQuery.ts";
-import type {
-  FeaturedGameItem,
-  StoreGameSummary,
-} from "@shared/types/index.ts";
 import {
   IconAlertCircle,
-  IconBolt,
   IconCompass,
-  IconDownload,
-  IconEye,
   IconFlame,
-  IconHistory,
   IconPercentage,
   IconRefresh,
-  IconSearch,
   IconSparkles,
-  IconTrash,
   IconTrendingUp,
 } from "@tabler/icons-react";
 import { type RefObject, useMemo, useState } from "react";
-import { formatSteamPrice } from "../shared/formatPrice";
 import {
   useAddSearchHistoryMutation,
   useClearSearchHistoryMutation,
@@ -48,7 +35,11 @@ import {
   useSearchHistoryQuery,
   useStoreSearchQuery,
 } from ".";
-import classes from "./DiscoverPage.module.css";
+import {
+  DirectAppIdAlert,
+  DiscoverGameGrid,
+  DiscoverSearchBar,
+} from "./DiscoverGameGrid";
 
 type FeaturedTab = "top_sellers" | "new_releases" | "specials" | "coming_soon";
 
@@ -84,16 +75,6 @@ const FEATURED_TABS: ReadonlyArray<{
   },
 ];
 
-const DIRECT_SOURCE_LABEL_KEYS: Record<
-  "id" | "steam-url" | "steam-uri" | "steamdb",
-  I18nKey
-> = {
-  id: "discDirectSourceId",
-  "steam-url": "discDirectSourceUrl",
-  "steam-uri": "discDirectSourceUri",
-  steamdb: "discDirectSourceDb",
-};
-
 export function DiscoverPage({
   searchInputRef,
 }: {
@@ -104,7 +85,8 @@ export function DiscoverPage({
   const { data: library = [] } = useLibraryQuery();
   const { data: searchHistory = [] } = useSearchHistoryQuery();
   const featuredQuery = useFeaturedFeedQuery(lang);
-  const { selectedAppId, selectGame } = useInspectorStore();
+  const selectedAppId = useInspectorStore((state) => state.selectedAppId);
+  const selectGame = useInspectorStore((state) => state.selectGame);
   const prefetchDetail = usePrefetchGameDetail();
   const installGame = useInstallGameMutation();
   const addSearchHistory = useAddSearchHistoryMutation();
@@ -143,75 +125,6 @@ export function DiscoverPage({
     addSearchHistory.mutate(parsed.keyword);
   };
 
-  const renderGameGrid = (
-    items: (StoreGameSummary & Partial<FeaturedGameItem>)[],
-    gridKey?: string,
-  ) => (
-    <M.SimpleGrid
-      key={gridKey}
-      cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-      spacing="sm"
-      px={2}
-      pt={6}
-      pb="md"
-      miw={0}
-    >
-      {items.map((item) => {
-        const isInstalled = installedIds.has(item.app_id);
-        const formattedPrice = formatSteamPrice(
-          item.final_price,
-          item.currency,
-          t.discFree,
-        );
-        return (
-          <div key={item.app_id} className={classes.gridItem}>
-            <GameCoverCard
-              appId={item.app_id}
-              name={item.name}
-              headerUrl={item.header_url}
-              selected={item.app_id === selectedAppId}
-              onClick={() => selectGame(item.app_id, item)}
-              onHover={() => prefetchDetail(item.app_id)}
-              topRight={
-                item.discount_percent && item.discount_percent > 0 ? (
-                  <StatusBadge variant="filled" color="teal">
-                    -{item.discount_percent}%
-                  </StatusBadge>
-                ) : undefined
-              }
-              quickActions={
-                !isInstalled ? (
-                  <IconButton
-                    size="sm"
-                    icon={IconDownload}
-                    iconSize={14}
-                    label={`${t.discDirectInstallBtn}: ${item.name}`}
-                    tooltip={t.discDirectInstallBtn}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      installGame.mutate({
-                        appId: item.app_id,
-                        gameName: item.name,
-                        action: "install",
-                      });
-                    }}
-                  />
-                ) : undefined
-              }
-              metaRight={
-                isInstalled ? (
-                  <StatusBadge color="teal">{t.badgeInstalled}</StatusBadge>
-                ) : formattedPrice ? (
-                  <StatusBadge variant="default">{formattedPrice}</StatusBadge>
-                ) : undefined
-              }
-            />
-          </div>
-        );
-      })}
-    </M.SimpleGrid>
-  );
-
   const isSearching = submittedQuery.length > 0;
   const searchResults = searchQuery.data ?? [];
   const featuredItems = featuredQuery.data?.[activeTab] ?? [];
@@ -244,116 +157,42 @@ export function DiscoverPage({
       }
       top={
         <>
-          <M.Stack gap="xs">
-            <M.Group gap="xs" wrap="wrap">
-              <SearchInput
-                inputRef={searchInputRef}
-                value={queryInput}
-                onChange={(value) => {
-                  setQueryInput(value);
-                  if (!value.trim()) setSubmittedQuery("");
-                }}
-                onClear={() => setSubmittedQuery("")}
-                onKeyDown={(event) =>
-                  event.key === "Enter" && submitSearch(queryInput)
-                }
-                placeholder={t.discSearchPlaceholder}
-                aria-label={t.discSearchPlaceholder}
-                className={classes.searchField}
-              />
-              <ActionButton
-                size="sm"
-                className={classes.noShrink}
-                icon={IconSearch}
-                loading={searchQuery.isFetching}
-                onClick={() => submitSearch(queryInput)}
-              >
-                {t.discSearchBtn}
-              </ActionButton>
-            </M.Group>
-
-            {searchHistory.length > 0 && !isSearching && (
-              <M.Group gap={6} align="center">
-                <Row gap={4}>
-                  <AppIcon icon={IconHistory} size={13} />
-                  <M.Text size="xs">{t.discRecentSearches}</M.Text>
-                </Row>
-                {searchHistory.map((term) => (
-                  <ActionButton
-                    secondary
-                    key={term}
-                    size="compact-xs"
-                    onClick={() => submitSearch(term)}
-                  >
-                    {term}
-                  </ActionButton>
-                ))}
-                <ActionButton
-                  secondary
-                  size="compact-xs"
-                  icon={IconTrash}
-                  iconSize={11}
-                  onClick={() => clearSearchHistory.mutate()}
-                >
-                  {t.discClearHistory}
-                </ActionButton>
-              </M.Group>
-            )}
-          </M.Stack>
+          <DiscoverSearchBar
+            searchInputRef={searchInputRef}
+            queryInput={queryInput}
+            isSearching={isSearching}
+            isFetching={searchQuery.isFetching}
+            searchHistory={searchHistory}
+            onQueryChange={(value) => {
+              setQueryInput(value);
+              if (!value.trim()) setSubmittedQuery("");
+            }}
+            onClear={() => setSubmittedQuery("")}
+            onSubmit={submitSearch}
+            onClearHistory={() => clearSearchHistory.mutate()}
+          />
 
           {smartQuery.kind === "appid" && (
-            <M.Alert
-              role="status"
-              aria-live="polite"
-              variant="outline"
-              color="brand"
-              icon={<AppIcon icon={IconBolt} size={18} />}
-              title={`${t.discDirectDetected}: ${smartQuery.appId}`}
-            >
-              <M.Group justify="space-between" align="center" gap="xs">
-                <M.Group gap="xs">
-                  <StatusBadge size="sm" color="brand">
-                    {t[DIRECT_SOURCE_LABEL_KEYS[smartQuery.source]]}
-                  </StatusBadge>
-                  {installedIds.has(smartQuery.appId) && (
-                    <StatusBadge size="sm" color="teal">
-                      {t.badgeInstalled}
-                    </StatusBadge>
-                  )}
-                </M.Group>
-                <Row>
-                  <ActionButton
-                    secondary
-                    size="xs"
-                    icon={IconEye}
-                    iconSize={14}
-                    onClick={() => inspectByAppId(smartQuery.appId)}
-                  >
-                    {t.discInspectBtn}
-                  </ActionButton>
-                  <ActionButton
-                    size="xs"
-                    icon={IconDownload}
-                    iconSize={14}
-                    loading={installGame.isPending}
-                    onClick={() =>
-                      installGame.mutate({
-                        appId: smartQuery.appId,
-                        gameName: `App ${smartQuery.appId}`,
-                        action: "install",
-                      })
-                    }
-                  >
-                    {t.discDirectInstallBtn}
-                  </ActionButton>
-                </Row>
-              </M.Group>
-            </M.Alert>
+            <DirectAppIdAlert
+              appId={smartQuery.appId}
+              source={smartQuery.source}
+              installed={installedIds.has(smartQuery.appId)}
+              installing={installGame.isPending}
+              onInspect={() => inspectByAppId(smartQuery.appId)}
+              onInstall={() =>
+                installGame.mutate({
+                  appId: smartQuery.appId,
+                  gameName: `App ${smartQuery.appId}`,
+                  action: "install",
+                })
+              }
+            />
           )}
 
           {!isSearching && (
             <M.Tabs
               color="brand"
+              radius="md"
               value={activeTab}
               onChange={(value) =>
                 setActiveTab((value as FeaturedTab) ?? "top_sellers")
@@ -415,7 +254,21 @@ export function DiscoverPage({
             description={t.discEmptyDesc}
           />
         ) : (
-          renderGameGrid(featuredItems, activeTab)
+          <DiscoverGameGrid
+            key={activeTab}
+            items={featuredItems}
+            installedIds={installedIds}
+            selectedAppId={selectedAppId}
+            onSelect={(item) => selectGame(item.app_id, item)}
+            onPrefetch={prefetchDetail}
+            onInstall={(item) =>
+              installGame.mutate({
+                appId: item.app_id,
+                gameName: item.name,
+                action: "install",
+              })
+            }
+          />
         )
       ) : searchQuery.isFetching ? (
         <CoverCardSkeletonGrid count={8} />
@@ -443,7 +296,20 @@ export function DiscoverPage({
           description={t.discEmptyDesc}
         />
       ) : (
-        renderGameGrid(searchResults)
+        <DiscoverGameGrid
+          items={searchResults}
+          installedIds={installedIds}
+          selectedAppId={selectedAppId}
+          onSelect={(item) => selectGame(item.app_id, item)}
+          onPrefetch={prefetchDetail}
+          onInstall={(item) =>
+            installGame.mutate({
+              appId: item.app_id,
+              gameName: item.name,
+              action: "install",
+            })
+          }
+        />
       )}
     </PageFrame>
   );

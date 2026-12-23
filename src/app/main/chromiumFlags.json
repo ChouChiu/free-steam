@@ -1,5 +1,9 @@
 {
   "enabledFeatures": ["NetworkServiceInProcess2"],
+  "linuxEnabledFeatures": [
+    "WaylandWindowDecorations",
+    "WaylandFractionalScaleV1"
+  ],
   "disabledFeatures": [
     "MediaRouter",
     "SpareRendererForSitePerProcess",
@@ -36,9 +40,13 @@
     "disable-breakpad",
     "no-pings"
   ],
+  "linuxSwitches": ["enable-wayland-ime"],
   "valueSwitches": {
     "renderer-process-limit": "1",
     "disk-cache-size": "8388608"
+  },
+  "linuxValueSwitches": {
+    "ozone-platform-hint": "auto"
   },
   "jsFlags": "--max-old-space-size=128 --max-semi-space-size=2"
 }

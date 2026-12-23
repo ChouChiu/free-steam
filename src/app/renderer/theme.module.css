@@ -8,8 +8,7 @@
   background-color: var(--mantine-color-surface-panel);
   transition:
     transform var(--motion-base) var(--motion-spring-gentle),
-    border-color var(--motion-fast) var(--motion-ease-out),
-    box-shadow var(--motion-base) var(--motion-ease-out);
+    border-color var(--motion-fast) var(--motion-ease-out);
 }
 
 .badge {
@@ -42,7 +41,7 @@
 .tooltip {
   background-color: var(--mantine-color-surface-panel);
   color: var(--mantine-color-bright);
-  border: 1px solid var(--mantine-color-border);
+  border: var(--rounded-border-width) solid var(--mantine-color-border);
   box-shadow: var(--mantine-shadow-sm);
   font-weight: 500;
 }
@@ -53,6 +52,6 @@
 
 .dropdown {
   background-color: var(--mantine-color-surface-page);
-  border: 1px solid var(--mantine-color-border);
+  border: var(--rounded-border-width) solid var(--mantine-color-border);
   box-shadow: var(--mantine-shadow-md);
 }

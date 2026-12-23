@@ -199,7 +199,7 @@ export function luaTextToBundle(
   };
 }
 
-export function isManifestZipEntry({ name }: { name: string }): boolean {
+function isManifestZipEntry({ name }: { name: string }): boolean {
   if (name.endsWith("/")) return false;
   const lower = name.toLowerCase();
   return (
@@ -210,7 +210,7 @@ export function isManifestZipEntry({ name }: { name: string }): boolean {
   );
 }
 
-export function buildBundleFromEntries(
+function buildBundleFromEntries(
   appIdHint: number,
   sourceId: string,
   entries: Record<string, Uint8Array>,

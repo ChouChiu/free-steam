@@ -7,12 +7,16 @@ import {
   settingsKeys,
   sourcesKeys,
   useAppMutation,
-  useAppQuery,
 } from "@shared/renderer/lib/query";
 import { showToast } from "@shared/renderer/lib/utils";
 import type { ProbeResult, SourceConfig } from "@shared/types/index.ts";
 import { create } from "zustand";
 
+export {
+  useSourceHealthQuery,
+  useSourcesQuery,
+} from "@shared/renderer/queries";
+export { SourcesPage } from "./SourcesPage";
 export { sourcesKeys };
 
 export const useSourcesStore = create<{
@@ -37,12 +41,6 @@ export const useSourcesStore = create<{
     })),
   setPingingAll: (pingingAll) => set({ pingingAll }),
 }));
-
-export const useSourcesQuery = () =>
-  useAppQuery(sourcesKeys.sources, () => api().sources.list());
-
-export const useSourceHealthQuery = () =>
-  useAppQuery(sourcesKeys.health, () => api().sources.getHealth(), 15_000);
 
 function useSyncSourcesMutation<TVariables = void>(
   mutationFn: (variables: TVariables) => Promise<SourceConfig[]>,
@@ -113,7 +111,8 @@ export function usePingSourceMutation() {
 }
 
 export function usePingAllSourcesMutation() {
-  const { setPings, setPingingAll } = useSourcesStore();
+  const setPings = useSourcesStore((state) => state.setPings);
+  const setPingingAll = useSourcesStore((state) => state.setPingingAll);
   return useAppMutation({
     mutationFn: async () => {
       setPingingAll(true);

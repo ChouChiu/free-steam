@@ -5,10 +5,7 @@ import {
   fetchWithGithubFallback,
   type HttpClientPool,
 } from "@shared/main/net.ts";
-import {
-  fetchSteamcmdAppInfo,
-  parseSteamcmdAppInfo,
-} from "@shared/steam/steamcmd.ts";
+import { fetchSteamcmdAppInfo } from "@shared/steam/steamcmd.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
 import { isDepotKeysDbSource } from "../shared/sourceClassify.ts";
 import { buildSourceHeaders } from "./httpApi.ts";
@@ -111,16 +108,6 @@ export function parseDepotKeysEntries(jsonText: string): [number, string][] {
     );
   }
   return entries;
-}
-
-export function parseSteamcmdDepots(appId: number, payload: unknown) {
-  const info = parseSteamcmdAppInfo(appId, payload);
-  return info
-    ? {
-        depots: extractPublicDepots(info.depots),
-        dlcIds: [...new Set(info.dlc_ids)].sort((a, b) => a - b),
-      }
-    : { depots: [], dlcIds: [] };
 }
 
 export async function ensureDepotKeysSynced(

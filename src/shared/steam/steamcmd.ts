@@ -26,7 +26,7 @@ export function clearSteamcmdCache(): void {
   appInfoInFlight.clear();
 }
 
-export function parseDlcCsv(raw: unknown): number[] {
+function parseDlcCsv(raw: unknown): number[] {
   if (typeof raw !== "string") return [];
   return raw
     .split(",")

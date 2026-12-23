@@ -1,8 +1,3 @@
-import { useLibraryQuery } from "@features/library/renderer";
-import {
-  DEFAULT_SETTINGS,
-  useSettingsQuery,
-} from "@features/settings/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
@@ -14,6 +9,11 @@ import {
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
+import {
+  DEFAULT_SETTINGS,
+  useLibraryQuery,
+  useSettingsQuery,
+} from "@shared/renderer/queries";
 import type { BatchExportItemResult } from "@shared/types/index.ts";
 import {
   IconCheck,
@@ -53,7 +53,7 @@ export function ExportWizardBody({
 
   return (
     <M.Stack gap="md">
-      <M.Stepper active={step} allowNextStepsSelect={false}>
+      <M.Stepper size="sm" active={step} allowNextStepsSelect={false}>
         <M.Stepper.Step label={t.pkgStepExportConfig} />
         <M.Stepper.Step label={t.pkgStepExportResult} />
       </M.Stepper>
@@ -114,21 +114,21 @@ export function ExportWizardBody({
               icon={IconFileZip}
               loading={batchExport.isPending}
               disabled={!appIds.length}
-              onClick={async () => {
+              onClick={() => {
                 if (!outputDir.trim()) {
                   setDirError(t.pkgExportDirRequired);
                   return;
                 }
                 setDirError(null);
-                try {
-                  setResults(
-                    await batchExport.mutateAsync({
-                      appIds,
-                      outputDir: outputDir.trim(),
-                    }),
-                  );
-                  setStep(1);
-                } catch {}
+                batchExport.mutate(
+                  { appIds, outputDir: outputDir.trim() },
+                  {
+                    onSuccess: (data) => {
+                      setResults(data);
+                      setStep(1);
+                    },
+                  },
+                );
               }}
             >
               {t.pkgExportStart}

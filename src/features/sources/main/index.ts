@@ -16,3 +16,5 @@ export {
   type DepotKeyMetaInput,
   SourcesRepo,
 } from "./repo.ts";
+export { clearSteamCdnCaches } from "./steamCdn.ts";
+export { clearSteamLuaCaches } from "./steamLua.ts";

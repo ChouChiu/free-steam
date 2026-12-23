@@ -1,42 +1,29 @@
-import { useGameDetailQuery } from "@features/discover/renderer";
-import {
-  useCompleteDlcsMutation,
-  useLibraryQuery,
-  useUninstallGameMutation,
-  useUpdateDlcsMutation,
-} from "@features/library/renderer";
-import { useExportPackageMutation } from "@features/packages/renderer";
-import { useSourcesQuery } from "@features/sources/renderer";
-import { useInstallGameMutation } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
   AppIcon,
-  BRIGHT_TEXT,
-  CoverImage,
   IconButton,
   Row,
-  Split,
-  StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n, useLang } from "@shared/renderer/i18n";
 import { openConfirmModal } from "@shared/renderer/lib/query";
-import { openExternalLink } from "@shared/renderer/lib/utils";
+import {
+  useCompleteDlcsMutation,
+  useExportPackageMutation,
+  useGameDetailQuery,
+  useInstallGameMutation,
+  useLibraryQuery,
+  useSourcesQuery,
+  useUninstallGameMutation,
+  useUpdateDlcsMutation,
+} from "@shared/renderer/queries";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import {
-  IconBox,
-  IconCheck,
-  IconCopy,
-  IconDatabase,
   IconDotsVertical,
   IconDownload,
-  IconExternalLink,
-  IconFileCode,
   IconFileExport,
   IconRefresh,
   IconTrash,
-  IconWorld,
-  IconX,
 } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { formatReleaseDate } from "../shared/formatReleaseDate";
@@ -44,11 +31,14 @@ import { mergeDlcs } from "../shared/mergeDlcs";
 import { useInspectorStore } from ".";
 import { DlcManager } from "./DlcManager";
 import classes from "./GameInspectorAside.module.css";
+import { InspectorHeaderBar, InspectorSummarySection } from "./InspectorHeader";
 
 export function GameInspectorAside() {
   const t = useI18n();
   const lang = useLang();
-  const { selectedAppId, selectedSeed, closeInspector } = useInspectorStore();
+  const selectedAppId = useInspectorStore((state) => state.selectedAppId);
+  const selectedSeed = useInspectorStore((state) => state.selectedSeed);
+  const closeInspector = useInspectorStore((state) => state.closeInspector);
 
   const { data: library = [] } = useLibraryQuery();
   const { data: sources = [] } = useSourcesQuery();
@@ -106,199 +96,28 @@ export function GameInspectorAside() {
       preferredSourceId: selectedSourceId === "auto" ? null : selectedSourceId,
     });
 
-  const installedStats = libraryItem
-    ? [
-        {
-          icon: IconBox,
-          color: "blue" as const,
-          label: t.inspDepotLabel,
-          value: libraryItem.depot_count,
-        },
-        {
-          icon: IconFileCode,
-          color: "cyan" as const,
-          label: t.inspManifestLabel,
-          value: libraryItem.manifest_count,
-        },
-      ]
-    : [];
-
   return (
     <M.Stack h="100%" gap={0}>
-      <Split px="md" py="xs" className={classes.header}>
-        <Row miw={0}>
-          <M.Text size="sm" fw={600} c={BRIGHT_TEXT}>
-            {t.inspTitle}
-          </M.Text>
-          <StatusBadge color="gray" ff="monospace">
-            #{selectedAppId}
-          </StatusBadge>
-        </Row>
-        <M.Tooltip.Group openDelay={350} closeDelay={120}>
-          <Row gap={4} className={classes.noShrink}>
-            <IconButton
-              size="sm"
-              icon={IconExternalLink}
-              iconSize={14}
-              label={t.inspOpenStore}
-              tooltip
-              onClick={(event) =>
-                void openExternalLink(
-                  `https://store.steampowered.com/app/${selectedAppId}`,
-                  event,
-                )
-              }
-            />
-            <IconButton
-              size="sm"
-              icon={IconDatabase}
-              iconSize={14}
-              label={t.inspOpenSteamDb}
-              tooltip
-              onClick={(event) =>
-                void openExternalLink(
-                  `https://steamdb.info/app/${selectedAppId}/`,
-                  event,
-                )
-              }
-            />
-            <IconButton
-              size="sm"
-              icon={IconRefresh}
-              iconSize={14}
-              label={t.inspRefreshDetail}
-              tooltip
-              loading={detailQuery.isFetching && !detailQuery.isLoading}
-              onClick={() => void detailQuery.refetch()}
-            />
-            <IconButton
-              size="sm"
-              icon={IconX}
-              label={t.ariaCloseInspector}
-              tooltip={`${t.ariaCloseInspector} (Esc)`}
-              onClick={closeInspector}
-            />
-          </Row>
-        </M.Tooltip.Group>
-      </Split>
+      <InspectorHeaderBar
+        appId={selectedAppId}
+        refreshing={detailQuery.isFetching && !detailQuery.isLoading}
+        onRefresh={() => void detailQuery.refetch()}
+        onClose={closeInspector}
+      />
 
       <div key={selectedAppId} className={classes.body}>
         <M.Stack pt="md" px="md" pb={0} gap="sm" flex={1} mih={0}>
-          <M.Box className={classes.coverFrame}>
-            <CoverImage
-              appId={selectedAppId}
-              src={headerUrl}
-              alt={title}
-              radius={8}
-            />
-          </M.Box>
-
-          <M.Stack gap={6}>
-            <Split align="flex-start">
-              <M.Text
-                fw={700}
-                size="md"
-                lineClamp={2}
-                c={BRIGHT_TEXT}
-                className="selectable"
-              >
-                {title}
-              </M.Text>
-              <StatusBadge
-                size="sm"
-                variant="dot"
-                color={isInstalled ? "teal" : "gray"}
-                className={classes.noShrink}
-              >
-                {isInstalled ? t.badgeInstalled : t.badgeNotInstalled}
-              </StatusBadge>
-            </Split>
-
-            <M.Group gap="xs">
-              <M.CopyButton value={String(selectedAppId)}>
-                {({ copied, copy }) => (
-                  <M.Tooltip label={copied ? t.inspCopyId : t.ariaCopyAppId}>
-                    <M.Badge
-                      component="button"
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      color={copied ? "teal" : "gray"}
-                      className={classes.clickableBadge}
-                      aria-label={`${t.ariaCopyAppId} ${selectedAppId}`}
-                      rightSection={
-                        <AppIcon
-                          icon={copied ? IconCheck : IconCopy}
-                          size={11}
-                        />
-                      }
-                      onClick={copy}
-                    >
-                      AppID {selectedAppId}
-                    </M.Badge>
-                  </M.Tooltip>
-                )}
-              </M.CopyButton>
-              {releaseDate && (
-                <StatusBadge size="sm" variant="default">
-                  {t.inspReleaseLabel}: {releaseDate}
-                </StatusBadge>
-              )}
-            </M.Group>
-
-            {detailQuery.isLoading && !description ? (
-              <M.Stack gap={4} aria-label={t.inspLoadingDetail}>
-                <M.Skeleton h={10} w="95%" />
-                <M.Skeleton h={10} w="80%" />
-              </M.Stack>
-            ) : description ? (
-              <M.Text size="xs" lh={1.55} lineClamp={3} className="selectable">
-                {description}
-              </M.Text>
-            ) : null}
-          </M.Stack>
-
-          {isInstalled && libraryItem && (
-            <M.Paper withBorder px="sm" py="xs">
-              <Split gap="sm">
-                {installedStats.map((stat, index) => (
-                  <Row key={stat.label} gap="sm" flex={1}>
-                    {index > 0 && <M.Divider orientation="vertical" my={2} />}
-                    <Split gap={6} flex={1}>
-                      <Row gap={6}>
-                        <AppIcon
-                          icon={stat.icon}
-                          size={14}
-                          color={stat.color}
-                        />
-                        <M.Text size="xs">{stat.label}</M.Text>
-                      </Row>
-                      <M.Text size="sm" fw={700} ff="monospace" c={BRIGHT_TEXT}>
-                        {stat.value}
-                      </M.Text>
-                    </Split>
-                  </Row>
-                ))}
-              </Split>
-              <M.Divider my={6} />
-              <M.Tooltip label={sourceDisplayName} openDelay={350}>
-                <Split>
-                  <Row gap={6} className={classes.noShrink}>
-                    <AppIcon icon={IconWorld} size={14} color="teal" />
-                    <M.Text size="xs">{t.inspSourceUsed}</M.Text>
-                  </Row>
-                  <M.Text
-                    size="xs"
-                    fw={600}
-                    lineClamp={1}
-                    className="selectable"
-                  >
-                    {sourceDisplayName}
-                  </M.Text>
-                </Split>
-              </M.Tooltip>
-            </M.Paper>
-          )}
+          <InspectorSummarySection
+            appId={selectedAppId}
+            title={title}
+            headerUrl={headerUrl}
+            description={description}
+            releaseDate={releaseDate}
+            isInstalled={isInstalled}
+            isLoadingDetail={detailQuery.isLoading}
+            libraryItem={libraryItem}
+            sourceDisplayName={sourceDisplayName}
+          />
 
           <M.Select
             label={t.inspSourceLabel}

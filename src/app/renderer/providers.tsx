@@ -1,4 +1,3 @@
-import { useShellPreferencesQuery } from "@features/settings/renderer";
 import { useDesktopEvents } from "@features/shell/renderer";
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
@@ -6,6 +5,7 @@ import { Notifications } from "@mantine/notifications";
 import { ErrorBoundary, ErrorFallback } from "@shared/renderer/components/ui";
 import { I18nProvider } from "@shared/renderer/i18n";
 import { useSystemAccentStore } from "@shared/renderer/lib/utils";
+import { useShellPreferencesQuery } from "@shared/renderer/queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { createAppTheme, cssVariablesResolver } from "./theme";

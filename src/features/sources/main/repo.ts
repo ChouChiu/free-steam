@@ -1,34 +1,19 @@
-import type { SQLInputValue } from "node:sqlite";
 import type { SqliteConnection } from "@shared/main/sqlite.ts";
 import type {
   SourceAdapter,
   SourceConfig,
-  SourceHealth,
   SourceKind,
 } from "@shared/types/index.ts";
 import { SOURCE_ADAPTERS } from "@shared/types/index.ts";
+import {
+  type DepotKeyMeta,
+  type DepotKeyMetaInput,
+  DepotKeyRepo,
+} from "./depotKeyRepo.ts";
+import { SourceHealthRepo } from "./healthRepo.ts";
+import { ensureSourcesSchema } from "./schema.ts";
 
-const CIRCUIT_BREAKER_THRESHOLD = 3;
-const CIRCUIT_BREAKER_BASE_MS = 300_000;
-const SQL_BATCH_SIZE = 1000;
-const MULTI_INSERT_CHUNK = 300;
-const POINT_LOOKUP_THRESHOLD = 16;
-const IN_BATCH_CHUNK = 64;
-const IN_BATCH_SQL = `SELECT depot_id, decryption_key FROM depot_keys WHERE source_id = ? AND depot_id IN (${Array.from({ length: IN_BATCH_CHUNK }, () => "?").join(",")})`;
-
-export interface DepotKeyMeta {
-  source_id: string;
-  etag: string | null;
-  last_modified: string | null;
-  key_count: number;
-  updated_at: number;
-}
-
-export interface DepotKeyMetaInput {
-  etag: string | null;
-  lastModified: string | null;
-  updatedAt: number;
-}
+export type { DepotKeyMeta, DepotKeyMetaInput };
 
 interface RawSourceRow {
   id: string;
@@ -87,85 +72,16 @@ function mapSourceRow(row: RawSourceRow): SourceConfig {
   };
 }
 
-function buildMultiInsertSql(
-  table: string,
-  cols: string,
-  tuplePlaceholder: string,
-  rowCount: number,
-): string {
-  const placeholders = Array.from(
-    { length: rowCount },
-    () => tuplePlaceholder,
-  ).join(",");
-  return `INSERT OR REPLACE INTO ${table} (${cols}) VALUES ${placeholders}`;
-}
-
 export class SourcesRepo {
   private readonly conn: SqliteConnection;
+  private readonly depotKeys: DepotKeyRepo;
+  private readonly health: SourceHealthRepo;
 
   constructor(conn: SqliteConnection) {
     this.conn = conn;
-    conn.exec(`
-      CREATE TABLE IF NOT EXISTS sources (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        enabled INTEGER NOT NULL,
-        priority INTEGER NOT NULL,
-        repo_or_url TEXT NOT NULL,
-        api_key TEXT,
-        branch_template TEXT,
-        is_builtin INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE TABLE IF NOT EXISTS source_health (
-        source_id TEXT PRIMARY KEY,
-        ewma_ms REAL NOT NULL DEFAULT 0,
-        success_count INTEGER NOT NULL DEFAULT 0,
-        fail_count INTEGER NOT NULL DEFAULT 0,
-        consecutive_fails INTEGER NOT NULL DEFAULT 0,
-        circuit_open_until INTEGER NOT NULL DEFAULT 0,
-        last_checked_at INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE TABLE IF NOT EXISTS depot_keys (
-        source_id TEXT NOT NULL,
-        depot_id INTEGER NOT NULL,
-        decryption_key TEXT NOT NULL,
-        PRIMARY KEY (source_id, depot_id)
-      ) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS depot_key_meta (
-        source_id TEXT PRIMARY KEY,
-        etag TEXT,
-        last_modified TEXT,
-        key_count INTEGER NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE TABLE IF NOT EXISTS source_catalog_meta (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      );
-    `);
-    this.ensureSourceColumns();
-  }
-
-  private ensureSourceColumns(): void {
-    const columns = new Set(
-      this.conn
-        .all<{ name: string }>("PRAGMA table_info(sources)")
-        .map((column) => column.name),
-    );
-    if (!columns.has("headers_json")) {
-      this.conn.exec(
-        "ALTER TABLE sources ADD COLUMN headers_json TEXT NOT NULL DEFAULT '{}'",
-      );
-    }
-    if (!columns.has("adapter")) {
-      this.conn.exec(
-        "ALTER TABLE sources ADD COLUMN adapter TEXT NOT NULL DEFAULT 'auto'",
-      );
-    }
-    if (!columns.has("index_url")) {
-      this.conn.exec("ALTER TABLE sources ADD COLUMN index_url TEXT");
-    }
+    this.depotKeys = new DepotKeyRepo(conn);
+    this.health = new SourceHealthRepo(conn);
+    ensureSourcesSchema(conn);
   }
 
   listSources(): SourceConfig[] {
@@ -329,262 +245,28 @@ export class SourcesRepo {
     return this.listSources();
   }
 
-  recordSourceOutcome(
+  recordSourceOutcome = (
     sourceId: string,
     ok: boolean,
     rawLatencyMs: number,
-    now = Date.now(),
-  ): SourceHealth {
-    const prev = this.conn.get<SourceHealth>(
-      "SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at FROM source_health WHERE source_id = ?",
-      sourceId,
-    );
-    const latencyMs = Math.max(0, Math.round(rawLatencyMs));
-    const consecutiveFails = ok ? 0 : (prev?.consecutive_fails ?? 0) + 1;
-    const circuitOpenUntil =
-      ok || consecutiveFails < CIRCUIT_BREAKER_THRESHOLD
-        ? 0
-        : now +
-          CIRCUIT_BREAKER_BASE_MS *
-            Math.min(4, 2 ** (consecutiveFails - CIRCUIT_BREAKER_THRESHOLD));
+    now?: number,
+  ) => this.health.recordOutcome(sourceId, ok, rawLatencyMs, now);
 
-    const next: SourceHealth = {
-      source_id: sourceId,
-      ewma_ms: prev?.ewma_ms
-        ? Math.round(0.3 * latencyMs + 0.7 * prev.ewma_ms)
-        : latencyMs,
-      success_count: (prev?.success_count ?? 0) + (ok ? 1 : 0),
-      fail_count: (prev?.fail_count ?? 0) + (ok ? 0 : 1),
-      consecutive_fails: consecutiveFails,
-      circuit_open_until: circuitOpenUntil,
-      last_checked_at: now,
-    };
+  listSourceHealth = () => this.health.list();
 
-    this.conn.run(
-      "INSERT OR REPLACE INTO source_health (source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      next.source_id,
-      next.ewma_ms,
-      next.success_count,
-      next.fail_count,
-      next.consecutive_fails,
-      next.circuit_open_until,
-      next.last_checked_at,
-    );
-    return next;
-  }
-
-  listSourceHealth(): SourceHealth[] {
-    return this.conn.all<SourceHealth>(
-      "SELECT source_id, ewma_ms, success_count, fail_count, consecutive_fails, circuit_open_until, last_checked_at FROM source_health",
-    );
-  }
-
-  getDepotKeyMeta(sourceId: string): DepotKeyMeta | null {
-    return (
-      this.conn.get<DepotKeyMeta>(
-        "SELECT source_id, etag, last_modified, key_count, updated_at FROM depot_key_meta WHERE source_id = ?",
-        sourceId,
-      ) ?? null
-    );
-  }
-
-  touchDepotKeyMeta(sourceId: string, updatedAt = Date.now()): void {
-    this.conn.run(
-      "UPDATE depot_key_meta SET updated_at = ? WHERE source_id = ?",
-      updatedAt,
-      sourceId,
-    );
-  }
-
-  private saveDepotKeyMeta(
-    sourceId: string,
-    keyCount: number,
-    meta: DepotKeyMetaInput,
-  ): void {
-    this.conn.run(
-      "INSERT OR REPLACE INTO depot_key_meta (source_id, etag, last_modified, key_count, updated_at) VALUES (?, ?, ?, ?, ?)",
-      sourceId,
-      meta.etag,
-      meta.lastModified,
-      keyCount,
-      meta.updatedAt,
-    );
-  }
-
-  private bulkInsertDepotKeys(
-    sourceId: string,
-    rows: [number, string][],
-  ): void {
-    const fullSql = buildMultiInsertSql(
-      "depot_keys",
-      "source_id, depot_id, decryption_key",
-      "(?, ?, ?)",
-      MULTI_INSERT_CHUNK,
-    );
-    const fullStmt = this.conn.prepare(fullSql);
-    let offset = 0;
-    if (rows.length >= MULTI_INSERT_CHUNK) {
-      const params: SQLInputValue[] = new Array(MULTI_INSERT_CHUNK * 3);
-      for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
-        params[i * 3] = sourceId;
-      }
-      while (offset + MULTI_INSERT_CHUNK <= rows.length) {
-        for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
-          const [depotId, key] = rows[offset + i];
-          const base = i * 3;
-          params[base + 1] = depotId;
-          params[base + 2] = key;
-        }
-        fullStmt.run(...params);
-        offset += MULTI_INSERT_CHUNK;
-      }
-    }
-    const rem = rows.length - offset;
-    if (rem > 0) {
-      const remSql = buildMultiInsertSql(
-        "depot_keys",
-        "source_id, depot_id, decryption_key",
-        "(?, ?, ?)",
-        rem,
-      );
-      const params: SQLInputValue[] = new Array(rem * 3);
-      for (let i = 0; i < rem; i++) {
-        const [depotId, key] = rows[offset + i];
-        const base = i * 3;
-        params[base] = sourceId;
-        params[base + 1] = depotId;
-        params[base + 2] = key;
-      }
-      this.conn.prepareUncached(remSql).run(...params);
-    }
-  }
-
-  replaceDepotKeys(
+  getDepotKeyMeta = (sourceId: string) => this.depotKeys.getMeta(sourceId);
+  touchDepotKeyMeta = (sourceId: string, updatedAt?: number) =>
+    this.depotKeys.touchMeta(sourceId, updatedAt);
+  replaceDepotKeys = (
     sourceId: string,
     entries: Iterable<[number, string]>,
     meta: DepotKeyMetaInput,
-  ): number {
-    const list = Array.isArray(entries) ? entries : [...entries];
-    return this.conn.transaction(() => {
-      this.conn.run("DELETE FROM depot_keys WHERE source_id = ?", sourceId);
-      if (list.length) this.bulkInsertDepotKeys(sourceId, list);
-      this.saveDepotKeyMeta(sourceId, list.length, meta);
-      return list.length;
-    });
-  }
-
-  async replaceDepotKeysAsync(
+  ) => this.depotKeys.replace(sourceId, entries, meta);
+  replaceDepotKeysAsync = (
     sourceId: string,
     batches: AsyncIterable<[number, string][]>,
     meta: DepotKeyMetaInput,
-  ): Promise<number> {
-    this.conn.exec(
-      "CREATE TEMP TABLE IF NOT EXISTS _staging_dk (depot_id INTEGER PRIMARY KEY, decryption_key TEXT NOT NULL) WITHOUT ROWID; DELETE FROM _staging_dk;",
-    );
-    const fullSql = buildMultiInsertSql(
-      "_staging_dk",
-      "depot_id, decryption_key",
-      "(?, ?)",
-      MULTI_INSERT_CHUNK,
-    );
-    const fullStmt = this.conn.prepare(fullSql);
-    const chunkParams: SQLInputValue[] = new Array(MULTI_INSERT_CHUNK * 2);
-    try {
-      let count = 0;
-      for await (const batch of batches) {
-        if (!batch.length) continue;
-        this.conn.transaction(() => {
-          let offset = 0;
-          while (offset + MULTI_INSERT_CHUNK <= batch.length) {
-            for (let i = 0; i < MULTI_INSERT_CHUNK; i++) {
-              const [depotId, key] = batch[offset + i];
-              chunkParams[i * 2] = depotId;
-              chunkParams[i * 2 + 1] = key;
-            }
-            fullStmt.run(...chunkParams);
-            offset += MULTI_INSERT_CHUNK;
-          }
-          const rem = batch.length - offset;
-          if (rem > 0) {
-            const params: SQLInputValue[] = new Array(rem * 2);
-            for (let i = 0; i < rem; i++) {
-              const [depotId, key] = batch[offset + i];
-              params[i * 2] = depotId;
-              params[i * 2 + 1] = key;
-            }
-            this.conn
-              .prepareUncached(
-                buildMultiInsertSql(
-                  "_staging_dk",
-                  "depot_id, decryption_key",
-                  "(?, ?)",
-                  rem,
-                ),
-              )
-              .run(...params);
-          }
-          count += batch.length;
-        });
-      }
-      this.conn.transaction(() => {
-        this.conn.run("DELETE FROM depot_keys WHERE source_id = ?", sourceId);
-        this.conn.run(
-          "INSERT OR REPLACE INTO depot_keys (source_id, depot_id, decryption_key) SELECT ?, depot_id, decryption_key FROM _staging_dk",
-          sourceId,
-        );
-        this.saveDepotKeyMeta(sourceId, count, meta);
-      });
-      return count;
-    } finally {
-      this.conn.exec("DELETE FROM _staging_dk;");
-    }
-  }
-
-  getDepotKeysBatch(sourceId: string, depotIds: number[]): Map<number, string> {
-    const result = new Map<number, string>();
-    const total = depotIds.length;
-    if (!total) return result;
-    if (total <= POINT_LOOKUP_THRESHOLD) {
-      const stmt = this.conn.prepare(
-        "SELECT decryption_key FROM depot_keys WHERE source_id = ? AND depot_id = ?",
-      );
-      for (let i = 0; i < total; i++) {
-        const depotId = depotIds[i];
-        const row = stmt.get(sourceId, depotId) as
-          | { decryption_key: string }
-          | undefined;
-        if (row) result.set(depotId, row.decryption_key);
-      }
-      return result;
-    }
-    if (total <= 256) {
-      const stmt = this.conn.prepare(IN_BATCH_SQL);
-      const params: SQLInputValue[] = new Array(IN_BATCH_CHUNK + 1);
-      params[0] = sourceId;
-      for (let offset = 0; offset < total; offset += IN_BATCH_CHUNK) {
-        const count = Math.min(IN_BATCH_CHUNK, total - offset);
-        const padId = depotIds[offset];
-        for (let i = 0; i < count; i++) params[i + 1] = depotIds[offset + i];
-        for (let i = count; i < IN_BATCH_CHUNK; i++) params[i + 1] = padId;
-        const rows = stmt.all(...params) as {
-          depot_id: number;
-          decryption_key: string;
-        }[];
-        for (let i = 0; i < rows.length; i++) {
-          result.set(rows[i].depot_id, rows[i].decryption_key);
-        }
-      }
-      return result;
-    }
-    for (let i = 0; i < total; i += SQL_BATCH_SIZE) {
-      const slice = depotIds.slice(i, i + SQL_BATCH_SIZE);
-      const rows = this.conn.all<{ depot_id: number; decryption_key: string }>(
-        "SELECT depot_id, decryption_key FROM depot_keys WHERE source_id = ? AND depot_id IN (SELECT value FROM json_each(?))",
-        sourceId,
-        JSON.stringify(slice),
-      );
-      for (const row of rows) result.set(row.depot_id, row.decryption_key);
-    }
-    return result;
-  }
+  ) => this.depotKeys.replaceAsync(sourceId, batches, meta);
+  getDepotKeysBatch = (sourceId: string, depotIds: number[]) =>
+    this.depotKeys.getBatch(sourceId, depotIds);
 }

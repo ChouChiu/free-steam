@@ -1,5 +1,13 @@
+import type { CoverCache } from "@shared/main/coverCache.ts";
+import type { HttpClientPool } from "@shared/main/net.ts";
+import type { AppConfig } from "@shared/types/index.ts";
 import { protocol } from "electron";
-import type { MainContainer } from "./container.ts";
+
+export interface CoverProtocolDeps {
+  covers: CoverCache;
+  http: HttpClientPool;
+  configRef: () => Readonly<AppConfig>;
+}
 
 function textResponse(body: string, status: number): Response {
   return new Response(body, {
@@ -11,7 +19,7 @@ function textResponse(body: string, status: number): Response {
   });
 }
 
-export function registerCoverProtocol(container: MainContainer): void {
+export function registerCoverProtocol(deps: CoverProtocolDeps): void {
   protocol.handle("cover", async (request) => {
     let appId = 0;
     try {
@@ -26,10 +34,10 @@ export function registerCoverProtocol(container: MainContainer): void {
     }
 
     try {
-      const bytes = await container.covers.getOrFetch(
+      const bytes = await deps.covers.getOrFetch(
         appId,
-        container.http,
-        container.configRef().proxy_url,
+        deps.http,
+        deps.configRef().proxy_url,
       );
       return new Response(
         Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),

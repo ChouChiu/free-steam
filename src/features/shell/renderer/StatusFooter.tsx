@@ -1,19 +1,17 @@
-import {
-  useActivateBackendMutation,
-  useBackendsQuery,
-  useRestartSteamMutation,
-} from "@features/backends/renderer";
-import {
-  DEFAULT_SETTINGS,
-  useHealthReportQuery,
-  useSettingsQuery,
-} from "@features/settings/renderer";
-import { useActiveTaskStats } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
 import { AppIcon, Row, Split } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
 import { formatShortcut } from "@shared/renderer/lib/utils";
+import {
+  DEFAULT_SETTINGS,
+  useActivateBackendMutation,
+  useActiveTaskStats,
+  useBackendsQuery,
+  useHealthReportQuery,
+  useRestartSteamMutation,
+  useSettingsQuery,
+} from "@shared/renderer/queries";
 import {
   IconCheck,
   IconChevronUp,
@@ -47,7 +45,8 @@ const FooterShortcutsOrTasks = memo(function FooterShortcutsOrTasks({
   onFocusSearch: () => void;
 }) {
   const t = useI18n();
-  const { setActivePage, openSpotlight } = useShellStore();
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const openSpotlight = useShellStore((state) => state.openSpotlight);
   const { activeTaskCount = 0, activeTaskProgress = 0 } =
     useActiveTaskStats().data ?? {};
   const refreshAll = useRefreshAll();

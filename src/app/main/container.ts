@@ -11,6 +11,8 @@ import { LibraryRepo } from "@features/library/main/index.ts";
 import { SettingsRepo } from "@features/settings/main/index.ts";
 import {
   clearAppAccessTokenCache,
+  clearSteamCdnCaches,
+  clearSteamLuaCaches,
   DEFAULT_SOURCES_REVISION,
   DEPRECATED_BUILTIN_SOURCE_IDS,
   fetchDlcCompletionBundle,
@@ -140,7 +142,6 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
   }
 
   const http = new HttpClientPool();
-  void http.warmup(config.proxy_url).catch(() => undefined);
   const covers = new CoverCache(defaultCoverCacheDir());
   const discoverService = new DiscoverService(http, discoverRepo);
   const updateCache = createUpdateCache();
@@ -154,6 +155,8 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
     clearLuaScanCache();
     clearSteamcmdCache();
     clearAppAccessTokenCache();
+    clearSteamLuaCaches();
+    clearSteamCdnCaches();
     http.trimIdle();
     conn.shrinkMemory();
   };

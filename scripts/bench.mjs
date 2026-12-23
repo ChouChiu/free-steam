@@ -353,6 +353,7 @@ async function probeElectronRuntime(usePackaged) {
   if (!fs.existsSync(electronBin)) return null;
   const launchArgs = electronBin === packagedBin ? [] : [ROOT];
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "fs-electron-bench-"));
+  let startup = null;
   const child = spawn(electronBin, launchArgs, {
     env: {
       ...process.env,
@@ -361,8 +362,21 @@ async function probeElectronRuntime(usePackaged) {
       XDG_DATA_HOME: path.join(tmpHome, ".local/share"),
       XDG_CACHE_HOME: path.join(tmpHome, ".cache"),
       ELECTRON_DISABLE_SECURITY_WARNINGS: "1",
+      FREESTEAM_BENCH_STARTUP: "1",
     },
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  let stdoutBuf = "";
+  child.stdout?.on("data", (chunk) => {
+    stdoutBuf += chunk.toString("utf8");
+    const match = stdoutBuf.match(/\[bench:startup\]\s*(\{[^\n]+\})/);
+    if (match) {
+      try {
+        startup = JSON.parse(match[1]);
+      } catch {
+        // ignore malformed line
+      }
+    }
   });
   await new Promise((r) => setTimeout(r, 3200));
   const mem = readProcessTreeMemory(child.pid);
@@ -374,7 +388,7 @@ async function probeElectronRuntime(usePackaged) {
     child.kill("SIGKILL");
   } catch {}
   fs.rmSync(tmpHome, { recursive: true, force: true });
-  return mem;
+  return { ...mem, startup };
 }
 
 const withElectron = process.argv.includes("--with-electron");

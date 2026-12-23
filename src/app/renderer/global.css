@@ -1,3 +1,19 @@
+:root {
+  --rounded-border-width: 1px;
+}
+
+@media (min-resolution: 1.1dppx) and (max-resolution: 1.49dppx) {
+  :root {
+    --rounded-border-width: 1.6px;
+  }
+}
+
+@media (min-resolution: 1.5dppx) and (max-resolution: 1.99dppx) {
+  :root {
+    --rounded-border-width: 1.34px;
+  }
+}
+
 html,
 body,
 #root {
@@ -45,6 +61,28 @@ kbd {
 
 .mantine-Notifications-notification {
   pointer-events: auto;
+}
+
+@media (min-resolution: 1.1dppx) and (max-resolution: 1.99dppx) {
+  .mantine-Paper-root[data-with-border],
+  .mantine-Badge-root,
+  .mantine-Button-root,
+  .mantine-ActionIcon-root,
+  .mantine-Input-input,
+  .mantine-Notification-root[data-with-border],
+  .mantine-Alert-root,
+  .mantine-Checkbox-input,
+  .mantine-ThemeIcon-root,
+  .mantine-Combobox-dropdown,
+  .mantine-Menu-dropdown,
+  .mantine-Popover-dropdown,
+  .mantine-Tooltip-tooltip {
+    border-width: var(--rounded-border-width);
+  }
+
+  .mantine-Paper-root[data-with-border] {
+    background-clip: padding-box;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

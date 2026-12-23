@@ -74,17 +74,18 @@ describe("vertical feature-driven architecture boundaries", () => {
           violations.push(`${rel} -> forbidden renderer import "${spec}"`);
         }
 
-        // 2. Cross-feature internal import guard (allow only barrel index, shared/*, or i18n from app/renderer/i18n)
+        // 2. Cross-feature boundary guard:
+        //    - features/* must NEVER import another feature (zero cross-feature coupling).
+        //    - app/* (composition root) may import feature barrels, shared/*, or lazy page entries.
         const targetMatch = spec.match(/^@features\/([^/]+)(?:\/(.*))?$/);
         if (targetMatch && targetMatch[1] !== currentFeature) {
+          if (currentFeature !== null) {
+            violations.push(
+              `${rel} -> forbidden cross-feature import "${spec}" (use shared/ instead)`,
+            );
+            continue;
+          }
           const rest = targetMatch[2] ?? "";
-          const isI18nBundle =
-            rel.startsWith("app/renderer/i18n/") &&
-            rest.startsWith("renderer/i18n/");
-          const isRouteLazyPage =
-            rel === "features/shell/renderer/AppShellLayout.tsx" &&
-            (/^renderer\/[A-Z][A-Za-z]+Page$/.test(rest) ||
-              rest === "renderer/GameInspectorAside");
           const allowed =
             rest === "" ||
             rest === "renderer" ||
@@ -93,12 +94,10 @@ describe("vertical feature-driven architecture boundaries", () => {
             rest === "main" ||
             rest === "main/index" ||
             rest === "main/index.ts" ||
-            rest.startsWith("shared/") ||
-            isI18nBundle ||
-            isRouteLazyPage;
+            rest.startsWith("shared/");
           if (!allowed) {
             violations.push(
-              `${rel} -> deep cross-feature import "${spec}" (use barrel or shared/)`,
+              `${rel} -> deep feature import "${spec}" (use barrel or shared/)`,
             );
           }
         }

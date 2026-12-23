@@ -1,4 +1,3 @@
-import { useHealthReportQuery } from "@features/settings/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
@@ -7,15 +6,17 @@ import {
   Split,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
+import { useHealthReportQuery } from "@shared/renderer/queries";
+import { useShellStore } from "@shared/renderer/state";
 import type { HealthIssue } from "@shared/types/index.ts";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { useShellStore } from ".";
 
 export function HealthBanner() {
   const t = useI18n();
   const issues = useHealthReportQuery().data?.issues ?? [];
-  const { activePage, setActivePage } = useShellStore();
+  const activePage = useShellStore((state) => state.activePage);
+  const setActivePage = useShellStore((state) => state.setActivePage);
 
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<{

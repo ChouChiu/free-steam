@@ -9,10 +9,9 @@
   pointer-events: none;
   background-color: color-mix(
     in srgb,
-    var(--mantine-color-body) 84%,
+    var(--mantine-color-body) 92%,
     transparent
   );
-  backdrop-filter: blur(6px);
 }
 
 .dropCard {
@@ -45,6 +44,6 @@
 
 .statBox {
   border-radius: var(--mantine-radius-md);
-  border: 1px solid var(--mantine-color-border);
+  border: var(--rounded-border-width) solid var(--mantine-color-border);
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }

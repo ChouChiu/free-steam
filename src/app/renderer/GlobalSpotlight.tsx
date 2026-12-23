@@ -1,14 +1,9 @@
 import "@mantine/spotlight/styles.css";
-import { useRestartSteamMutation } from "@features/backends/renderer";
-import { useInspectorStore } from "@features/inspector/renderer";
-import { useLibraryQuery } from "@features/library/renderer";
-import { usePackagesStore } from "@features/packages/renderer";
-import { useToggleThemeMutation } from "@features/settings/renderer";
+import { NAV_ITEMS } from "@features/shell/renderer";
 import {
   usePingAllSourcesMutation,
   useSourcesStore,
 } from "@features/sources/renderer";
-import { useInstallGameMutation } from "@features/tasks/renderer";
 import { Loader } from "@mantine/core";
 import {
   Spotlight,
@@ -19,6 +14,17 @@ import { AppIcon, CategoryIcon } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
 import { PAGE_ICON_COLOR } from "@shared/renderer/lib/utils";
+import {
+  useInstallGameMutation,
+  useLibraryQuery,
+  useRestartSteamMutation,
+  useToggleThemeMutation,
+} from "@shared/renderer/queries";
+import {
+  useInspectorStore,
+  usePackagesStore,
+  useShellStore,
+} from "@shared/renderer/state";
 import { parseSmartQuery, steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import type { LibraryItem } from "@shared/types/index.ts";
 import {
@@ -34,7 +40,6 @@ import {
   IconSunMoon,
 } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
-import { NAV_ITEMS, useShellStore } from ".";
 
 const EMPTY_LIBRARY: LibraryItem[] = [];
 const loadingSpinner = (active: boolean) =>
@@ -45,9 +50,11 @@ export function GlobalSpotlight() {
   const { data: library = EMPTY_LIBRARY, isFetching: libraryFetching } =
     useLibraryQuery();
   const pingingAll = useSourcesStore((state) => state.pingingAll);
-  const { setActivePage, spotlightOpenSeq } = useShellStore();
+  const setActivePage = useShellStore((state) => state.setActivePage);
+  const spotlightOpenSeq = useShellStore((state) => state.spotlightOpenSeq);
   const selectGame = useInspectorStore((state) => state.selectGame);
-  const { openImportWizard, openExportWizard } = usePackagesStore();
+  const openImportWizard = usePackagesStore((state) => state.openImportWizard);
+  const openExportWizard = usePackagesStore((state) => state.openExportWizard);
 
   const refreshAll = useRefreshAll();
   const pingAllSources = usePingAllSourcesMutation();

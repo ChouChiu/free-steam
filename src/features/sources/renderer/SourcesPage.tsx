@@ -1,26 +1,20 @@
 import "@mantine/core/styles/Switch.css";
-import { usePackagesStore } from "@features/packages/renderer";
 import * as M from "@mantine/core";
 import {
   ActionButton,
-  CategoryIcon,
   EmptyState,
-  ExternalLinkBadge,
   PageFrame,
-  Row,
   StatFilterRow,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { openConfirmModal } from "@shared/renderer/lib/query";
+import { usePackagesStore } from "@shared/renderer/state";
 import type { SourceConfig } from "@shared/types/index.ts";
 import {
-  IconActivity,
   IconBolt,
   IconCheck,
-  IconExternalLink,
   IconPlus,
   IconRotate,
-  IconUpload,
   IconWorld,
 } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
@@ -39,8 +33,7 @@ import {
 } from ".";
 import { SourceModal } from "./SourceModal";
 import { SourceRow } from "./SourceRow";
-import classes from "./SourcesPage.module.css";
-import { EXTERNAL_MANIFEST_SITES } from "./sourceGuides";
+import { ExternalSitesCard, SourcesHeaderActions } from "./SourcesExtras";
 
 type SourceFilter = "all" | "enabled" | "circuit_open";
 
@@ -55,7 +48,8 @@ export function SourcesPage() {
   const t = useI18n();
   const { data: sources = [], isLoading } = useSourcesQuery();
   const { data: healthList = [] } = useSourceHealthQuery();
-  const { pings, pingingAll } = useSourcesStore();
+  const pings = useSourcesStore((state) => state.pings);
+  const pingingAll = useSourcesStore((state) => state.pingingAll);
   const openImportWizard = usePackagesStore((state) => state.openImportWizard);
 
   const toggleSource = useToggleSourceMutation();
@@ -129,14 +123,11 @@ export function SourcesPage() {
     [reorderMutate, sources],
   );
 
-  const handleDragStart = useCallback((id: string) => {
-    setDraggingId(id);
-  }, []);
-
-  const handleDragOver = useCallback((id: string) => {
-    setDragOverId((prev) => (prev === id ? prev : id));
-  }, []);
-
+  const handleDragStart = useCallback((id: string) => setDraggingId(id), []);
+  const handleDragOver = useCallback(
+    (id: string) => setDragOverId((prev) => (prev === id ? prev : id)),
+    [],
+  );
   const handleDragEnd = useCallback(() => {
     setDraggingId(null);
     setDragOverId(null);
@@ -185,38 +176,15 @@ export function SourcesPage() {
       color="teal"
       title={t.sourcesTitle}
       actions={
-        <>
-          <ActionButton
-            secondary
-            size="sm"
-            icon={IconActivity}
-            loading={pingingAll}
-            onClick={() => pingAllSources.mutate()}
-          >
-            {t.sourcesPingAll}
-          </ActionButton>
-          <ActionButton
-            secondary
-            size="sm"
-            icon={IconBolt}
-            loading={autoSortSources.isPending}
-            onClick={() => autoSortSources.mutate()}
-          >
-            {t.sourcesAutoSort}
-          </ActionButton>
-          <ActionButton
-            secondary
-            size="sm"
-            icon={IconRotate}
-            loading={resetSources.isPending}
-            onClick={confirmResetDefaults}
-          >
-            {t.sourcesReset}
-          </ActionButton>
-          <ActionButton size="sm" icon={IconPlus} onClick={openAddModal}>
-            {t.sourcesAdd}
-          </ActionButton>
-        </>
+        <SourcesHeaderActions
+          pingingAll={pingingAll}
+          autoSorting={autoSortSources.isPending}
+          resetting={resetSources.isPending}
+          onPingAll={() => pingAllSources.mutate()}
+          onAutoSort={() => autoSortSources.mutate()}
+          onReset={confirmResetDefaults}
+          onAdd={openAddModal}
+        />
       }
       top={
         sources.length > 0 && (
@@ -321,42 +289,7 @@ export function SourcesPage() {
               onPing={handlePing}
             />
           ))}
-
-          <M.Paper withBorder p="md" mt="xs">
-            <M.Stack gap="sm">
-              <M.Group justify="space-between" gap="sm">
-                <Row gap="sm" miw={0} flex={1}>
-                  <CategoryIcon icon={IconExternalLink} color="indigo" />
-                  <M.Text fw={600} size="sm">
-                    {t.sourcesExternalTitle}
-                  </M.Text>
-                </Row>
-                <ActionButton
-                  secondary
-                  size="sm"
-                  className={classes.noShrink}
-                  icon={IconUpload}
-                  iconSize={14}
-                  onClick={() => openImportWizard()}
-                >
-                  {t.actionImport}
-                </ActionButton>
-              </M.Group>
-              <M.Group gap={6}>
-                {EXTERNAL_MANIFEST_SITES.map((site) => (
-                  <ExternalLinkBadge
-                    key={site.url}
-                    href={site.url}
-                    size="sm"
-                    variant="outline"
-                    color="gray"
-                  >
-                    {site.label}
-                  </ExternalLinkBadge>
-                ))}
-              </M.Group>
-            </M.Stack>
-          </M.Paper>
+          <ExternalSitesCard onImport={() => openImportWizard()} />
         </M.Stack>
       )}
     </PageFrame>

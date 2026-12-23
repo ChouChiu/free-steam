@@ -7,7 +7,10 @@ import { ImportWizardBody } from "./ImportWizardBody";
 
 export function PackageWizardModal() {
   const t = useI18n();
-  const { mode, initialPath, exportAppIds, closeWizard } = usePackagesStore();
+  const mode = usePackagesStore((state) => state.mode);
+  const initialPath = usePackagesStore((state) => state.initialPath);
+  const exportAppIds = usePackagesStore((state) => state.exportAppIds);
+  const closeWizard = usePackagesStore((state) => state.closeWizard);
 
   return (
     <M.Modal

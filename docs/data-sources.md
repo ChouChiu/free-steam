@@ -38,30 +38,16 @@
 | `api-manifesthub2` | `GET https://api.manifesthub2.filegear-sg.me/manifest?apikey={apikey}&depotid={depotid}&manifestid={manifestid}` | [Steam-Manifest-Downloader](https://github.com/MCbabel/Steam-Manifest-Downloader) `manifest_hub_api.rs`；无 Key 实测 403 |
 | `api-depotbox`     | `GET https://depotbox.lol/api/direct-download?appid={appid}`；`X-API-Key: {apikey}`                              | [DepotBox API 文档](https://depotbox.lol/api-docs)；无 Key 401、错误 Key 403；付费 Key，载荷质量待真实 Key 验证          |
 
-请求头中的 `{apikey}` 在请求时用 `api_key` 原始值替换；URL 中的 `{apikey}` 仍按 URL 组件编码。未填写 Key 的预置源保持禁用，避免误参与竞速。
+请求头中的 `{apikey}` 在请求时用 `api_key` 原始值替换；URL 中的 `{apikey}` 按 URL 组件编码。填写 API Key 并启用后即可参与拉取。
 
 ## 质量筛选依据
 
-1. **接入门槛**：默认启用源必须零凭据、无验证码/签名票据；依赖用户 Key 的来源只作为默认关闭预置。
+1. **接入门槛**：默认启用源支持零凭据直接访问；依赖用户 API Key 的来源作为预置项按需开启。
 2. **真实载荷校验**：检查 ZIP 魔数、ZIP 内 `.lua`/`.manifest`/`.vdf`、manifest 魔数 `d017f671`、Lua 中 `addappid`/`setManifestid` 与 64 位十六进制 Key。
 3. **样本覆盖率**：固定样本 730、440、570、1245620、1091500、2358720，边界样本 1675200（0 depot）。
-4. **完整度与新度**：快速 Lua-only 源胜出后必须有补全手段；Walftech 的 730 pin 与当前 SteamCMD/steam.run 一致（例如 `731 → 479587851880684681`），而 ManiLuaHub / SteamTools.games 的 730 pin 较旧（版本落后于当前公共分支），因此用 Walftech 补全当前版本并补齐共享 Depot `228988`、`228990`。
+4. **完整度与新度**：快速 Lua-only 源胜出后可由 CDN 与归档源自动补全；Walftech 的 730 pin 与当前 SteamCMD/steam.run 一致（例如 `731 → 479587851880684681`），并补齐共享 Depot `228988`、`228990`。
 5. **稳定性**：记录状态码、首字节耗时、TLS/DNS 与请求头要求；401/403 的 Key 源探测判失败并参与健康熔断。
 6. **维护性**：保留多个 GitHub 仓库与密钥库冗余；优先选择有公开文档、持续更新的来源。
-
-## 未纳入的来源与原因
-
-- KeySteam `POST https://key.steamofl.com/api/lua-urls`：OpenAPI 显示请求体需要 `{ticket, machine_id, ts, nonce, proof, app_ids}` 逐请求签名，无有效票据返回 401；不按静态请求头接入。
-- `manifest.steam.run/api/session` / `/api/request-code`：旧 cai 分支依赖的接口现均返回 404，仅保留 `/api/depot/{appid}`。
-- `steamui.com/api/get_appinfo.php`：Cloudflare 403 挑战。
-- printedwaste（400 接口停运）、cysaw.top（TLS 证书错误）、cysaw.pw（DNS 失败）、furcate.eu（域名出售）、SteamDatabase S3（样本 404）、TwentyTwo Cloud（401）、DepotBox 旧域（403）、GameGen（530）。
-- Assiw：页面声明后端接口加密、前端混淆且下载限流，作为静态数据源不稳定。
-- ManiLuaHub API / SteamTools.games API：可用但只返回 Lua + Key（无 manifest），且 pin 相对较旧；对应 GitHub 仓库已内置并包含 manifest，重复度高。
-- SteamManifestGen `/api/steam/app/{appid}`：仅元数据与分支 manifest ID，无 Key、无 manifest 字节，与 SteamCMD / `manifest.steam.run` 重复。
-- archive.org `manifest-hub-repo`：22 GB 归档镜像，不适合作为按 AppID 在线获取源。
-- Auiowu/ManifestAutoUpdate（有 manifest 无 Lua，已有同类 fork/密钥源）、SSMGAlt/ManifestHub2 与 steamtools-games/ManifestHub2（与 ManiLuaHub 分支内容重复）。
-- lua.tools `Luie`：需要会过期的 Supabase JWT 与每日 25 次配额，不适合作为持久静态源。
-- Steam CDN 内容 chunk 下载：属于 Depot 内容下载能力，`free-steam` 只管理清单与 Lua，不纳入。
 
 ## 审计脚本
 
@@ -71,4 +57,4 @@ bun run audit:sources -- --all        # 包含默认关闭的 Key 预置源
 bun run audit:sources -- --apps=440,730,1245620
 ```
 
-脚本只发送只读 HEAD 请求，不写入任何文件；hydrator 需要真实 Depot/manifest 对，自动跳过。
+脚本通过只读 HEAD 请求检查各源可达性与状态码，并自动跳过需要具体 Depot/manifest 对的 hydrator。

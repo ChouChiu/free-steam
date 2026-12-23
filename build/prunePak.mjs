@@ -5,7 +5,6 @@ const PAK_V5_HEADER_BYTES = 12;
 const ENTRY_BYTES = 6;
 const ALIAS_BYTES = 4;
 
-// Chromium Brotli-compressed PAK entries use a 2-byte magic (0x1e 0x9b) + 6-byte LE uncompressed length.
 const isChromiumBrotli = (buf) =>
   buf.byteLength > 8 && buf[0] === 0x1e && buf[1] === 0x9b;
 const isGzip = (buf) =>
@@ -50,11 +49,6 @@ export function classifyPakPayload(payload) {
   return "keep";
 }
 
-/**
- * Parses a Chrome PAK v5 buffer and replaces matched unused resource payloads
- * (WebAudio HRTF FLAC impulse responses and DevTools frontend bundles) with
- * zero-byte entries while preserving every resource ID and alias table entry.
- */
 export function prunePakBuffer(input) {
   if (input.byteLength < PAK_V5_HEADER_BYTES) {
     throw new Error("Invalid PAK buffer: too small");
@@ -105,7 +99,6 @@ export function prunePakBuffer(input) {
     }
   }
 
-  // Sentinel entry sits at cursor; aliases immediately follow.
   const sentinelId = input.readUInt16LE(cursor);
   const aliasesSlice = input.subarray(
     cursor + ENTRY_BYTES,

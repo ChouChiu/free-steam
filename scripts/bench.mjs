@@ -153,7 +153,6 @@ async function runMicroBenchmarks() {
     "../src/features/library/shared/libraryFilters.ts"
   );
 
-  // Warmup + measure parseLua
   const sampleLua = Array.from(
     { length: 40 },
     (_, i) =>
@@ -164,7 +163,6 @@ async function runMicroBenchmarks() {
   for (let i = 0; i < 1000; i++) parseLua(sampleLua, 1091500);
   const parseLua_1000x_ms = +(performance.now() - t0).toFixed(2);
 
-  // Warmup + measure VDF read + merge
   const vdfLines = [
     '"InstallConfigStore" { "Software" { "Valve" { "Steam" { "depots" {',
   ];
@@ -187,7 +185,6 @@ async function runMicroBenchmarks() {
   }
   const vdfReadMerge_200x_ms = +(performance.now() - t0).toFixed(2);
 
-  // Warmup + measure filterAndSortLibrary
   const lib = Array.from({ length: 5000 }, (_, i) => ({
     app_id: 1000 + i,
     name: `Game Title ${5000 - i} Edition`,
@@ -218,7 +215,6 @@ async function runMicroBenchmarks() {
   }
   const filterSort5000_200x_ms = +(performance.now() - t0).toFixed(2);
 
-  // SQLite depot_keys write + batch lookup (works for both legacy db.ts and split sqlite.ts + SourcesRepo)
   const tmpDb = path.join(os.tmpdir(), `fs-bench-${Date.now()}.db`);
   const entries = Array.from({ length: 50_000 }, (_, i) => [
     100000 + i,
@@ -373,9 +369,7 @@ async function probeElectronRuntime(usePackaged) {
     if (match) {
       try {
         startup = JSON.parse(match[1]);
-      } catch {
-        // ignore malformed line
-      }
+      } catch {}
     }
   });
   await new Promise((r) => setTimeout(r, 3200));

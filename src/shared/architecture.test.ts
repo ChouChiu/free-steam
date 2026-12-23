@@ -54,7 +54,6 @@ describe("vertical feature-driven architecture boundaries", () => {
       const currentFeature = featureMatch?.[1] ?? null;
 
       for (const spec of imports) {
-        // 1. Process isolation
         if (isRenderer) {
           if (spec.startsWith("node:")) {
             violations.push(`${rel} -> forbidden node import "${spec}"`);
@@ -74,9 +73,6 @@ describe("vertical feature-driven architecture boundaries", () => {
           violations.push(`${rel} -> forbidden renderer import "${spec}"`);
         }
 
-        // 2. Cross-feature boundary guard:
-        //    - features/* must NEVER import another feature (zero cross-feature coupling).
-        //    - app/* (composition root) may import feature barrels, shared/*, or lazy page entries.
         const targetMatch = spec.match(/^@features\/([^/]+)(?:\/(.*))?$/);
         if (targetMatch && targetMatch[1] !== currentFeature) {
           if (currentFeature !== null) {

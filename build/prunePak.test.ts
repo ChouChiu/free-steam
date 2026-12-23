@@ -76,7 +76,6 @@ describe("prunePakBuffer", () => {
     );
     expect(res.outputBytes).toBe(pak.byteLength - res.bytesSaved);
 
-    // Verify all 4 resource IDs & 1 alias remain valid in output PAK v5
     const out = res.buffer;
     expect(out.readUInt32LE(0)).toBe(5);
     expect(out.readUInt16LE(8)).toBe(4);

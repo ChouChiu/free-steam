@@ -92,9 +92,7 @@ export async function drainResponse(
   if (!response?.body) return;
   try {
     await response.body.cancel();
-  } catch {
-    // Response stream already closed or cancelled
-  }
+  } catch {}
 }
 
 export function validateExternalUrl(rawUrl: string): string {

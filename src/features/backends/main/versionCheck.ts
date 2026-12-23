@@ -48,9 +48,7 @@ function readFirstVersionMarker(
           .split(/\r?\n/, 1)[0]
           ?.trim();
         if (line) return line;
-      } catch {
-        // Unreadable version marker file; try next candidate
-      }
+      } catch {}
     }
   }
   return null;

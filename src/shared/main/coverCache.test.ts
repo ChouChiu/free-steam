@@ -93,7 +93,6 @@ describe("coverCache", () => {
       await fsp.writeFile(file, new Uint8Array([9, 8, 7, 6]));
       const first = await cache.getOrFetch(440, null as never, null);
       expect(first.byteLength).toBe(4);
-      // Remove disk file — second read must hit memory LRU without touching disk
       await fsp.unlink(file);
       const second = await cache.getOrFetch(440, null as never, null);
       expect(Array.from(second)).toEqual([9, 8, 7, 6]);

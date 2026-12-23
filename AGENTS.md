@@ -31,6 +31,8 @@ Engineering rules and workflow conventions for AI coding agents working in `free
 3. **Institutional memory via `HANDOFF.md`:** Document every trap and lesson learned in [`HANDOFF.md`](./HANDOFF.md), and always check it before starting a new task.
 4. **Production performance as acceptance criteria:** For any task involving release, packaging, deployment, or production runtime behavior, treat startup time, memory footprint, bundle size, and I/O overhead as first-class design and acceptance criteria.
 5. **UI minimalism:** Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
+6. **No comments by default:** Do not write code comments unless they have a direct functional role in code (e.g., compiler/linter directives such as `/// <reference ... />` or `biome-ignore`) or warn of severe consequences (e.g., breaking startup or corrupting data).
+7. **Capability-focused documentation:** Documentation should focus on what the software or feature can do, rather than listing what it will not do or why excluded items were rejected.
 
 ---
 

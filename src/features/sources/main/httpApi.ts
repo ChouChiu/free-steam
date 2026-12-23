@@ -97,7 +97,6 @@ async function pingHead(
   try {
     let result = await measureOnce();
     if (!wasWarm && isHealthyStatus(result.status)) {
-      // First request established DNS/TCP/TLS; measure steady-state HTTP/2 RTT.
       result = await measureOnce();
     }
     return {
@@ -250,7 +249,6 @@ export async function fetchGithubRepo(
     String(appId),
   );
 
-  // Direct codeload branch archive: 1 request, zero GitHub REST API rate-limit quota.
   const zipResponse = await githubGetResilient(
     http,
     `https://codeload.github.com/${repo}/zip/refs/heads/${branch}`,

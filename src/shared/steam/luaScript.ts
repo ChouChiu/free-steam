@@ -12,7 +12,6 @@ export interface LuaManifestScript {
   tokens: [number, string][];
 }
 
-// Single-pass regex compiled natively by V8 Irregexp / JSC YARR JIT
 const LUA_STMT_RE =
   /^[ \t]*(?:(addappid)\s*\(\s*(\d+)(?:\s*,\s*(\d+))?(?:\s*,\s*(["'])([0-9a-f]{64})\4)?\s*\)|(setmanifestid)\s*\(\s*(\d+)\s*,\s*(?:(["'])(\d+)\8|(\d+))(?:\s*,\s*\d+)?\s*\)|(addtoken)\s*\(\s*(\d+)\s*,\s*(?:(["'])((?:(?!\13).)+)\13|(\d+))\s*\))[ \t]*(?:--[^\r\n]*)?$/gim;
 

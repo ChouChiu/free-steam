@@ -14,7 +14,6 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "fs-lite-deb-"));
 try {
-  // 1. Stage minimal app payload (out/* + minimal package.json) and pack app.asar
   const asarSrc = path.join(workDir, "asar-src");
   fs.mkdirSync(asarSrc, { recursive: true });
   fs.cpSync(path.join(ROOT, "out"), path.join(asarSrc, "out"), {
@@ -46,7 +45,6 @@ try {
   const asarDest = path.join(libDir, "app.asar");
   await createPackage(asarSrc, asarDest);
 
-  // 2. Launcher script locating system Electron cleanly
   const launcher = `#!/bin/sh
 set -e
 ELECTRON_BIN=""
@@ -65,7 +63,6 @@ exec "$ELECTRON_BIN" /usr/lib/free-steam/app.asar "$@"
   const binPath = path.join(binDir, "free-steam");
   fs.writeFileSync(binPath, launcher, { mode: 0o755 });
 
-  // 3. Desktop entry + icons
   const desktop = `[Desktop Entry]
 Name=Free Steam
 Comment=Steam manifest & depot manager
@@ -86,7 +83,6 @@ StartupWMClass=Free Steam
     path.join(pngDir, "free-steam.png"),
   );
 
-  // 4. DEBIAN/control
   const installedKb = Math.ceil(
     (fs.statSync(asarDest).size +
       fs.statSync(path.join(ROOT, "build/icon.png")).size) /
@@ -106,7 +102,6 @@ Description: ${pkg.description} (system Electron lightweight package)
 `;
   fs.writeFileSync(path.join(debianDir, "control"), control);
 
-  // 5. Build maximum xz-compressed .deb
   const debPath = path.join(outDir, `free-steam-lite_${version}_all.deb`);
   execFileSync(
     "dpkg-deb",

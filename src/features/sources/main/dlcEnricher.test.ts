@@ -239,8 +239,6 @@ describe("mergeLuaDlcsFile", () => {
     try {
       const luaPath = path.join(tmpDir, "1245620.lua");
 
-      // 1. Owned base game (no existing lua yet): includes both a same-ID content DLC (2778580)
-      //    and a separate-ID DLC (1922350)
       const created = await mergeLuaDlcsFile(luaPath, {
         app_id: 1245620,
         depots: [
@@ -260,7 +258,6 @@ describe("mergeLuaDlcsFile", () => {
       expect(parsedCreated.dlc_ids).toEqual([1922350]);
       expect(parsedCreated.depots.map((d) => d.depot_id)).toEqual([2778580]);
 
-      // 2. Non-destructive merge adds additional DLC depot & unlock-only DLC while preserving existing ones
       const merged = await mergeLuaDlcsFile(luaPath, {
         app_id: 1245620,
         depots: [

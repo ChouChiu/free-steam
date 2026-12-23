@@ -189,9 +189,7 @@ export async function enrichBundleWithAppInfo(
         }
       }
     }
-  } catch {
-    // Token enrichment is best-effort
-  }
+  } catch {}
 
   return stats;
 }

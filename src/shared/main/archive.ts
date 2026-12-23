@@ -170,7 +170,7 @@ export async function zipAsync(
     offsets.push(offset);
     view.setUint32(offset, SIG_LOCAL, true);
     view.setUint16(offset + 4, 20, true);
-    view.setUint16(offset + 6, 0x0800, true); // UTF-8 filename flag
+    view.setUint16(offset + 6, 0x0800, true);
     view.setUint16(offset + 8, method, true);
     view.setUint32(offset + 14, item.crc, true);
     view.setUint32(offset + 18, item.payload.byteLength, true);

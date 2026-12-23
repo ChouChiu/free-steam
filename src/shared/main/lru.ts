@@ -11,11 +11,6 @@ interface CacheEntry<V> {
   expiresAt: number;
 }
 
-/**
- * Lightweight native-Map LRU cache with optional byte-size cap and TTL.
- * Uses V8/JSC's C++ Map insertion-order preservation for O(1) LRU eviction
- * without pre-allocating large internal ring buffers.
- */
 export class TtlLruCache<K, V> {
   private readonly map = new Map<K, CacheEntry<V>>();
   private readonly max: number;

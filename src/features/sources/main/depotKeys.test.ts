@@ -75,7 +75,6 @@ describe("SQLite-indexed depotKeys", () => {
     expect(repo.getDepotKeysBatch("dk-src", [731]).get(731)).toBe(KEY_A);
     expect(repo.getDepotKeyMeta("dk-src")?.etag).toBe('"etag-1"');
 
-    // Expire updated_at so next call issues conditional request
     repo.touchDepotKeyMeta("dk-src", 0);
     await ensureDepotKeysSynced(
       fakeHttp,
@@ -99,7 +98,6 @@ describe("SQLite-indexed depotKeys", () => {
       "303": "not-hex",
       "404": KEY_A,
     });
-    // Split every 7 bytes so keys, colons, quotes, and 64-hex values break across chunks
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         for (let i = 0; i < json.length; i += 7) {

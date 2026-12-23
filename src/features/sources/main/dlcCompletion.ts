@@ -144,9 +144,7 @@ export async function buildDlcCompletionBundle(
       appId,
       ...bundle.dlc_ids,
     ]);
-  } catch {
-    // Token enrichment is best-effort
-  }
+  } catch {}
 
   if (
     bundle.depots.some((depot) => depot.manifest_id && !depot.manifest_bytes)

@@ -91,7 +91,6 @@ export async function getSystemAccentColor(): Promise<string | null> {
   }
 
   if (process.platform === "linux") {
-    // Prefer reading kdeglobals natively via node:fs before spawning gdbus.
     const kdeContent = await fsp
       .readFile(resolveKdeGlobalsPath(), "utf8")
       .catch(() => null);
@@ -119,9 +118,7 @@ export async function getSystemAccentColor(): Promise<string | null> {
         cachedAccentHex = portalHex;
         return portalHex;
       }
-    } catch {
-      // XDG desktop portal may be unavailable in headless or minimal sessions
-    }
+    } catch {}
 
     cachedAccentHex = null;
     return null;
@@ -155,8 +152,6 @@ export function subscribeSystemAccentColor(
   }
 
   if (process.platform === "linux") {
-    // Use Electron's nativeTheme + native fs.watch on kdeglobals instead of
-    // keeping a persistent gdbus monitor child process alive.
     let disposed = false;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     let removeThemeListener: (() => void) | null = null;

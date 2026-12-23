@@ -89,7 +89,6 @@ describe("net", () => {
     expect(pool.isOriginWarm("https://cdn.jsdelivr.net/c")).toBe(true);
     expect(pool.isOriginWarm("https://github.com/other")).toBe(true);
 
-    // Calling again while warm sends zero extra requests
     await pool.warmOrigins(["https://cdn.jsdelivr.net/d"], { proxy_url: null });
     expect(seenUrls).toHaveLength(2);
 

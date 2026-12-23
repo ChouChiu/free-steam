@@ -125,9 +125,7 @@ async function exportGameZip(
     }
     zipEntries[`${appId}.lua`] = Buffer.from(luaText);
     filesWritten++;
-  } catch {
-    // Lua file is optional for VDF-only games
-  }
+  } catch {}
 
   const limit = createLimiter(12);
   await Promise.all(

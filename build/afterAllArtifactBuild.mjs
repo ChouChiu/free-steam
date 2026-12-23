@@ -44,9 +44,7 @@ async function resolveMksquashfs() {
   try {
     await execFileAsync("mksquashfs", ["-version"]);
     return "mksquashfs";
-  } catch {
-    // Fall back to electron-builder's cached AppImage tooling
-  }
+  } catch {}
   const cacheRoot = path.join(
     process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
     "electron-builder",
@@ -68,9 +66,7 @@ async function resolveMksquashfs() {
         try {
           await fs.access(candidate);
           return candidate;
-        } catch {
-          // Try next cached candidate
-        }
+        } catch {}
       }
     }
   } catch {
@@ -119,7 +115,6 @@ async function recompressDebWithBcjXz(debPath) {
       { cwd: workDir },
     );
 
-    // Validate the repacked .deb before replacing the original artifact
     await execFileAsync("dpkg-deb", ["--info", repackedDeb], { cwd: workDir });
 
     const nextStat = await fs.stat(repackedDeb);
@@ -181,7 +176,6 @@ export async function recompressAppImageWithBcjXz(appImagePath) {
       { mode: 0o755 },
     );
 
-    // Verify self-extraction succeeds before replacing the original AppImage
     const verifyDir = path.join(workDir, "verify");
     await fs.mkdir(verifyDir, { recursive: true });
     await execFileAsync(repackedPath, ["--appimage-extract", "AppRun"], {

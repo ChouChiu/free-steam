@@ -9,9 +9,7 @@ const KEEP_MAC_LPROJ = new Set(["en.lproj", "zh_CN.lproj"]);
 async function removeIfExists(targetPath) {
   try {
     await fs.rm(targetPath, { recursive: true, force: true });
-  } catch {
-    // Ignore missing files during platform-specific cleanup
-  }
+  } catch {}
 }
 
 async function pruneDir(dirPath, shouldKeep) {
@@ -89,8 +87,7 @@ export default async function afterPack(context) {
   }
 
   if (electronPlatformName === "linux") {
-    // App disables Vulkan & WebGL on Linux and does not use Crashpad reporting;
-    // keep libffmpeg.so which is a DT_NEEDED ELF dependency of the Electron binary.
+    // Do not remove libffmpeg.so: it is a DT_NEEDED ELF dependency of the Electron binary and removing it breaks startup.
     await Promise.all([
       removeIfExists(path.join(appOutDir, "libvulkan.so.1")),
       removeIfExists(path.join(appOutDir, "libvk_swiftshader.so")),

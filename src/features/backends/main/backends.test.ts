@@ -200,7 +200,6 @@ describe("backends (6 core adapters)", () => {
       const f2 = path.join(luaDir, "200.lua");
       fs.writeFileSync(f1, "addappid(100)\naddappid(101)\n", "utf8");
       fs.writeFileSync(f2, "addappid(200)\n", "utf8");
-      // Non-numeric lua file should be ignored
       fs.writeFileSync(
         path.join(luaDir, "notes.lua"),
         "addappid(999)\n",
@@ -211,7 +210,6 @@ describe("backends (6 core adapters)", () => {
       expect(first.map((g) => g.app_id)).toEqual([100, 200]);
       expect(first[0].dlc_ids).toEqual([101]);
 
-      // Modify f1 with new size and future mtime to ensure invalidation
       fs.writeFileSync(
         f1,
         "addappid(100)\naddappid(101)\naddappid(102)\n",
@@ -223,7 +221,6 @@ describe("backends (6 core adapters)", () => {
       const second = await listLuaGamesInDir(luaDir);
       expect(second[0].dlc_ids).toEqual([101, 102]);
 
-      // Delete f2 and verify removal
       fs.unlinkSync(f2);
       const third = await listLuaGamesInDir(luaDir);
       expect(third.map((g) => g.app_id)).toEqual([100]);

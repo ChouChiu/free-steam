@@ -36,7 +36,7 @@ Free Steam —— 一款基于 Electron 构建的全新 Steam 入库工具，完
 | Millennium / LuaTools | Linux / Windows | `ext/plugins` + Lua，支持自动安装与更新 |
 | LuaPlugin             | Windows         | 兼容 BST / SteamTools / `stplug-in`     |
 | GreenLuma             | Windows         | `AppList` + VDF                         |
-| Manual Export         | 全平台          | 仅导出 Lua 或 Zip 文件                  |
+| Manual Export         | 全平台          | 导出 Lua 或 Zip 文件                    |
 
 ## 开发与构建
 

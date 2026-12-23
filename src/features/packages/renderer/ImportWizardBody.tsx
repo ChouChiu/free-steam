@@ -237,9 +237,7 @@ export function ImportWizardBody({
                   try {
                     setInstallReport(await importPackage.mutateAsync(filePath));
                     setStep(2);
-                  } catch {
-                    // Mutation onError already surfaces toast notification
-                  }
+                  } catch {}
                 }}
               >
                 {t.pkgConfirmImport}

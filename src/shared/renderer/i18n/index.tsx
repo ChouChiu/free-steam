@@ -12,7 +12,6 @@ import zhCn from "./locales/zh-cn.json";
 export type I18nKey = keyof typeof zhCn;
 export type I18nDict = Record<I18nKey, string>;
 
-// Compile-time guard: every locale file must contain the exact same keys as zh-cn.json.
 type AssertExactKeys<T extends Record<I18nKey, string>> =
   Exclude<keyof T, I18nKey> extends never ? T : never;
 

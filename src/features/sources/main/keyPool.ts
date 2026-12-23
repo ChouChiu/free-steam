@@ -36,9 +36,7 @@ export async function resolveKeysFromPools(
         signal,
         buildSourceHeaders(source),
       );
-    } catch {
-      // Try the next key database source
-    }
+    } catch {}
     const batch = repo.getDepotKeysBatch(source.id, remaining());
     for (const [depotId, key] of batch) keys.set(depotId, key);
   }
@@ -57,9 +55,7 @@ export async function resolveKeysFromPools(
       for (const [depotId, key] of luaKeys) {
         if (!keys.has(depotId)) keys.set(depotId, key);
       }
-    } catch {
-      // Try the next KeySteam Lua source
-    }
+    } catch {}
   }
 
   return keys;

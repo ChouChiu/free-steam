@@ -169,9 +169,7 @@ export function isSteamPidFileAlive(
         .trim()
         .toLowerCase();
       if (comm === "steam" || comm === "steam.sh") return true;
-    } catch {
-      // PID file missing or process already exited
-    }
+    } catch {}
   }
   return false;
 }

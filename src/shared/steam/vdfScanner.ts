@@ -95,7 +95,6 @@ function decodeEscapedQuoted(
   return { text: out, end: j };
 }
 
-// Token kind codes: 0 = string, 1 = '{', 2 = '}'
 export const TOK_STRING = 0;
 export const TOK_OPEN = 1;
 export const TOK_CLOSE = 2;

@@ -36,7 +36,7 @@ Source provenance, request headers, and quality screening are documented in [`do
 | Millennium / LuaTools | Linux / Windows | `ext/plugins` + Lua; in-app install & update   |
 | LuaPlugin             | Windows         | Compatible with BST / SteamTools / `stplug-in` |
 | GreenLuma             | Windows         | `AppList` + VDF                                |
-| Manual Export         | Cross-platform  | Exports Lua or zip archives only               |
+| Manual Export         | Cross-platform  | Exports Lua or zip archives                    |
 
 ## Development
 

@@ -6,8 +6,8 @@ describe("TtlLruCache", () => {
     const cache = new TtlLruCache<string, number>({ max: 2 });
     cache.set("a", 1);
     cache.set("b", 2);
-    expect(cache.get("a")).toBe(1); // refreshes "a"
-    cache.set("c", 3); // evicts "b"
+    expect(cache.get("a")).toBe(1);
+    cache.set("c", 3);
     expect(cache.has("b")).toBe(false);
     expect(cache.get("a")).toBe(1);
     expect(cache.get("c")).toBe(3);
@@ -19,10 +19,10 @@ describe("TtlLruCache", () => {
       sizeCalculation: (buf) => buf.byteLength,
     });
     cache.set(1, new Uint8Array(6));
-    cache.set(2, new Uint8Array(6)); // evicts 1
+    cache.set(2, new Uint8Array(6));
     expect(cache.has(1)).toBe(false);
     expect(cache.has(2)).toBe(true);
-    cache.set(3, new Uint8Array(12)); // exceeds maxSize, ignored
+    cache.set(3, new Uint8Array(12));
     expect(cache.has(3)).toBe(false);
   });
 

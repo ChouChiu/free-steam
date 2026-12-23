@@ -116,9 +116,7 @@ export async function parsePayloadBytes(
         );
         if (bundle) return bundle;
       }
-    } catch {
-      // Not valid JSON; continue trying VDF/Lua formats
-    }
+    } catch {}
   }
 
   if (body.includes("DecryptionKey")) {

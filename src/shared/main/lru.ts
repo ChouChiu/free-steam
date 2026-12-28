@@ -83,23 +83,30 @@ export class TtlLruCache<K, V> {
     this.totalSize = 0;
   }
 
+  pruneExpired(now = Date.now()): void {
+    if (this.ttl <= 0) return;
+    for (const [key, entry] of this.map) {
+      if (entry.expiresAt <= now) this.deleteEntry(key, entry);
+    }
+  }
+
   private deleteEntry(key: K, entry: CacheEntry<V>): void {
     this.map.delete(key);
     this.totalSize -= entry.size;
   }
 
   private evictIfNeeded(): void {
-    const now = this.ttl > 0 ? Date.now() : 0;
-    while (this.map.size > this.max || this.totalSize > this.maxSize) {
-      const oldest = this.map.entries().next().value;
-      if (!oldest) break;
-      this.deleteEntry(oldest[0], oldest[1]);
-    }
-    if (now > 0) {
+    if (this.ttl > 0) {
+      const now = Date.now();
       for (const [key, entry] of this.map) {
         if (entry.expiresAt > now) break;
         this.deleteEntry(key, entry);
       }
+    }
+    while (this.map.size > this.max || this.totalSize > this.maxSize) {
+      const oldest = this.map.entries().next().value;
+      if (!oldest) break;
+      this.deleteEntry(oldest[0], oldest[1]);
     }
   }
 }

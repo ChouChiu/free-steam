@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { registerBackendsIpc } from "@features/backends/main/index.ts";
 import { registerDiscoverIpc } from "@features/discover/main/index.ts";
 import { registerLibraryIpc } from "@features/library/main/index.ts";
@@ -16,7 +17,7 @@ import { createMainContainer } from "./container.ts";
 import { registerCoverProtocol } from "./coverProtocol.ts";
 import { createMainWindow } from "./window.ts";
 
-const MAIN_START_MS = performance.now();
+const MAIN_ENTRY_MS = performance.now();
 const BENCH_STARTUP = process.env.FREESTEAM_BENCH_STARTUP === "1";
 
 function mergeFeatureSwitch(switchName: string, features: string[]): void {
@@ -91,7 +92,7 @@ function sendToRenderer(channel: string, payload?: unknown): void {
 
 void app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
-  const appReadyMs = performance.now() - MAIN_START_MS;
+  const appReadyMs = performance.now();
   Menu.setApplicationMenu(null);
 
   const container = createMainContainer(sendToRenderer);
@@ -121,12 +122,18 @@ void app.whenReady().then(() => {
   const openMainWindow = () =>
     createMainWindow({
       darkTheme: container.configRef().dark_theme !== false,
-      onReadyToShow: () => {
+      onReveal: (showReason) => {
         if (BENCH_STARTUP && !warmedUp) {
-          const readyToShowMs = performance.now() - MAIN_START_MS;
-          console.log(
-            `[bench:startup] ${JSON.stringify({ appReadyMs: +appReadyMs.toFixed(1), readyToShowMs: +readyToShowMs.toFixed(1) })}`,
-          );
+          const windowShownMs = +performance.now().toFixed(1);
+          const metrics = {
+            mainEntryMs: +MAIN_ENTRY_MS.toFixed(1),
+            appReadyMs: +appReadyMs.toFixed(1),
+            windowShownMs,
+            readyToShowMs:
+              showReason === "ready-to-show" ? windowShownMs : null,
+            showReason,
+          };
+          console.log(`[bench:startup] ${JSON.stringify(metrics)}`);
         }
         if (!warmedUp) {
           warmedUp = true;

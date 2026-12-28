@@ -266,8 +266,17 @@ export function GlobalSpotlight() {
       onQueryChange={setQuery}
       nothingFound={t.spotlightEmpty}
       highlightQuery
-      shortcut={["mod + K"]}
+      shortcut={null}
+      aria-label={t.spotlightButton}
+      getResultsAnnouncement={(count) =>
+        count === 0
+          ? t.spotlightEmpty
+          : count === 1
+            ? t.spotlightOneResult
+            : t.spotlightResultsCount.replace("{count}", String(count))
+      }
       searchProps={{
+        "aria-label": t.spotlightTrigger,
         leftSection: <AppIcon icon={IconSearch} size={18} />,
         rightSection: loadingSpinner(isBusy),
         placeholder: t.spotlightTrigger,

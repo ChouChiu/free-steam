@@ -18,7 +18,9 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  animation: slide-in-x 180ms var(--motion-spring-gentle) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: slide-in-x 180ms var(--motion-spring-gentle) both;
+  }
 }
 
 .coverFrame {

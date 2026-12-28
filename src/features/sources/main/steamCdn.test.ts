@@ -170,4 +170,57 @@ describe("steamCdn", () => {
     ).toBe(true);
     clearSteamCdnCaches();
   });
+
+  for (const status of [401, 403, 404]) {
+    test(`advances to the next request-code provider on CDN HTTP ${status}`, async () => {
+      clearSteamCdnCaches();
+      const requests: string[] = [];
+      const firstCodeUrl = "https://gmrc.wudrm.com/manifest/123456";
+      const secondCodeUrl = "http://gmrc.wudrm.com/manifest/123456";
+      const firstHost =
+        "https://first.steamcontent.com/depot/441/manifest/123456/5";
+      const fakeHttp = {
+        async request(url: string) {
+          requests.push(url);
+          if (url === steamCdnSource.repo_or_url) {
+            return Response.json({
+              response: {
+                servers: [
+                  { host: "first.steamcontent.com", load: 1 },
+                  { host: "second.steamcontent.com", load: 2 },
+                ],
+              },
+            });
+          }
+          if (url === firstCodeUrl) return new Response("111");
+          if (url === secondCodeUrl) return new Response("222");
+          if (url === `${firstHost}/111`) return new Response(null, { status });
+          if (url === `${firstHost}/222`) return new Response(MANIFEST_BYTES);
+          throw new Error(`Unexpected request: ${url}`);
+        },
+      } as unknown as HttpClientPool;
+
+      try {
+        expect(
+          await fetchManifestViaSteamCdn(
+            fakeHttp,
+            testCfg,
+            steamCdnSource,
+            440,
+            441,
+            "123456",
+          ),
+        ).toEqual(MANIFEST_BYTES);
+        expect(requests).toEqual([
+          steamCdnSource.repo_or_url,
+          firstCodeUrl,
+          `${firstHost}/111`,
+          secondCodeUrl,
+          `${firstHost}/222`,
+        ]);
+      } finally {
+        clearSteamCdnCaches();
+      }
+    });
+  }
 });

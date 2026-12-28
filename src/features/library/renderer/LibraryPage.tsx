@@ -4,7 +4,9 @@ import { ActionButton, PageFrame, Row } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import {
   useBatchInstallGamesMutation,
+  useBatchUninstallGamesMutation,
   useInstallGameMutation,
+  useLibraryQuery,
   usePrefetchGameDetail,
 } from "@shared/renderer/queries";
 import {
@@ -24,14 +26,10 @@ import {
   useState,
 } from "react";
 import { filterAndSortLibrary } from "../shared/libraryFilters";
-import {
-  useBatchUninstallGamesMutation,
-  useLibraryQuery,
-  useLibraryStore,
-} from ".";
 import type { LibraryItemProps } from "./GameItems";
 import { LibraryContent } from "./LibraryContent";
 import { BatchActionBar, LibraryToolbar } from "./LibraryControls";
+import { useLibraryStore } from "./state";
 import {
   useLibraryKeyboardNav,
   useVirtualizedGridLayout,
@@ -67,6 +65,7 @@ export function LibraryPage({
   const setFilterBy = useLibraryStore((state) => state.setFilterBy);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const revealRef = useRef<((index: number) => void) | null>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [batchMode, setBatchMode] = useState(false);
@@ -86,7 +85,16 @@ export function LibraryPage({
   const { shouldVirtualize, columns, rows, estimatedRowHeight } =
     useVirtualizedGridLayout(scrollRef, visibleGames, viewMode === "grid");
 
-  useLibraryKeyboardNav(visibleGames, selectedAppId, selectGame);
+  useLibraryKeyboardNav({
+    items: visibleGames,
+    selectedAppId,
+    onSelect: selectGame,
+    scrollRef,
+    revealRef,
+    columns: viewMode === "grid" ? columns : 1,
+    movesFocus: !useInspectorDrawer,
+    enabled: !batchMode,
+  });
 
   const toggleChecked = useCallback((appId: number) => {
     setCheckedIds((prev) => {
@@ -141,6 +149,7 @@ export function LibraryPage({
       color="blue"
       title={t.navLibrary}
       scrollRef={scrollRef}
+      viewportProps={{ tabIndex: 0, role: "group", "aria-label": t.navLibrary }}
       badge={
         <Row>
           <M.Badge variant="outline" color="brand" aria-live="polite">
@@ -211,6 +220,7 @@ export function LibraryPage({
         rows={rows}
         estimatedRowHeight={estimatedRowHeight}
         scrollRef={scrollRef}
+        revealRef={revealRef}
         buildItemProps={buildItemProps}
         onGoDiscover={() => setActivePage("discover")}
         onOpenImport={() => openImportWizard()}

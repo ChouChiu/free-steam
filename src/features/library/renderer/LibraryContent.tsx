@@ -20,6 +20,9 @@ import type { CSSProperties, RefObject } from "react";
 import { GameCard, GameRow, type LibraryItemProps } from "./GameItems";
 import classes from "./LibraryPage.module.css";
 
+const gameKey = (item: LibraryItem) => item.app_id;
+const gridRowKey = (row: LibraryItem[]) => row.map(gameKey).join(":");
+
 function LibraryListSkeleton() {
   return (
     <M.Stack gap="xs" pb="md" aria-hidden="true">
@@ -53,6 +56,7 @@ export function LibraryContent({
   rows,
   estimatedRowHeight,
   scrollRef,
+  revealRef,
   buildItemProps,
   onGoDiscover,
   onOpenImport,
@@ -69,6 +73,7 @@ export function LibraryContent({
   rows: LibraryItem[][];
   estimatedRowHeight: number;
   scrollRef: RefObject<HTMLDivElement | null>;
+  revealRef: RefObject<((index: number) => void) | null>;
   buildItemProps: (item: LibraryItem) => LibraryItemProps;
   onGoDiscover: () => void;
   onOpenImport: () => void;
@@ -145,9 +150,10 @@ export function LibraryContent({
 
     return (
       <VirtualList
-        key={`g-${columns}-${estimatedRowHeight}`}
+        key="grid"
         items={rows}
         scrollRef={scrollRef}
+        revealRef={revealRef}
         estimateSize={estimatedRowHeight}
         overscan={2}
         paddingStart={6}
@@ -155,7 +161,7 @@ export function LibraryContent({
         mb="var(--mantine-spacing-lg)"
         rowPaddingInline="2px"
         rowPaddingBottom="var(--mantine-spacing-sm)"
-        getKey={(_, rowIndex) => rowIndex}
+        getKey={gridRowKey}
         renderItem={(rowItems) => (
           <div
             className={classes.virtualGridRow}
@@ -172,8 +178,10 @@ export function LibraryContent({
 
   return (
     <VirtualList
+      key="list"
       items={visibleGames}
       scrollRef={scrollRef}
+      revealRef={revealRef}
       estimateSize={74}
       overscan={2}
       paddingStart={6}
@@ -182,7 +190,7 @@ export function LibraryContent({
       mb="var(--mantine-spacing-lg)"
       rowPaddingInline="2px"
       rowPaddingBottom="var(--mantine-spacing-sm)"
-      getKey={(item) => item.app_id}
+      getKey={gameKey}
       renderItem={(item) => <GameRow {...buildItemProps(item)} />}
     />
   );

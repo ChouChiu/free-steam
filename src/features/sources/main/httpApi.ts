@@ -16,17 +16,12 @@ import type {
   ProbeResult,
   SourceConfig,
 } from "@shared/types/index.ts";
-import {
-  isDepotHydrator,
-  resolveSourceAdapter,
-} from "../shared/sourceClassify.ts";
+import { resolveSourceAdapter } from "../shared/sourceClassify.ts";
 import {
   parseJsonManifestBundle,
   parsePayloadBytes,
   utf8Decoder,
 } from "./payloadParser.ts";
-
-export { isDepotHydrator };
 
 const encodeApiKey = (apiKey: string | null | undefined) =>
   apiKey?.trim() ? encodeURIComponent(apiKey.trim()) : "";

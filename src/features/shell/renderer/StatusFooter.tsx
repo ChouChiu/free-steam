@@ -12,6 +12,7 @@ import {
   useRestartSteamMutation,
   useSettingsQuery,
 } from "@shared/renderer/queries";
+import { useShellStore } from "@shared/renderer/state";
 import {
   IconCheck,
   IconChevronUp,
@@ -20,7 +21,6 @@ import {
 } from "@tabler/icons-react";
 import { useIsFetching } from "@tanstack/react-query";
 import { memo, useState } from "react";
-import { useShellStore } from ".";
 import classes from "./StatusFooter.module.css";
 
 function StatusDot({ colorVar }: { colorVar: string }) {

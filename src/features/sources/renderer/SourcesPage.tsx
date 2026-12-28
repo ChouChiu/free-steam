@@ -8,6 +8,10 @@ import {
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { openConfirmModal } from "@shared/renderer/lib/query";
+import {
+  useSourceHealthQuery,
+  useSourcesQuery,
+} from "@shared/renderer/queries";
 import { usePackagesStore } from "@shared/renderer/state";
 import type { SourceConfig } from "@shared/types/index.ts";
 import {
@@ -26,11 +30,9 @@ import {
   useRemoveSourceMutation,
   useReorderSourcesMutation,
   useResetSourcesMutation,
-  useSourceHealthQuery,
-  useSourcesQuery,
   useSourcesStore,
   useToggleSourceMutation,
-} from ".";
+} from "./queries";
 import { SourceModal } from "./SourceModal";
 import { SourceRow } from "./SourceRow";
 import { ExternalSitesCard, SourcesHeaderActions } from "./SourcesExtras";
@@ -61,8 +63,11 @@ export function SourcesPage() {
   const pingSource = usePingSourceMutation();
   const pingAllSources = usePingAllSourcesMutation();
 
-  const [modalOpened, setModalOpened] = useState(false);
-  const [editingSource, setEditingSource] = useState<SourceConfig | null>(null);
+  const [editor, setEditor] = useState<{
+    id: number;
+    opened: boolean;
+    source: SourceConfig | null;
+  }>({ id: 0, opened: false, source: null });
   const [filter, setFilter] = useState<SourceFilter>("all");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -147,8 +152,7 @@ export function SourcesPage() {
     [moveMutate],
   );
   const handleEdit = useCallback((source: SourceConfig) => {
-    setEditingSource(source);
-    setModalOpened(true);
+    setEditor(({ id }) => ({ id: id + 1, opened: true, source }));
   }, []);
   const handleRemove = useCallback(
     (id: string) => removeMutate(id),
@@ -157,8 +161,7 @@ export function SourcesPage() {
   const handlePing = useCallback((id: string) => pingMutate(id), [pingMutate]);
 
   const openAddModal = () => {
-    setEditingSource(null);
-    setModalOpened(true);
+    setEditor(({ id }) => ({ id: id + 1, opened: true, source: null }));
   };
 
   const confirmResetDefaults = () =>
@@ -222,10 +225,21 @@ export function SourcesPage() {
       }
       footer={
         <SourceModal
-          opened={modalOpened}
-          onClose={() => setModalOpened(false)}
-          onExit={() => setEditingSource(null)}
-          editingSource={editingSource}
+          opened={editor.opened}
+          editorId={editor.id}
+          onClose={(id) =>
+            setEditor((current) =>
+              current.id === id ? { ...current, opened: false } : current,
+            )
+          }
+          onExit={(id) =>
+            setEditor((current) =>
+              current.id === id && !current.opened
+                ? { ...current, source: null }
+                : current,
+            )
+          }
+          editingSource={editor.source}
         />
       }
     >

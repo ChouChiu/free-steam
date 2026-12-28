@@ -1,11 +1,8 @@
 import type { AppConfig } from "../types/index.ts";
 import endpoints from "./endpoints.json";
 import { AppError } from "./error.ts";
-import {
-  drainResponse,
-  type HttpClientPool,
-  type HttpFetchOptions,
-} from "./net.ts";
+import type { HttpClientPool, HttpFetchOptions } from "./net.ts";
+import { drainResponse } from "./response.ts";
 
 export const DEFAULT_GITHUB_MIRRORS: readonly string[] =
   endpoints.githubMirrors;

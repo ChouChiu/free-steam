@@ -85,12 +85,13 @@ bun run dev
 | `bun run dev`           | 启动 `electron-vite` 开发模式                                               |
 | `bun run build`         | 构建生产产物到 `out/`（`main`、`preload`、`renderer`）                      |
 | `bun run preview`       | 预览生产构建结果                                                            |
-| `bun run package`       | 构建并调用 `electron-builder` 打包安装包到 `release/`                       |
+| `bun run package`       | 构建到 `release/staging`，校验并最终化到 `release/finalized`                |
 | `bun run package:lite`  | 构建并生成精简版 Linux `.deb` 安装包                                        |
 | `bun run lint`          | 使用 Biome 检查格式、导入顺序与 Lint 规则                                   |
 | `bun run lint:fix`      | 使用 Biome 自动修复可修复的格式与 Lint 问题                                 |
 | `bun run typecheck`     | 同时校验主进程（`tsconfig.node.json`）与渲染进程（`tsconfig.web.json`）类型 |
 | `bun test`              | 运行全部单元测试与架构边界测试                                              |
+| `bun run test:ui`       | 用隔离 Electron 验证生产界面、Portal、设置和虚拟列表                        |
 | `bun run bench`         | 运行性能基准脚本（`scripts/bench.mjs`）                                     |
 | `bun run audit:sources` | 探测与审计内置清单源可用性（`scripts/audit-sources.mjs`）                   |
 
@@ -116,9 +117,9 @@ bun run dev
 
 ```text
 free-steam/
-├── build/                      # 图标、打包钩子（afterPack、prunePak、afterAllArtifactBuild 等）
+├── build/                      # 图标、资源裁剪、artifact 记录、deb 载荷验证
 ├── docs/                       # 项目文档（CONTRIBUTING、CODE_OF_CONDUCT、data-sources、HANDOFF、README.en）
-├── scripts/                    # 辅助脚本（bench.mjs、audit-sources.mjs、package-lite-deb.mjs）
+├── scripts/                    # 性能基准、UI 回归、源审计、发布最终化及 lite 打包
 ├── src/
 │   ├── app/                    # 应用入口与壳层
 │   │   ├── main/               # Electron 主进程启动、窗口管理、Chromium 启动参数
@@ -161,6 +162,8 @@ free-steam/
 2. **禁止跨 Feature 直接耦合**：
    - `src/features/<A>/` 下的文件禁止直接导入 `@features/<B>/...`。若两个功能需要共享类型或逻辑，请将其提升到 `src/shared/`。
    - 非 feature 代码（如 `src/app/`）引用某个 feature 时，只能通过其公开 barrel（`@features/<name>/main`、`@features/<name>/renderer`）或 `@features/<name>/shared/*`，禁止深层导入内部文件。
+   - feature 禁止引用 app 组合层；叶模块直接导入同功能的 queries/state/service，barrel 面向外部消费者。
+   - alias 和相对路径执行相同约束；渲染模块经 shared 间接引入 Node/main 也会被检查。
 
 ---
 
@@ -265,6 +268,8 @@ bun test --test-name-pattern "vdf"
 
 1. **避免在单元测试中触发 Electron 运行时绑定**：`bun test` 运行在独立的 Bun 进程中，而非 Electron 内部。请将纯业务逻辑、解析器、注册表与不依赖 `ipcMain` 的模块拆分开，测试文件直接导入纯逻辑模块；若模块在运行时可选依赖 `electron`，应使用 `Boolean(process.versions.electron)` 保护动态导入。
 2. **严禁影响宿主机真实环境**：涉及 Steam 进程控制、文件系统写入或外部网络请求的测试，必须通过依赖注入或临时目录进行隔离 Mock，不得操作宿主机的真实 Steam 进程或配置目录。
+
+生产 UI、冷暖启动、PSS/CPU/GPU 及安装包校验的完整步骤见 [PERFORMANCE.md](./PERFORMANCE.md)。
 
 ---
 

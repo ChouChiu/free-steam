@@ -121,6 +121,7 @@ export function openConfirmModal({
     centered: true,
     children: <Text size="sm">{message}</Text>,
     labels: { confirm: confirmLabel, cancel: cancelLabel },
+    closeButtonProps: { "aria-label": cancelLabel },
     confirmProps: confirmColor ? { color: confirmColor } : undefined,
     onConfirm,
   });

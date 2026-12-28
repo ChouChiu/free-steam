@@ -3,6 +3,7 @@ import {
   buildGithubHeaders,
   githubCandidateUrls,
   HttpClientPool,
+  hedgeRace,
   isOfficialGithubUrl,
   parseProxyRules,
   rewriteGithubUrl,
@@ -94,5 +95,132 @@ describe("net", () => {
 
     pool.invalidate();
     expect(pool.isOriginWarm("https://cdn.jsdelivr.net/c")).toBe(false);
+  });
+
+  test("idle trim keeps Electron transport and response streams usable", async () => {
+    let closeCount = 0;
+    let sessionCount = 0;
+    let loginCount = 0;
+    let proxyCount = 0;
+    const encoder = new TextEncoder();
+    const body = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = body.writable.getWriter();
+    const pool = new HttpClientPool(undefined, async () => ({
+      createSession: () => {
+        sessionCount++;
+        return {
+          fetch: async () => new Response(body.readable),
+          setProxy: async () => {
+            proxyCount++;
+          },
+          closeAllConnections: async () => {
+            closeCount++;
+          },
+        };
+      },
+      subscribeLogin: () => {
+        loginCount++;
+        return () => {
+          loginCount--;
+        };
+      },
+    }));
+    const proxy = "http://127.0.0.1:7890";
+    const [first, second] = await Promise.all([
+      pool.getTransportByProxy(proxy),
+      pool.getTransportByProxy(proxy),
+    ]);
+    expect(second).toBe(first);
+    expect([sessionCount, loginCount, proxyCount]).toEqual([1, 1, 1]);
+
+    const response = await pool.requestWithProxy(
+      "https://fresh.example",
+      proxy,
+    );
+    const now = Date.now();
+    pool.markOriginWarm("https://expired.example", now - 30_000);
+    pool.trimIdle(now);
+    expect(pool.isOriginWarm("https://expired.example", now - 29_000)).toBe(
+      false,
+    );
+    expect(pool.isOriginWarm("https://fresh.example", now)).toBe(true);
+    expect(closeCount).toBe(0);
+    expect(await pool.getTransportByProxy(proxy)).toBe(first);
+
+    const text = response.text();
+    await writer.write(encoder.encode("response body"));
+    await writer.close();
+    expect(await text).toBe("response body");
+
+    pool.invalidate();
+    expect(closeCount).toBe(0);
+    await pool.getTransportByProxy(null);
+    expect([sessionCount, loginCount, proxyCount]).toEqual([1, 1, 2]);
+    pool.dispose();
+    pool.dispose();
+    expect([closeCount, loginCount]).toEqual([1, 0]);
+    await expect(pool.getTransportByProxy(null)).rejects.toThrow("disposed");
+  });
+
+  test("disposal prevents a pending Electron import from opening a session", async () => {
+    const gate = Promise.withResolvers<void>();
+    let sessionCount = 0;
+    const pool = new HttpClientPool(undefined, async () => {
+      await gate.promise;
+      return {
+        createSession: () => {
+          sessionCount++;
+          throw new Error("unexpected session");
+        },
+        subscribeLogin: () => () => {},
+      };
+    });
+    const result = pool.getTransportByProxy(null);
+    pool.dispose();
+    gate.resolve();
+    await expect(result).rejects.toThrow("disposed");
+    expect(sessionCount).toBe(0);
+  });
+
+  test("hedge aborts the loser without aborting the winning response body", async () => {
+    const writerReady =
+      Promise.withResolvers<WritableStreamDefaultWriter<Uint8Array>>();
+    const loserAborted = Promise.withResolvers<void>();
+    const outcome = await hedgeRace(
+      ["loser", "winner"],
+      (candidate, signal) => {
+        if (candidate === "loser") {
+          return new Promise<Response>((_resolve, reject) => {
+            signal.addEventListener(
+              "abort",
+              () => {
+                loserAborted.resolve();
+                reject(signal.reason);
+              },
+              { once: true },
+            );
+          });
+        }
+        const stream = new TransformStream<Uint8Array, Uint8Array>();
+        const writer = stream.writable.getWriter();
+        signal.addEventListener(
+          "abort",
+          () => {
+            void writer.abort(signal.reason).catch(() => undefined);
+          },
+          { once: true },
+        );
+        writerReady.resolve(writer);
+        return Promise.resolve(new Response(stream.readable));
+      },
+      { hedgeDelayMs: 0, maxConcurrent: 2 },
+    );
+    expect(outcome.candidate).toBe("winner");
+    await loserAborted.promise;
+    const text = outcome.result.text();
+    const writer = await writerReady.promise;
+    await writer.write(new TextEncoder().encode("winner survives"));
+    await writer.close();
+    expect(await text).toBe("winner survives");
   });
 });

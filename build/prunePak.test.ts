@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import zlib from "node:zlib";
-import { prunePakBuffer } from "./prunePak.mjs";
+import { prunePakBuffer, pruneResourcesPakFile } from "./prunePak.mjs";
 
 function buildPakV5(
   resources: { id: number; data: Buffer }[],
@@ -45,6 +48,41 @@ function makeChromiumBrotli(text: string): Buffer {
 }
 
 describe("prunePakBuffer", () => {
+  test("retains unknown PAK versions byte-for-byte", async () => {
+    const dir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "free-steam-pak-test-"),
+    );
+    try {
+      const file = path.join(dir, "resources.pak");
+      const bytes = Buffer.alloc(24, 0x44);
+      bytes.writeUInt32LE(6);
+      await fs.writeFile(file, bytes);
+      expect(await pruneResourcesPakFile(file)).toBeNull();
+      expect(await fs.readFile(file)).toEqual(bytes);
+      expect(() => prunePakBuffer(bytes)).toThrow("Unsupported PAK version");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects unsupported encoding and table-overlapping entries", () => {
+    const pak = buildPakV5([{ id: 1, data: Buffer.from("fLaC") }]);
+    const encoding = Buffer.from(pak);
+    encoding.writeUInt8(3, 4);
+    expect(() => prunePakBuffer(encoding)).toThrow("Unsupported PAK encoding");
+    const bounds = Buffer.from(pak);
+    bounds.writeUInt32LE(0, 14);
+    expect(() => prunePakBuffer(bounds)).toThrow("entry bounds");
+  });
+
+  test("rejects out-of-range alias targets", () => {
+    const pak = buildPakV5(
+      [{ id: 1, data: Buffer.from("keep") }],
+      [{ id: 2, index: 1 }],
+    );
+    expect(() => prunePakBuffer(pak)).toThrow("alias target");
+  });
+
   test("strips FLAC audio and DevTools bundles while keeping core Blink resources and aliases", () => {
     const flacPayload = Buffer.concat([
       Buffer.from("fLaC"),

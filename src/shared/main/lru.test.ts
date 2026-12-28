@@ -34,4 +34,16 @@ describe("TtlLruCache", () => {
     expect(cache.get("k")).toBeUndefined();
     expect(cache.has("k")).toBe(false);
   });
+
+  test("finds expired items after LRU reordering without evicting a fresh item", async () => {
+    const cache = new TtlLruCache<string, string>({ max: 2, ttl: 10_000 });
+    cache.set("expires-first", "old");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const later = Date.now();
+    cache.set("still-fresh", "new");
+    expect(cache.get("expires-first")).toBe("old");
+    cache.pruneExpired(later + 9_999);
+    expect(cache.size).toBe(1);
+    expect(cache.get("still-fresh")).toBe("new");
+  });
 });

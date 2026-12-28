@@ -11,10 +11,8 @@ import type {
   SourceConfig,
 } from "@shared/types/index.ts";
 import { isHydratorSource } from "../shared/sourceClassify.ts";
-import {
-  buildDlcCompletionBundle,
-  enrichBundleWithAppInfo,
-} from "./dlcEnricher.ts";
+import { buildDlcCompletionBundle } from "./dlcCompletion.ts";
+import { enrichBundleWithAppInfo } from "./dlcEnricher.ts";
 import { pingGithubRepo, pingHttpApi } from "./httpApi.ts";
 import { fetchPrimaryBundle, hydrateMissingManifests } from "./hydrator.ts";
 import {

@@ -22,7 +22,7 @@ import {
   IconPackage,
 } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
-import { useBatchExportPackagesMutation } from ".";
+import { useBatchExportPackagesMutation } from "./queries";
 
 export function ExportWizardBody({
   appIds,

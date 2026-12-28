@@ -39,13 +39,14 @@ Engineering rules and workflow conventions for AI coding agents working in `free
 ## Repository Architecture & Commands
 
 - **Stack:** Electron + React 19 + Mantine 10 + TanStack Query/Virtual + Zustand + `node:sqlite` + Zod + Biome + Bun + `electron-vite`.
-- **Vertical feature slices:** `src/features/<feature>/{main,renderer,shared}` with strict process isolation and barrel-only cross-feature imports enforced by `src/shared/architecture.test.ts`.
+- **Vertical feature slices:** `src/features/<feature>/{main,renderer,shared}` with strict process isolation enforced by `src/shared/architecture.test.ts`.
   - `renderer/` must never import `node:*`, `*/main/*`, or `*/preload/*`.
   - `main/` and `preload/` must never import `*/renderer/*`.
-  - Cross-feature imports must go through feature barrels (`@features/<name>/main`, `@features/<name>/renderer`), `shared/*`, or lazy route pages in `AppShellLayout.tsx`.
+  - Features never import another feature or `app/`; compose cross-feature workflows in `app/` through injected ports or use genuinely shared contracts.
+  - App composition imports feature public barrels (`@features/<name>/main`, `@features/<name>/renderer`) or feature `shared/*`; leaf modules import concrete local modules instead of their own barrel.
 - **Shared layers:**
   - `src/shared/ipc/`: channel map (`channels.ts`), Zod schemas (`schemas.ts`), and `DesktopApi` contract (`contract.ts`, type-only import of schemas so Zod is never bundled in renderer).
-  - `src/shared/renderer/i18n/`: single strictly typed `[zh-cn, en-us]` tuple dictionary (`messages.ts` + `index.tsx`).
+  - `src/shared/renderer/i18n/`: strictly typed `zh-cn` / `en-us` JSON dictionaries with bidirectional key parity tests.
   - `src/shared/renderer/components/ui.tsx`, `lib/query.tsx`, `lib/utils.tsx`: shared UI primitives, React Query mutation/confirm helpers, and renderer utilities.
 - **Verification commands (run after changes):**
   - `bun run lint` — Biome format & lint check (`biome check .`)

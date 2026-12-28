@@ -12,7 +12,7 @@ import {
 import { useI18n } from "@shared/renderer/i18n";
 import type { LibraryItem } from "@shared/types/index.ts";
 import { IconBox, IconFileZip, IconRefresh } from "@tabler/icons-react";
-import { type KeyboardEvent, memo } from "react";
+import { memo } from "react";
 import classes from "./LibraryPage.module.css";
 
 export interface LibraryItemProps {
@@ -91,6 +91,7 @@ export const GameCard = memo(function GameCard(props: LibraryItemProps) {
   return (
     <GameCoverCard
       appId={item.app_id}
+      libraryItem
       name={item.name}
       headerUrl={item.header_url}
       selected={batchMode ? checked : selected}
@@ -134,37 +135,31 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
   const activate = () =>
     batchMode ? onToggleCheck(item.app_id) : onSelect(item.app_id);
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.target === event.currentTarget &&
-      (event.key === "Enter" || event.key === " ")
-    ) {
-      event.preventDefault();
-      activate();
-    }
-  };
-
   return (
     <M.Box
       className={classes.listRowWrap}
       onMouseEnter={() => onPrefetch?.(item.app_id)}
     >
       <M.Paper
-        component="div"
-        role="button"
-        tabIndex={0}
         withBorder
         p="xs"
-        aria-pressed={isHighlighted}
-        aria-label={`${item.name} (AppID ${item.app_id})`}
-        onClick={activate}
-        onFocus={() => onPrefetch?.(item.app_id)}
-        onKeyDown={handleKeyDown}
         className={`${classes.listRow} ${isHighlighted ? classes.listRowSelected : ""}`}
       >
+        <M.UnstyledButton
+          className={classes.listRowTrigger}
+          aria-pressed={isHighlighted}
+          aria-label={`${item.name} (AppID ${item.app_id})`}
+          data-library-item={item.app_id}
+          onClick={activate}
+          onFocus={() => onPrefetch?.(item.app_id)}
+        />
         <Split gap="sm">
           <Row gap="sm" miw={0} flex={1}>
-            {batchMode && <SelectionCheckbox {...props} />}
+            {batchMode && (
+              <div className={classes.listRowAction}>
+                <SelectionCheckbox {...props} />
+              </div>
+            )}
             <M.Box w={86} className={classes.noShrink}>
               <CoverImage
                 appId={item.app_id}

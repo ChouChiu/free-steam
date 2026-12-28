@@ -18,6 +18,7 @@ export function PageFrame({
   actions,
   top,
   scrollRef,
+  viewportProps,
   maw,
   children,
   footer,
@@ -29,6 +30,7 @@ export function PageFrame({
   actions?: ReactNode;
   top?: ReactNode;
   scrollRef?: RefObject<HTMLDivElement | null>;
+  viewportProps?: M.ScrollAreaProps["viewportProps"];
   maw?: number;
   children: ReactNode;
   footer?: ReactNode;
@@ -79,7 +81,12 @@ export function PageFrame({
         )}
       </M.Group>
       {top}
-      <SmoothScrollArea viewportRef={scrollRef} flex={1} mih={0}>
+      <SmoothScrollArea
+        viewportRef={scrollRef}
+        viewportProps={viewportProps}
+        flex={1}
+        mih={0}
+      >
         {children}
       </SmoothScrollArea>
       {footer}

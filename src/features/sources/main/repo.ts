@@ -92,16 +92,6 @@ export class SourcesRepo {
       .map(mapSourceRow);
   }
 
-  seedSourcesIfEmpty(defaults: SourceConfig[]): void {
-    const count =
-      this.conn.get<{ count: number }>("SELECT COUNT(*) AS count FROM sources")
-        ?.count ?? 0;
-    if (count > 0 || !defaults.length) return;
-    this.conn.transaction(() => {
-      for (const source of defaults) this.writeSourceRow(source, true);
-    });
-  }
-
   private getCatalogRevision(): number | null {
     const row = this.conn.get<{ value: string }>(
       "SELECT value FROM source_catalog_meta WHERE key = 'defaults_revision'",

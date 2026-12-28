@@ -38,7 +38,6 @@ export function useDesktopEvents(): void {
       }),
       events.onMemoryTrim?.(() => {
         queryClient.removeQueries({ type: "inactive" });
-        window.api.system.clearRendererCache?.();
       }),
     ];
 

@@ -1,4 +1,5 @@
 import * as M from "@mantine/core";
+import { DEFAULT_ACCENT_HEX } from "@shared/renderer/themeTokens";
 import classes from "./theme.module.css";
 
 const SHADE_LIGHTNESS = [
@@ -101,7 +102,7 @@ function extendComponent(
   );
 }
 
-export const DEFAULT_ACCENT_HEX = "#147c94";
+export { DEFAULT_ACCENT_HEX };
 export const DEFAULT_BRAND_PALETTE: M.MantineColorsTuple =
   generateOklchPalette(DEFAULT_ACCENT_HEX);
 

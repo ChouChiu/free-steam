@@ -17,7 +17,7 @@
   padding: 8px 14px;
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-brand-filled);
-  color: var(--mantine-color-white);
+  color: var(--mantine-primary-color-contrast);
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
   text-decoration: none;
@@ -64,5 +64,7 @@
 .pageTransition {
   height: 100%;
   min-height: 0;
-  animation: page-enter 160ms var(--motion-ease-out) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-enter 160ms var(--motion-ease-out) both;
+  }
 }

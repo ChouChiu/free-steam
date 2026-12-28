@@ -1,5 +1,13 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import classes from "./VirtualList.module.css";
 
 export function VirtualList<T>({
@@ -15,6 +23,7 @@ export function VirtualList<T>({
   mb,
   getKey,
   renderItem,
+  revealRef,
 }: {
   items: T[];
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -28,15 +37,37 @@ export function VirtualList<T>({
   mb?: string;
   getKey: (item: T, index: number) => string | number;
   renderItem: (item: T, index: number) => ReactNode;
+  revealRef?: RefObject<((index: number) => void) | null>;
 }) {
+  const getItemKey = useCallback(
+    (index: number) => {
+      const item = items[index];
+      return item === undefined ? index : getKey(item, index);
+    },
+    [getKey, items],
+  );
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => estimateSize,
+    getItemKey,
     paddingStart,
     paddingEnd,
     overscan,
   });
+  const previousEstimate = useRef(estimateSize);
+  useLayoutEffect(() => {
+    if (previousEstimate.current === estimateSize) return;
+    previousEstimate.current = estimateSize;
+    virtualizer.measure({ keepMeasured: true });
+  }, [estimateSize, virtualizer]);
+  useImperativeHandle(
+    revealRef,
+    () => (index) => {
+      virtualizer.scrollToIndex(index, { align: "auto" });
+    },
+    [virtualizer],
+  );
 
   return (
     <div
@@ -53,7 +84,7 @@ export function VirtualList<T>({
         if (item === undefined) return null;
         return (
           <div
-            key={getKey(item, virtualRow.index)}
+            key={virtualRow.key}
             data-index={measure ? virtualRow.index : undefined}
             ref={measure ? virtualizer.measureElement : undefined}
             className={classes.row}

@@ -23,6 +23,7 @@
 }
 
 .listRow {
+  position: relative;
   cursor: pointer;
   background-color: var(--mantine-color-surface-panel);
   transition:
@@ -48,6 +49,8 @@
 }
 
 .listRowQuickActions {
+  position: relative;
+  z-index: 2;
   opacity: 0;
   transition: opacity var(--motion-fast) ease;
 }
@@ -55,6 +58,18 @@
 .listRowWrap:hover .listRowQuickActions,
 .listRowWrap:focus-within .listRowQuickActions {
   opacity: 1;
+}
+
+.listRowAction {
+  position: relative;
+  z-index: 2;
+}
+
+.listRowTrigger {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
 }
 
 .noShrink {

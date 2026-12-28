@@ -54,28 +54,45 @@ export function useVirtualizedGridLayout(
   return { shouldVirtualize, columns, rows, estimatedRowHeight };
 }
 
-export function useLibraryKeyboardNav(
-  items: LibraryItem[],
-  selectedAppId: number | null,
-  onSelect: (appId: number) => void,
-): void {
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-  const selectedIdRef = useRef(selectedAppId);
-  selectedIdRef.current = selectedAppId;
+export function useLibraryKeyboardNav({
+  items,
+  selectedAppId,
+  onSelect,
+  scrollRef,
+  revealRef,
+  columns,
+  movesFocus,
+  enabled,
+}: {
+  items: LibraryItem[];
+  selectedAppId: number | null;
+  onSelect: (appId: number) => void;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  revealRef: RefObject<((index: number) => void) | null>;
+  columns: number;
+  movesFocus: boolean;
+  enabled: boolean;
+}): void {
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useEffect(() => {
+    if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      const list = itemsRef.current;
-      const target = event.target as HTMLElement | null;
+      const viewport = scrollRef.current;
+      const target = event.target;
       if (
-        !list.length ||
+        !viewport ||
+        !items.length ||
+        event.defaultPrevented ||
+        event.isComposing ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.isContentEditable
+        !(target instanceof HTMLElement) ||
+        !viewport.contains(target) ||
+        (target !== viewport && !target.closest("[data-library-item]")) ||
+        document.querySelector("[data-mantine-overlay-opened]")
       ) {
         return;
       }
@@ -88,23 +105,63 @@ export function useLibraryKeyboardNav(
             : 0;
       if (!delta) return;
 
-      const currentId = selectedIdRef.current;
+      const focusedId = target.closest<HTMLElement>("[data-library-item]")
+        ?.dataset.libraryItem;
+      const currentId =
+        focusedId === undefined ? selectedAppId : Number(focusedId);
       const currentIndex =
         currentId !== null
-          ? list.findIndex((item) => item.app_id === currentId)
+          ? items.findIndex((item) => item.app_id === currentId)
           : -1;
       const nextIndex =
         currentIndex === -1
           ? 0
-          : Math.max(0, Math.min(list.length - 1, currentIndex + delta));
-      const nextItem = list[nextIndex];
+          : Math.max(0, Math.min(items.length - 1, currentIndex + delta));
+      const nextItem = items[nextIndex];
       if (nextItem && nextItem.app_id !== currentId) {
         event.preventDefault();
+        const focusNext = () => {
+          if (!viewport.isConnected) return true;
+          const button = viewport.querySelector<HTMLElement>(
+            `[data-library-item="${nextItem.app_id}"]`,
+          );
+          if (!button) return false;
+          const bounds = button.getBoundingClientRect();
+          const view = viewport.getBoundingClientRect();
+          if (bounds.top < view.top)
+            viewport.scrollTop -= view.top - bounds.top;
+          else if (bounds.bottom > view.bottom)
+            viewport.scrollTop += bounds.bottom - view.bottom;
+          if (
+            movesFocus &&
+            (viewport.contains(document.activeElement) ||
+              document.activeElement === document.body)
+          ) {
+            button.focus({ preventScroll: true });
+          }
+          return true;
+        };
+        cancelAnimationFrame(frame.current);
+        if (!focusNext()) {
+          revealRef.current?.(Math.floor(nextIndex / columns));
+          frame.current = requestAnimationFrame(() => {
+            if (!focusNext()) frame.current = requestAnimationFrame(focusNext);
+          });
+        }
         onSelect(nextItem.app_id);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onSelect]);
+  }, [
+    columns,
+    enabled,
+    items,
+    movesFocus,
+    onSelect,
+    revealRef,
+    scrollRef,
+    selectedAppId,
+  ]);
 }

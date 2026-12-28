@@ -13,7 +13,12 @@ import {
 import { SourcesPage } from "@features/sources/renderer";
 import { TasksPage } from "@features/tasks/renderer";
 import * as M from "@mantine/core";
-import { useHotkeys, useMediaQuery } from "@mantine/hooks";
+import {
+  type HotkeyItem,
+  useHotkeys,
+  useMediaQuery,
+  useReducedMotion,
+} from "@mantine/hooks";
 import {
   AppLogo,
   BRIGHT_TEXT,
@@ -25,12 +30,39 @@ import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
 import { useInspectorStore, useShellStore } from "@shared/renderer/state";
 import type { AppPage } from "@shared/types/index.ts";
-import { lazy, type RefObject, Suspense, useCallback, useRef } from "react";
+import {
+  lazy,
+  type RefObject,
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import classes from "./AppShellLayout.module.css";
 
 const GlobalSpotlight = lazy(() =>
   import("./GlobalSpotlight").then((mod) => ({ default: mod.GlobalSpotlight })),
 );
+const NAV_ID = "main-navigation";
+const ESCAPE_LAYER =
+  '[aria-modal="true"], [data-mantine-escape-popover], [data-mantine-stop-propagation="true"]';
+const HOTKEY_OPTIONS = { preventDefault: false };
+
+function shellHotkey(action: () => void) {
+  return (event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.repeat ||
+      document.querySelector("[data-mantine-overlay-opened]") ||
+      (event.target instanceof Element && event.target.closest(ESCAPE_LAYER))
+    )
+      return;
+    event.preventDefault();
+    action();
+  };
+}
 
 function renderActivePage(
   activePage: AppPage,
@@ -57,6 +89,7 @@ export function AppShellLayout() {
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
   const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
+  const reduceMotion = useReducedMotion();
 
   const activePage = useShellStore((state) => state.activePage);
   const mobileNavOpened = useShellStore((state) => state.mobileNavOpened);
@@ -73,37 +106,69 @@ export function AppShellLayout() {
 
   const librarySearchRef = useRef<HTMLInputElement | null>(null);
   const discoverSearchRef = useRef<HTMLInputElement | null>(null);
-
-  const focusSearchInput = useCallback(() => {
-    if (useShellStore.getState().activePage === "discover") {
-      discoverSearchRef.current?.focus();
-      return;
-    }
-    setActivePage("library");
-    setTimeout(() => librarySearchRef.current?.focus(), 0);
-  }, [setActivePage]);
-
-  useHotkeys(
-    [
-      ...NAV_ITEMS.map(
-        ({ page, shortcut }) =>
-          [`mod+${shortcut}`, () => setActivePage(page)] as [
-            string,
-            () => void,
-          ],
-      ),
-      ["mod+K", openSpotlight],
-      ["mod+F", focusSearchInput],
-      ["mod+R", () => void refreshAll()],
-    ],
-    [],
-  );
-  useHotkeys([["Escape", closeInspector]]);
-
+  const focusLibraryOnMount = useRef(false);
   const showInspector =
     inspectorOpen &&
     selectedAppId !== null &&
     (activePage === "library" || activePage === "discover");
+  const drawerOpened = useInspectorDrawer && showInspector;
+  const [drawerRetained, setDrawerRetained] = useState(false);
+  const drawerOpenedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    drawerOpenedRef.current = drawerOpened;
+    if (drawerOpened) setDrawerRetained(true);
+    else if (!useInspectorDrawer) setDrawerRetained(false);
+  }, [drawerOpened, useInspectorDrawer]);
+
+  useLayoutEffect(() => {
+    if (activePage !== "library" || !focusLibraryOnMount.current) return;
+    focusLibraryOnMount.current = false;
+    librarySearchRef.current?.focus();
+  }, [activePage]);
+
+  const focusSearchInput = useCallback(() => {
+    const page = useShellStore.getState().activePage;
+    if (page === "discover") {
+      discoverSearchRef.current?.focus();
+      return;
+    }
+    if (page === "library") {
+      librarySearchRef.current?.focus();
+      return;
+    }
+    focusLibraryOnMount.current = true;
+    setActivePage("library");
+  }, [setActivePage]);
+
+  useHotkeys(
+    [
+      ...NAV_ITEMS.map<HotkeyItem>(({ page, shortcut }) => [
+        `mod+${shortcut}`,
+        shellHotkey(() => setActivePage(page)),
+        HOTKEY_OPTIONS,
+      ]),
+      ["mod+K", shellHotkey(openSpotlight), HOTKEY_OPTIONS],
+      ["mod+F", shellHotkey(focusSearchInput), HOTKEY_OPTIONS],
+      ["mod+R", shellHotkey(() => void refreshAll()), HOTKEY_OPTIONS],
+    ],
+    [],
+  );
+  useHotkeys([
+    [
+      "Escape",
+      (event) => {
+        if (
+          !showInspector ||
+          useInspectorDrawer ||
+          document.querySelector("[data-library-batch-open]")
+        )
+          return;
+        shellHotkey(closeInspector)(event);
+      },
+      HOTKEY_OPTIONS,
+    ],
+  ]);
 
   return (
     <>
@@ -135,7 +200,7 @@ export function AppShellLayout() {
           },
         }}
         footer={{ height: 36 }}
-        transitionDuration={200}
+        transitionDuration={reduceMotion ? 0 : 200}
         transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
         padding={0}
       >
@@ -149,6 +214,7 @@ export function AppShellLayout() {
               onClick={toggleMobileNav}
               size="sm"
               aria-label={t.ariaToggleNav}
+              aria-controls={NAV_ID}
             />
             <AppLogo size={22} />
             <M.Text fw={700} size="sm" c={BRIGHT_TEXT}>
@@ -157,7 +223,12 @@ export function AppShellLayout() {
           </Row>
         </M.AppShell.Header>
 
-        <M.AppShell.Navbar className={classes.shellSurface}>
+        <M.AppShell.Navbar
+          className={classes.shellSurface}
+          id={NAV_ID}
+          aria-label={t.ariaMainNav}
+          inert={isCompact && !mobileNavOpened}
+        >
           <Sidebar
             compact={isCompact}
             onNavigate={() => setMobileNavOpened(false)}
@@ -206,15 +277,37 @@ export function AppShellLayout() {
       </M.AppShell>
 
       <M.Drawer
-        opened={useInspectorDrawer && showInspector}
+        opened={drawerOpened}
         onClose={closeInspector}
+        onExitTransitionEnd={() => {
+          if (!drawerOpenedRef.current) setDrawerRetained(false);
+        }}
+        closeOnEscape={false}
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Escape" ||
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            event.repeat ||
+            !(event.target instanceof Element) ||
+            !event.target
+              .closest(ESCAPE_LAYER)
+              ?.matches('[aria-modal="true"]') ||
+            !event.currentTarget.contains(event.target.closest(ESCAPE_LAYER))
+          )
+            return;
+          event.preventDefault();
+          closeInspector();
+        }}
         position="right"
         size={isCompact ? "100%" : 400}
         withCloseButton={false}
         padding={0}
         aria-label={t.ariaGameInspector}
       >
-        {useInspectorDrawer && showInspector && <GameInspectorAside />}
+        {useInspectorDrawer && (drawerOpened || drawerRetained) && (
+          <GameInspectorAside />
+        )}
       </M.Drawer>
     </>
   );

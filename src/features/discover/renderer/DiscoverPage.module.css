@@ -2,6 +2,10 @@
   flex: 1 1 200px;
 }
 
+.featuredTabs {
+  display: contents;
+}
+
 .noShrink {
   flex-shrink: 0;
 }

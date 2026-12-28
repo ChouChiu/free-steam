@@ -45,20 +45,55 @@ export const useInspectorStore = create<{
   closeInspector: () => withViewTransition(() => set({ inspectorOpen: false })),
 }));
 
-export const usePackagesStore = create<{
-  mode: "import" | "export" | null;
+type WizardRequest = {
+  id: number;
+  mode: "import" | "export";
   initialPath: string | null;
   exportAppIds: number[];
+};
+
+export const usePackagesStore = create<{
+  wizard: WizardRequest | null;
+  wizardOpened: boolean;
+  wizardSequence: number;
   openImportWizard: (initialPath?: string | null) => void;
   openExportWizard: (appIds?: number[]) => void;
-  closeWizard: () => void;
+  closeWizard: (id: number) => void;
+  finishWizardExit: (id: number) => void;
 }>((set) => ({
-  mode: null,
-  initialPath: null,
-  exportAppIds: [],
+  wizard: null,
+  wizardOpened: false,
+  wizardSequence: 0,
   openImportWizard: (initialPath = null) =>
-    set({ mode: "import", initialPath, exportAppIds: [] }),
+    set(({ wizardSequence: previous }) => ({
+      wizard: {
+        id: previous + 1,
+        mode: "import",
+        initialPath,
+        exportAppIds: [],
+      },
+      wizardOpened: true,
+      wizardSequence: previous + 1,
+    })),
   openExportWizard: (exportAppIds = []) =>
-    set({ mode: "export", initialPath: null, exportAppIds }),
-  closeWizard: () => set({ mode: null, initialPath: null }),
+    set(({ wizardSequence: previous }) => ({
+      wizard: {
+        id: previous + 1,
+        mode: "export",
+        initialPath: null,
+        exportAppIds,
+      },
+      wizardOpened: true,
+      wizardSequence: previous + 1,
+    })),
+  closeWizard: (id) =>
+    set((state) =>
+      state.wizard?.id === id && state.wizardOpened
+        ? { wizardOpened: false }
+        : state,
+    ),
+  finishWizardExit: (id) =>
+    set((state) =>
+      state.wizard?.id === id && !state.wizardOpened ? { wizard: null } : state,
+    ),
 }));

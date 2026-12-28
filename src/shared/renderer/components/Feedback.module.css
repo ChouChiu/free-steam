@@ -9,8 +9,10 @@
   }
 }
 
-.emptyCard {
-  animation: enter-up 180ms var(--motion-ease-out) both;
+@media (prefers-reduced-motion: no-preference) {
+  .emptyCard {
+    animation: enter-up 180ms var(--motion-ease-out) both;
+  }
 }
 
 .statButton {

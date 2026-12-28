@@ -86,6 +86,22 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root[data-mantine-color-scheme] {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-cover-fade: 0ms;
+    --motion-cover-zoom: 0ms;
+  }
+
+  .mantine-Progress-section[data-animated] {
+    animation: none;
+  }
+
+  .mantine-Progress-section {
+    --progress-transition-duration: 0ms;
+  }
+
   *,
   *::before,
   *::after {

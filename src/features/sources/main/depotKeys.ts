@@ -7,12 +7,9 @@ import {
 } from "@shared/main/net.ts";
 import { fetchSteamcmdAppInfo } from "@shared/steam/steamcmd.ts";
 import type { AppConfig, SourceConfig } from "@shared/types/index.ts";
-import { isDepotKeysDbSource } from "../shared/sourceClassify.ts";
 import { buildSourceHeaders } from "./httpApi.ts";
 import { buildPublicDepotBundle, extractPublicDepots } from "./publicDepots.ts";
 import type { SourcesRepo } from "./repo.ts";
-
-export { isDepotKeysDbSource };
 
 const DEPOT_KEYS_TTL_MS = 86_400_000;
 const syncInFlight = new Map<string, Promise<void>>();

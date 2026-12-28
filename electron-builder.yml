@@ -2,14 +2,18 @@ appId: io.freesteam.app
 productName: Free Steam
 asar: true
 compression: maximum
+publish:
+  provider: github
+  owner: ChouChiu
+  repo: free-steam
 electronLanguages:
   - en-US
   - zh-CN
 afterPack: build/afterPack.mjs
-afterAllArtifactBuild: build/afterAllArtifactBuild.mjs
+artifactBuildCompleted: build/recordArtifact.mjs
 directories:
   buildResources: build
-  output: release
+  output: release/staging
 files:
   - out/**/*
   - package.json

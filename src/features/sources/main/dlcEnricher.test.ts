@@ -13,10 +13,8 @@ import {
   clearAppAccessTokenCache,
   parseAppAccessTokens,
 } from "./appAccessTokens.ts";
-import {
-  buildDlcCompletionBundle,
-  enrichBundleWithAppInfo,
-} from "./dlcEnricher.ts";
+import { buildDlcCompletionBundle } from "./dlcCompletion.ts";
+import { enrichBundleWithAppInfo } from "./dlcEnricher.ts";
 import { extractPublicDepotsWithDlc } from "./publicDepots.ts";
 import { SourcesRepo } from "./repo.ts";
 
@@ -231,6 +229,127 @@ describe("enrichBundleWithAppInfo & buildDlcCompletionBundle", () => {
     expect(bundle.depots[0]?.manifest_bytes).toEqual(manifestBytes);
     conn.close();
   });
+});
+
+test("supplements Store DLC IDs when SteamCMD has no app info", async () => {
+  const appId = 710001;
+  const requests: string[] = [];
+  const http = {
+    async request(url: string) {
+      requests.push(url);
+      if (url.includes("/api/dlcforapp/")) {
+        return Response.json({
+          dlc: [{ id: "71" }, { id: 71 }, { id: appId }],
+        });
+      }
+      return new Response(null, { status: 404 });
+    },
+  } as unknown as HttpClientPool;
+  const config = { sources: [] } as unknown as AppConfig;
+  const conn = SqliteConnection.openInMemory();
+  let donorCalls = 0;
+  try {
+    const result = await buildDlcCompletionBundle(
+      http,
+      new SourcesRepo(conn),
+      config,
+      appId,
+      null,
+      async () => {
+        throw new Error("Unexpected manifest download");
+      },
+      async () => {
+        donorCalls++;
+        return {
+          app_id: appId,
+          source_id: "donor",
+          depots: [],
+          dlc_ids: [72],
+          tokens: [],
+        };
+      },
+    );
+    expect(result.dlc_ids).toEqual([71, 72]);
+    expect(donorCalls).toBe(1);
+    expect(
+      requests.filter((url) => url.includes("/api/dlcforapp/")),
+    ).toHaveLength(1);
+  } finally {
+    conn.close();
+    clearSteamcmdCache();
+    clearAppAccessTokenCache();
+  }
+});
+
+test("fills a selected DLC depot from a donor without adding unrelated DLCs or shared depots", async () => {
+  const appId = 710002;
+  const http = {
+    async request(url: string) {
+      if (url.endsWith(`/${appId}`)) {
+        return Response.json({
+          data: {
+            [appId]: {
+              extended: { listofdlc: "81,82" },
+              depots: {
+                "91": { dlcappid: "81", manifests: { public: { gid: "901" } } },
+                "92": { dlcappid: "82", manifests: { public: { gid: "902" } } },
+                "93": {
+                  dlcappid: "81",
+                  depotfromapp: "999",
+                  manifests: { public: { gid: "903" } },
+                },
+              },
+            },
+          },
+        });
+      }
+      return new Response(null, { status: 404 });
+    },
+  } as unknown as HttpClientPool;
+  const config = { sources: [] } as unknown as AppConfig;
+  const conn = SqliteConnection.openInMemory();
+  const bytes = new Uint8Array([0xd0, 0x17, 0xf6, 0x71]);
+  let donorCalls = 0;
+  try {
+    const result = await buildDlcCompletionBundle(
+      http,
+      new SourcesRepo(conn),
+      config,
+      appId,
+      [81],
+      async () => {
+        throw new Error("Donor already filled manifest bytes");
+      },
+      async () => {
+        donorCalls++;
+        return {
+          app_id: appId,
+          source_id: "donor",
+          depots: [91, 92, 93].map((depot_id) => ({
+            depot_id,
+            manifest_id: String(depot_id + 810),
+            decryption_key: KEY_DLC,
+            manifest_filename: null,
+            manifest_bytes: bytes,
+          })),
+          dlc_ids: [81, 82],
+          tokens: [],
+        };
+      },
+    );
+    expect(donorCalls).toBe(1);
+    expect(result.dlc_ids).toEqual([81]);
+    expect(result.depots).toHaveLength(1);
+    expect(result.depots[0]).toMatchObject({
+      depot_id: 91,
+      decryption_key: KEY_DLC,
+      manifest_bytes: bytes,
+    });
+  } finally {
+    conn.close();
+    clearSteamcmdCache();
+    clearAppAccessTokenCache();
+  }
 });
 
 describe("mergeLuaDlcsFile", () => {

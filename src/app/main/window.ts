@@ -3,15 +3,17 @@ import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { app, BrowserWindow } from "electron";
 import windowIcon from "../../../build/icon.png?asset";
 
+export type WindowShowReason = "ready-to-show" | "fallback";
+
 export interface MainWindowOptions {
   darkTheme: boolean;
-  onReadyToShow: () => void;
+  onReveal: (reason: WindowShowReason) => void;
   onTrimMemory: () => void;
   onClosed: (win: BrowserWindow) => void;
 }
 
 const SHOW_FALLBACK_DELAY_MS = 1500;
-const BLUR_IDLE_TRIM_DELAY_MS = 90_000;
+const HIDDEN_IDLE_TRIM_DELAY_MS = 90_000;
 
 export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
@@ -39,48 +41,59 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
 
   let showFallbackTimer: ReturnType<typeof setTimeout> | null = null;
   let idleTrimTimer: ReturnType<typeof setTimeout> | null = null;
+  let revealed = false;
+  let trimmedWhileHidden = false;
 
   const clearTimer = (timer: ReturnType<typeof setTimeout> | null) => {
     if (timer) clearTimeout(timer);
     return null;
   };
 
-  const revealWindow = () => {
+  const revealWindow = (reason: WindowShowReason) => {
+    if (revealed || window.isDestroyed()) return;
+    revealed = true;
     showFallbackTimer = clearTimer(showFallbackTimer);
-    if (!window.isDestroyed() && !window.isVisible()) window.show();
-    options.onReadyToShow();
+    if (!window.isVisible()) window.show();
+    options.onReveal(reason);
   };
 
-  const trimMemoryNow = () => {
-    idleTrimTimer = clearTimer(idleTrimTimer);
-    options.onTrimMemory();
-    if (!window.isDestroyed()) {
-      void window.webContents.session.clearCache().catch(() => {});
+  const scheduleIdleTrim = () => {
+    if (!revealed || idleTrimTimer || trimmedWhileHidden) return;
+    idleTrimTimer = setTimeout(() => {
+      idleTrimTimer = null;
+      if (
+        window.isDestroyed() ||
+        (window.isVisible() && !window.isMinimized())
+      ) {
+        return;
+      }
+      trimmedWhileHidden = true;
+      options.onTrimMemory();
       if (!window.webContents.isDestroyed()) {
         window.webContents.send(IPC_CHANNELS.events.memoryTrim);
       }
-    }
+    }, HIDDEN_IDLE_TRIM_DELAY_MS);
+    idleTrimTimer.unref?.();
   };
 
-  window.once("ready-to-show", revealWindow);
-  showFallbackTimer = setTimeout(revealWindow, SHOW_FALLBACK_DELAY_MS);
+  window.once("ready-to-show", () => revealWindow("ready-to-show"));
+  showFallbackTimer = setTimeout(
+    () => revealWindow("fallback"),
+    SHOW_FALLBACK_DELAY_MS,
+  );
   showFallbackTimer.unref?.();
 
-  window.on("minimize", trimMemoryNow);
-  window.on("blur", () => {
+  const cancelIdleTrim = () => {
     idleTrimTimer = clearTimer(idleTrimTimer);
-    idleTrimTimer = setTimeout(trimMemoryNow, BLUR_IDLE_TRIM_DELAY_MS);
-    idleTrimTimer.unref?.();
-  });
-  window.on("focus", () => {
-    idleTrimTimer = clearTimer(idleTrimTimer);
-  });
-  window.on("restore", () => {
-    idleTrimTimer = clearTimer(idleTrimTimer);
-  });
+    trimmedWhileHidden = false;
+  };
+  window.on("minimize", scheduleIdleTrim);
+  window.on("hide", scheduleIdleTrim);
+  window.on("show", cancelIdleTrim);
+  window.on("restore", cancelIdleTrim);
   window.on("closed", () => {
     showFallbackTimer = clearTimer(showFallbackTimer);
-    idleTrimTimer = clearTimer(idleTrimTimer);
+    cancelIdleTrim();
     options.onClosed(window);
   });
 

@@ -110,6 +110,7 @@ export function GameCoverCard({
   selected,
   onClick,
   onHover,
+  libraryItem = false,
   topLeft,
   topRight,
   quickActions,
@@ -121,6 +122,7 @@ export function GameCoverCard({
   selected?: boolean;
   onClick: () => void;
   onHover?: () => void;
+  libraryItem?: boolean;
   topLeft?: ReactNode;
   topRight?: ReactNode;
   quickActions?: ReactNode;
@@ -133,6 +135,8 @@ export function GameCoverCard({
         onClick={onClick}
         className={classes.cardButton}
         aria-pressed={selected}
+        aria-label={`${name} (AppID ${appId})`}
+        data-library-item={libraryItem ? appId : undefined}
       >
         <M.Card
           p="sm"

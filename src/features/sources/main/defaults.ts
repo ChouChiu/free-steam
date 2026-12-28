@@ -51,7 +51,3 @@ export function getDefaultSourceSeeds(): DefaultSourceSeed[] {
     since: entry.since ?? 1,
   }));
 }
-
-export function getDefaultSources(): SourceConfig[] {
-  return getDefaultSourceSeeds().map(({ since: _since, ...source }) => source);
-}

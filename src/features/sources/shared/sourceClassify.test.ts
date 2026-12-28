@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { SourceConfig } from "@shared/types/index.ts";
 import {
-  isBundleArchiveSource,
   isCdnSource,
-  isDepotHydrator,
-  isDepotKeysDbSource,
   isHydratorSource,
   resolveSourceAdapter,
   sourceNeedsApiKey,
@@ -33,7 +30,7 @@ describe("sourceClassify", () => {
       repo_or_url:
         "https://api.example.com/depot/{depotid}/{manifestid}?key={apikey}",
     });
-    expect(isDepotHydrator(hydrator)).toBe(true);
+    expect(resolveSourceAdapter(hydrator)).toBe("hydrator");
     expect(isHydratorSource(hydrator)).toBe(true);
     expect(isCdnSource(hydrator)).toBe(false);
     expect(sourceNeedsApiKey(hydrator)).toBe(true);
@@ -42,21 +39,21 @@ describe("sourceClassify", () => {
     const keyDb = makeSource({
       repo_or_url: "https://cdn.jsdelivr.net/gh/org/repo/depotkeys.json",
     });
-    expect(isDepotKeysDbSource(keyDb)).toBe(true);
+    expect(resolveSourceAdapter(keyDb)).toBe("key_db");
     expect(isCdnSource(keyDb)).toBe(false);
 
     const cdn = makeSource({
       repo_or_url: "https://pub-123.r2.dev/{appid}.zip",
     });
     expect(isCdnSource(cdn)).toBe(true);
-    expect(isDepotKeysDbSource(cdn)).toBe(false);
+    expect(resolveSourceAdapter(cdn)).toBe("bundle");
 
     const github = makeSource({
       kind: "git_hub_repo",
       repo_or_url: "owner/repo",
     });
     expect(isCdnSource(github)).toBe(false);
-    expect(isDepotHydrator(github)).toBe(false);
+    expect(resolveSourceAdapter(github)).toBe("bundle");
     expect(sourceNeedsApiKey(github)).toBe(false);
   });
 
@@ -66,7 +63,6 @@ describe("sourceClassify", () => {
       headers: { Referer: "https://walftech.com/" },
     });
     expect(resolveSourceAdapter(archive)).toBe("bundle_archive");
-    expect(isBundleArchiveSource(archive)).toBe(true);
     expect(isCdnSource(archive)).toBe(false);
 
     const steamCdn = makeSource({
@@ -76,7 +72,6 @@ describe("sourceClassify", () => {
     });
     expect(resolveSourceAdapter(steamCdn)).toBe("steam_cdn");
     expect(isHydratorSource(steamCdn)).toBe(true);
-    expect(isDepotHydrator(steamCdn)).toBe(false);
 
     const keyLua = makeSource({
       adapter: "key_lua",

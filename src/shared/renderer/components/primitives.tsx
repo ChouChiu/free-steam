@@ -113,6 +113,7 @@ export interface ActionButtonProps extends M.ButtonProps {
   secondary?: boolean;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   type?: "button" | "submit" | "reset";
+  form?: string;
 }
 
 export function ActionButton({

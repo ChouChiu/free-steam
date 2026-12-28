@@ -21,8 +21,11 @@ import {
   IconUpload,
 } from "@tabler/icons-react";
 import { type DragEvent, useCallback, useEffect, useState } from "react";
-import { useImportPackagePathMutation, useInspectPackageMutation } from ".";
 import classes from "./PackagesHost.module.css";
+import {
+  useImportPackagePathMutation,
+  useInspectPackageMutation,
+} from "./queries";
 
 export function ImportWizardBody({
   initialPath,

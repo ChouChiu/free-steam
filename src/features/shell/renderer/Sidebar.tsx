@@ -22,7 +22,7 @@ import {
   useSettingsQuery,
   useToggleThemeMutation,
 } from "@shared/renderer/queries";
-import { usePackagesStore } from "@shared/renderer/state";
+import { usePackagesStore, useShellStore } from "@shared/renderer/state";
 import type { AppPage } from "@shared/types/index.ts";
 import {
   IconFileImport,
@@ -33,7 +33,7 @@ import {
   IconSun,
 } from "@tabler/icons-react";
 import { memo } from "react";
-import { NAV_ITEMS, type NavItem, useShellStore } from ".";
+import { NAV_ITEMS, type NavItem } from "./navigation";
 import classes from "./Sidebar.module.css";
 import { useModifierHold } from "./useModifierHold";
 
@@ -145,13 +145,7 @@ export function Sidebar({
   };
 
   return (
-    <M.Stack
-      component="nav"
-      aria-label={t.ariaMainNav}
-      h="100%"
-      justify="space-between"
-      py="sm"
-    >
+    <M.Stack h="100%" justify="space-between" py="sm">
       <M.Stack gap="sm">
         <Split px="md" py={4}>
           <Row>

@@ -7,8 +7,6 @@ import { resolveKeysFromPools } from "./keyPool.ts";
 import { extractPublicDepotsWithDlc } from "./publicDepots.ts";
 import type { SourcesRepo } from "./repo.ts";
 
-export { buildDlcCompletionBundle } from "./dlcCompletion.ts";
-
 export interface EnrichBundleOptions {
   targetDlcIds?: number[] | null;
   signal?: AbortSignal;

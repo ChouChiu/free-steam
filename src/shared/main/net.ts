@@ -1,5 +1,6 @@
 import type { AppConfig } from "../types/index.ts";
 import { AppError, formatError } from "./error.ts";
+import { drainResponse } from "./response.ts";
 
 export {
   buildGithubHeaders,
@@ -14,6 +15,7 @@ export {
   isOfficialGithubUrl,
   rewriteGithubUrl,
 } from "./githubNet.ts";
+export { drainResponse } from "./response.ts";
 
 declare const __APP_VERSION__: string | undefined;
 export const APP_VERSION =
@@ -22,6 +24,7 @@ export const DEFAULT_USER_AGENT = `FreeSteam/${APP_VERSION} (+https://github.com
 
 const NET_PARTITION = "freesteam-net";
 const ORIGIN_WARM_TTL_MS = 25_000;
+const MAX_WARM_ORIGINS = 512;
 
 function extractOrigin(url: string): string | null {
   try {
@@ -86,15 +89,6 @@ export function parseProxyRules(proxyUrl: string): ParsedProxyRule {
   };
 }
 
-export async function drainResponse(
-  response: Response | null | undefined,
-): Promise<void> {
-  if (!response?.body) return;
-  try {
-    await response.body.cancel();
-  } catch {}
-}
-
 export function validateExternalUrl(rawUrl: string): string {
   const parsed = new URL(rawUrl.trim());
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -107,8 +101,33 @@ export function validateExternalUrl(rawUrl: string): string {
 
 interface ElectronNetSession {
   fetch: FetchLike;
-  setProxy: (config: { mode?: string; proxyRules?: string }) => Promise<void>;
-  closeAllConnections?: () => Promise<void>;
+  setProxy: Electron.Session["setProxy"];
+  closeAllConnections: () => Promise<void>;
+}
+
+type ElectronLoginListener = (
+  event: Electron.Event,
+  contents: Electron.WebContents | null,
+  responseDetails: Electron.AuthenticationResponseDetails,
+  authInfo: Electron.AuthInfo,
+  callback: (username?: string, password?: string) => void,
+) => void;
+
+interface ElectronNetRuntime {
+  createSession: () => ElectronNetSession;
+  subscribeLogin: (listener: ElectronLoginListener) => () => void;
+}
+
+async function loadElectronNetRuntime(): Promise<ElectronNetRuntime | null> {
+  if (!process.versions.electron) return null;
+  const { app, session } = await import("electron");
+  return {
+    createSession: () => session.fromPartition(NET_PARTITION, { cache: false }),
+    subscribeLogin(listener) {
+      app.on("login", listener);
+      return () => app.removeListener("login", listener);
+    },
+  };
 }
 
 export class HttpClientPool {
@@ -117,26 +136,37 @@ export class HttpClientPool {
   private pendingProxyKey: string | null | undefined;
   private pendingTransport: Promise<FetchLike> | null = null;
   private electronSession: ElectronNetSession | null = null;
+  private pendingSession: Promise<ElectronNetSession | null> | null = null;
   private proxyAuth: { username?: string; password?: string } | null = null;
-  private authHookRegistered = false;
+  private unsubscribeLogin: (() => void) | null = null;
   private generation = 0;
-  private readonly customFetch?: FetchLike;
+  private disposed = false;
   private readonly warmOriginsMap = new Map<string, number>();
 
-  constructor(customFetch?: FetchLike) {
-    this.customFetch = customFetch;
-  }
+  constructor(
+    private readonly customFetch?: FetchLike,
+    private readonly loadRuntime = loadElectronNetRuntime,
+  ) {}
 
   isOriginWarm(url: string, now = Date.now()): boolean {
     const origin = extractOrigin(url);
     if (!origin) return false;
     const ts = this.warmOriginsMap.get(origin);
-    return ts !== undefined && now - ts < ORIGIN_WARM_TTL_MS;
+    if (ts === undefined) return false;
+    if (now - ts < ORIGIN_WARM_TTL_MS) return true;
+    this.warmOriginsMap.delete(origin);
+    return false;
   }
 
   markOriginWarm(url: string, now = Date.now()): void {
     const origin = extractOrigin(url);
-    if (origin) this.warmOriginsMap.set(origin, now);
+    if (!origin || this.disposed) return;
+    this.warmOriginsMap.delete(origin);
+    this.warmOriginsMap.set(origin, now);
+    if (this.warmOriginsMap.size > MAX_WARM_ORIGINS) {
+      const oldest = this.warmOriginsMap.keys().next();
+      if (!oldest.done) this.warmOriginsMap.delete(oldest.value);
+    }
   }
 
   async warmup(proxyUrl: string | null | undefined): Promise<void> {
@@ -170,27 +200,38 @@ export class HttpClientPool {
     );
   }
 
-  private async getElectronSession(): Promise<ElectronNetSession | null> {
-    if (!process.versions.electron) return null;
-    if (this.electronSession) return this.electronSession;
-    const { app, session } = await import("electron");
-    const ses = session.fromPartition(NET_PARTITION, { cache: false });
-    if (!this.authHookRegistered) {
-      this.authHookRegistered = true;
-      app.on("login", (event, _wc, _req, authInfo, callback) => {
-        if (authInfo.isProxy && this.proxyAuth?.username) {
-          event.preventDefault();
-          callback(this.proxyAuth.username, this.proxyAuth.password ?? "");
-        }
+  private assertActive(): void {
+    if (this.disposed) throw AppError.http("HTTP client pool is disposed");
+  }
+
+  private getElectronSession(): Promise<ElectronNetSession | null> {
+    if (this.electronSession) return Promise.resolve(this.electronSession);
+    this.pendingSession ??= this.loadRuntime()
+      .then((runtime) => {
+        this.assertActive();
+        if (!runtime) return null;
+        const ses = runtime.createSession();
+        this.unsubscribeLogin = runtime.subscribeLogin(
+          (event, _wc, _req, authInfo, callback) => {
+            if (authInfo.isProxy && this.proxyAuth?.username) {
+              event.preventDefault();
+              callback(this.proxyAuth.username, this.proxyAuth.password ?? "");
+            }
+          },
+        );
+        this.electronSession = ses;
+        return ses;
+      })
+      .finally(() => {
+        this.pendingSession = null;
       });
-    }
-    this.electronSession = ses as unknown as ElectronNetSession;
-    return this.electronSession;
+    return this.pendingSession;
   }
 
   async getTransportByProxy(
     proxyUrl: string | null | undefined,
   ): Promise<FetchLike> {
+    this.assertActive();
     const proxyKey = proxyUrl?.trim() || null;
     if (this.activeTransport && this.activeProxyKey === proxyKey) {
       return this.activeTransport;
@@ -207,6 +248,7 @@ export class HttpClientPool {
       if (this.customFetch) return this.customFetch;
 
       const ses = await this.getElectronSession();
+      this.assertActive();
       if (ses) {
         this.proxyAuth = rule?.username
           ? { username: rule.username, password: rule.password }
@@ -220,6 +262,7 @@ export class HttpClientPool {
       return (input, init) => globalThis.fetch(input, init);
     })().then(
       (transport) => {
+        this.assertActive();
         if (requestGen !== this.generation) return transport;
         this.activeProxyKey = proxyKey;
         this.activeTransport = transport;
@@ -240,7 +283,7 @@ export class HttpClientPool {
     return creation;
   }
 
-  private reset(closeConnections: boolean): void {
+  invalidate(): void {
     this.generation++;
     this.activeProxyKey = undefined;
     this.pendingProxyKey = undefined;
@@ -248,18 +291,23 @@ export class HttpClientPool {
     this.pendingTransport = null;
     this.proxyAuth = null;
     this.warmOriginsMap.clear();
-    if (closeConnections) {
-      void this.electronSession?.closeAllConnections?.().catch(() => undefined);
+  }
+
+  trimIdle(now = Date.now()): void {
+    for (const [origin, ts] of this.warmOriginsMap) {
+      if (now - ts >= ORIGIN_WARM_TTL_MS) this.warmOriginsMap.delete(origin);
     }
   }
 
-  trimIdle(): void {
-    this.warmOriginsMap.clear();
-    void this.electronSession?.closeAllConnections?.().catch(() => undefined);
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.invalidate();
+    this.unsubscribeLogin?.();
+    this.unsubscribeLogin = null;
+    void this.electronSession?.closeAllConnections().catch(() => undefined);
+    this.electronSession = null;
   }
-
-  invalidate = () => this.reset(false);
-  dispose = () => this.reset(true);
 
   async requestWithProxy(
     url: string,
@@ -267,6 +315,7 @@ export class HttpClientPool {
     options: HttpFetchOptions = {},
   ): Promise<Response> {
     const fetchFn = await this.getTransportByProxy(proxyUrl);
+    this.assertActive();
     const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 20_000);
     const signal = options.signal
       ? AbortSignal.any([options.signal, timeoutSignal])

@@ -1,4 +1,3 @@
-import { DEFAULT_ACCENT_HEX } from "@app/renderer/theme";
 import * as M from "@mantine/core";
 import {
   AppIcon,
@@ -11,6 +10,7 @@ import {
 } from "@shared/renderer/components/ui";
 import { useI18n, useLang } from "@shared/renderer/i18n";
 import type { CategoryColorName } from "@shared/renderer/lib/utils";
+import { DEFAULT_ACCENT_HEX } from "@shared/renderer/themeTokens";
 import type {
   AppPage,
   HealthReport,

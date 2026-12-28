@@ -16,8 +16,12 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import type { RefObject } from "react";
-import type { LibraryFilterKey, LibrarySortKey, LibraryViewMode } from ".";
 import classes from "./LibraryPage.module.css";
+import type {
+  LibraryFilterKey,
+  LibrarySortKey,
+  LibraryViewMode,
+} from "./state";
 
 function renderViewOption(
   value: LibraryViewMode,
@@ -155,6 +159,7 @@ export function BatchActionBar({
   return (
     <M.ActionBar
       opened={opened}
+      data-library-batch-open={opened || undefined}
       onClose={onExit}
       closeOnEscape
       shadow="md"

@@ -16,21 +16,9 @@ export function resolveSourceAdapter(
   return "bundle";
 }
 
-export function isDepotHydrator(source: SourceConfig): boolean {
-  return resolveSourceAdapter(source) === "hydrator";
-}
-
 export function isHydratorSource(source: SourceConfig): boolean {
   const adapter = resolveSourceAdapter(source);
   return adapter === "hydrator" || adapter === "steam_cdn";
-}
-
-export function isDepotKeysDbSource(source: SourceConfig): boolean {
-  return resolveSourceAdapter(source) === "key_db";
-}
-
-export function isBundleArchiveSource(source: SourceConfig): boolean {
-  return resolveSourceAdapter(source) === "bundle_archive";
 }
 
 export function isCdnSource(source: SourceConfig): boolean {

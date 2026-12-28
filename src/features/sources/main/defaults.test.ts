@@ -3,12 +3,11 @@ import {
   DEFAULT_SOURCES_REVISION,
   DEPRECATED_BUILTIN_SOURCE_IDS,
   getDefaultSourceSeeds,
-  getDefaultSources,
 } from "./defaults.ts";
 
-describe("getDefaultSources", () => {
+describe("getDefaultSourceSeeds", () => {
   test("returns unique IDs and URLs with strictly ascending priorities", () => {
-    const list = getDefaultSources();
+    const list = getDefaultSourceSeeds();
     expect(list.length).toBeGreaterThanOrEqual(20);
     const ids = new Set(list.map((s) => s.id));
     const urls = new Set(list.map((s) => s.repo_or_url.toLowerCase()));
@@ -21,7 +20,7 @@ describe("getDefaultSources", () => {
   });
 
   test("enabled presets are zero-barrier and disabled presets declare API keys", () => {
-    const list = getDefaultSources();
+    const list = getDefaultSourceSeeds();
     for (const src of list) {
       expect(src.api_key).toBeNull();
       if (src.kind === "http_api") {
@@ -50,7 +49,7 @@ describe("getDefaultSources", () => {
 
   test("includes Walftech headers, Steam CDN, KeySteam Lua, and steam.run presets", () => {
     const byId = new Map(
-      getDefaultSources().map((source) => [source.id, source]),
+      getDefaultSourceSeeds().map((source) => [source.id, source]),
     );
     const walftech = byId.get("api-walftech");
     expect(walftech?.enabled).toBe(true);

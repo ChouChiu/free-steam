@@ -17,6 +17,7 @@ import {
   useUninstallGameMutation,
   useUpdateDlcsMutation,
 } from "@shared/renderer/queries";
+import { useInspectorStore } from "@shared/renderer/state";
 import { steamHeaderUrl } from "@shared/steam/smartQuery.ts";
 import {
   IconDotsVertical,
@@ -28,7 +29,6 @@ import {
 import { useMemo, useState } from "react";
 import { formatReleaseDate } from "../shared/formatReleaseDate";
 import { mergeDlcs } from "../shared/mergeDlcs";
-import { useInspectorStore } from ".";
 import { DlcManager } from "./DlcManager";
 import classes from "./GameInspectorAside.module.css";
 import { InspectorHeaderBar, InspectorSummarySection } from "./InspectorHeader";

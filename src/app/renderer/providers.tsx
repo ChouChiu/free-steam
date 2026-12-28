@@ -3,7 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
 import { ErrorBoundary, ErrorFallback } from "@shared/renderer/components/ui";
-import { I18nProvider } from "@shared/renderer/i18n";
+import { I18nProvider, LOCALES } from "@shared/renderer/i18n";
 import { useSystemAccentStore } from "@shared/renderer/lib/utils";
 import { useShellPreferencesQuery } from "@shared/renderer/queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -35,7 +35,24 @@ function AppShellProviders({ children }: { children: ReactNode }) {
     };
   }, [setAccentHex]);
 
-  const appTheme = useMemo(() => createAppTheme(accentHex), [accentHex]);
+  const language = preferences?.language ?? "zh-cn";
+  const appTheme = useMemo(() => {
+    const base = createAppTheme(accentHex);
+    const notification = base.components?.Notification;
+    return {
+      ...base,
+      components: {
+        ...base.components,
+        Notification: {
+          ...notification,
+          defaultProps: {
+            ...notification?.defaultProps,
+            closeButtonProps: { "aria-label": LOCALES[language].pkgClose },
+          },
+        },
+      },
+    };
+  }, [accentHex, language]);
 
   return (
     <MantineProvider
@@ -43,7 +60,7 @@ function AppShellProviders({ children }: { children: ReactNode }) {
       cssVariablesResolver={cssVariablesResolver}
       forceColorScheme={preferences?.dark_theme === false ? "light" : "dark"}
     >
-      <I18nProvider language={preferences?.language ?? "zh-cn"}>
+      <I18nProvider language={language}>
         <ModalsProvider>
           <Notifications
             position="bottom-right"

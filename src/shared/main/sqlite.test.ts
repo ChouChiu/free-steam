@@ -70,7 +70,7 @@ describe("SqliteConnection & Feature Repositories", () => {
     const conn = SqliteConnection.openInMemory();
     const settingsRepo = new SettingsRepo(conn);
     const sourcesRepo = new SourcesRepo(conn);
-    sourcesRepo.seedSourcesIfEmpty(sampleSources());
+    sourcesRepo.syncBuiltinDefaults(sampleSources(), 1);
 
     const initial = settingsRepo.loadConfig(sourcesRepo.listSources());
     expect(initial.sources).toHaveLength(2);
@@ -104,7 +104,7 @@ describe("SqliteConnection & Feature Repositories", () => {
   it("manages sources lifecycle, reorder, move, reset, and health via SourcesRepo", () => {
     const conn = SqliteConnection.openInMemory();
     const repo = new SourcesRepo(conn);
-    repo.seedSourcesIfEmpty(sampleSources());
+    repo.syncBuiltinDefaults(sampleSources(), 1);
     repo.upsertSource({
       id: "custom-1",
       name: "Custom",

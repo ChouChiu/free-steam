@@ -102,10 +102,10 @@ export function usePatchSettingsMutation<TVariables = void>(
 ) {
   const queryClient = useQueryClient();
   return useAppMutation({
-    mutationFn: (variables: TVariables) => {
+    mutationFn: async (variables: TVariables) => {
       const current =
         queryClient.getQueryData<AppConfig>(settingsKeys.settings) ??
-        DEFAULT_SETTINGS;
+        (await api().settings.get());
       return api().settings.save({
         steam_path_override: current.steam_path_override ?? "",
         greenluma_dir: current.greenluma_dir ?? "",

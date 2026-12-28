@@ -2,9 +2,9 @@ import * as M from "@mantine/core";
 import { BRIGHT_TEXT, CategoryIcon } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { showToast } from "@shared/renderer/lib/utils";
+import { usePackagesStore } from "@shared/renderer/state";
 import { IconFileImport } from "@tabler/icons-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { usePackagesStore } from ".";
 import classes from "./PackagesHost.module.css";
 
 const PackageWizardModal = lazy(() =>
@@ -18,7 +18,7 @@ const hasDraggedFiles = (event: DragEvent) =>
 
 export function PackagesHost() {
   const t = useI18n();
-  const mode = usePackagesStore((state) => state.mode);
+  const hasWizard = usePackagesStore((state) => state.wizard !== null);
   const openImportWizard = usePackagesStore((state) => state.openImportWizard);
   const [isDragging, setIsDragging] = useState(false);
   const dragDepthRef = useRef(0);
@@ -122,7 +122,7 @@ export function PackagesHost() {
         )}
       </M.Transition>
 
-      {mode !== null && (
+      {hasWizard && (
         <Suspense fallback={null}>
           <PackageWizardModal />
         </Suspense>

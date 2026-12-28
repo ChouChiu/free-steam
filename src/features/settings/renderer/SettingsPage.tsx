@@ -1,4 +1,3 @@
-import "@mantine/core/styles/ColorSwatch.css";
 import "@mantine/core/styles/PasswordInput.css";
 import * as M from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -14,7 +13,13 @@ import {
   openExternalLink,
   useSystemAccentStore,
 } from "@shared/renderer/lib/utils";
-import { useLibraryCount, useSteamEnvQuery } from "@shared/renderer/queries";
+import {
+  DEFAULT_SETTINGS,
+  useHealthReportQuery,
+  useLibraryCount,
+  useSettingsQuery,
+  useSteamEnvQuery,
+} from "@shared/renderer/queries";
 import { useShellStore } from "@shared/renderer/state";
 import {
   IconCheck,
@@ -29,13 +34,10 @@ import {
   type SettingsFormValues,
 } from "../shared/settingsSchema";
 import {
-  DEFAULT_SETTINGS,
-  useHealthReportQuery,
   useSaveSettingsMutation,
   useSetLanguageMutation,
   useSetThemeMutation,
-  useSettingsQuery,
-} from ".";
+} from "./queries";
 import classes from "./SettingsPage.module.css";
 import {
   AboutSection,
@@ -47,12 +49,14 @@ import {
 
 const GITHUB_TOKEN_URL =
   "https://github.com/settings/tokens/new?description=FreeSteam";
+const SETTINGS_FORM_ID = "app-settings-form";
 
 export function SettingsPage() {
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
 
-  const { data: settings = DEFAULT_SETTINGS } = useSettingsQuery();
+  const { data: settingsData } = useSettingsQuery();
+  const settings = settingsData ?? DEFAULT_SETTINGS;
   const { data: health = null } = useHealthReportQuery();
   const { data: libraryCount = 0 } = useLibraryCount();
   const { data: steamEnv = null } = useSteamEnvQuery();
@@ -89,17 +93,27 @@ export function SettingsPage() {
     validate,
   });
   const isDirty = form.useDirty();
-  const { initialize } = form;
-  useEffect(() => initialize(initialValues), [initialize, initialValues]);
+  const { initialize, initialized } = form;
+  const hasSettings = settingsData !== undefined;
+  useEffect(() => {
+    if (hasSettings && !initialized) initialize(initialValues);
+  }, [hasSettings, initialize, initialized, initialValues]);
 
-  const handleSubmit = form.onSubmit(async (values) => {
-    await saveSettings.mutateAsync({
-      ...values,
-      dark_theme: settings.dark_theme,
-      language: settings.language,
-    });
-    form.resetDirty(values);
-  });
+  const handleSubmit = form.onSubmit(
+    async (values) => {
+      if (!form.initialized || saveSettings.isPending) return;
+      await saveSettings.mutateAsync({
+        ...values,
+        dark_theme: settings.dark_theme,
+        language: settings.language,
+      });
+      form.resetDirty(values);
+    },
+    (errors) => {
+      const first = Object.keys(errors)[0];
+      if (first) form.focusInput(first);
+    },
+  );
 
   const pathFields: {
     name: keyof SettingsFormValues;
@@ -126,7 +140,11 @@ export function SettingsPage() {
   ];
 
   return (
-    <form onSubmit={handleSubmit} className={classes.form}>
+    <form
+      id={SETTINGS_FORM_ID}
+      onSubmit={handleSubmit}
+      className={classes.form}
+    >
       <PageFrame
         icon={IconSettings}
         color="indigo"
@@ -154,6 +172,7 @@ export function SettingsPage() {
             <ActionButton
               size="compact-sm"
               type="submit"
+              form={SETTINGS_FORM_ID}
               icon={IconCheck}
               iconSize={14}
               loading={saveSettings.isPending}
@@ -185,6 +204,7 @@ export function SettingsPage() {
                   label={field.label}
                   description={field.description}
                   placeholder={field.placeholder}
+                  readOnly={!form.initialized}
                   {...form.getInputProps(field.name)}
                 />
               ))}
@@ -200,16 +220,22 @@ export function SettingsPage() {
                 label={t.settingsProxy}
                 description={t.settingsProxyDesc}
                 placeholder="http://127.0.0.1:7890"
+                readOnly={!form.initialized}
                 {...form.getInputProps("proxy_url")}
               />
               <M.TextInput
                 label={t.settingsMirror}
                 placeholder="https://gh-proxy.org/"
+                readOnly={!form.initialized}
                 {...form.getInputProps("github_mirror")}
               />
               <M.PasswordInput
                 label={t.settingsToken}
                 placeholder="ghp_..."
+                readOnly={!form.initialized}
+                visibilityToggleButtonProps={{
+                  "aria-label": t.ariaTogglePassword,
+                }}
                 description={
                   <M.Anchor
                     href={GITHUB_TOKEN_URL}

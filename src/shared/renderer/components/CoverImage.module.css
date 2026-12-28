@@ -33,7 +33,10 @@
     light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)) 50%,
     transparent 80%
   );
-  animation: cover-shimmer 1.5s ease-in-out infinite;
+  opacity: 0.42;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cover-shimmer 1.5s ease-in-out infinite;
+  }
   pointer-events: none;
 }
 
@@ -42,8 +45,8 @@
   z-index: 1;
   opacity: 0;
   transition:
-    opacity 220ms var(--motion-ease-out),
-    transform 300ms var(--motion-spring-gentle);
+    opacity var(--motion-cover-fade, 220ms) var(--motion-ease-out),
+    transform var(--motion-cover-zoom, 300ms) var(--motion-spring-gentle);
 }
 
 .coverLoaded {

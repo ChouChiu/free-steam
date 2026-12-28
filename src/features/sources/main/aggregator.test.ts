@@ -119,7 +119,7 @@ describe("fusionRaceCandidates (multi-source fusion)", () => {
 });
 
 describe("fetchManifestBundle completion", () => {
-  test("backfills missing manifests and appends donor-only depots", async () => {
+  test("backfills an explicit primary from an app-level archive donor", async () => {
     const encoder = new TextEncoder();
     const fastZip = await zipAsync({
       "1.lua": encoder.encode(`addappid(1,1,"${KEY_A}")`),
@@ -175,16 +175,17 @@ describe("fetchManifestBundle completion", () => {
     const conn = SqliteConnection.openInMemory();
     const repo = new SourcesRepo(conn);
 
+    const progress: string[] = [];
     const bundle = await fetchManifestBundle(
       fakeHttp,
       repo,
       config,
       1,
-      null,
-      () => {},
+      "fast",
+      (message) => progress.push(message),
     );
 
-    expect(["fast", "archive"]).toContain(bundle.source_id);
+    expect(bundle.source_id).toBe("fast");
     expect(bundle.depots.map((depot) => depot.depot_id)).toEqual([1, 2]);
     expect(bundle.depots[0]).toMatchObject({
       manifest_id: "123",
@@ -197,7 +198,12 @@ describe("fetchManifestBundle completion", () => {
       decryption_key: KEY_B,
       manifest_filename: "2_456.manifest",
     });
-    expect(requested.some((url) => url.includes("archive.example"))).toBe(true);
+    expect(bundle.depots[1]?.manifest_bytes).toEqual(manifestBytes);
+    expect(
+      requested.filter((url) => /(?:fast|archive)\.example/.test(url)),
+    ).toEqual(["https://fast.example/1.zip", "https://archive.example/1.zip"]);
+    expect(progress).toContain("正在请求指定清单源: Fast");
+    expect(progress).toContain("正在通过 Archive 补全缺失的 .manifest 文件...");
     expect(
       repo.listSourceHealth().find((entry) => entry.source_id === "archive")
         ?.success_count,

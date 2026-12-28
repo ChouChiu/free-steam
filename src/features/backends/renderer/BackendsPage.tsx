@@ -8,8 +8,12 @@ import {
 import { useI18n } from "@shared/renderer/i18n";
 import {
   DEFAULT_SETTINGS,
+  useActivateBackendMutation,
+  useBackendsQuery,
   useHealthReportQuery,
+  useRestartSteamMutation,
   useSettingsQuery,
+  useSteamEnvQuery,
 } from "@shared/renderer/queries";
 import { useShellStore } from "@shared/renderer/state";
 import type { BackendId } from "@shared/types/index.ts";
@@ -21,18 +25,14 @@ import {
   IconServerOff,
 } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
+import { BackendCard } from "./BackendCard";
 import {
-  useActivateBackendMutation,
-  useBackendsQuery,
   useBackendsStore,
   useCheckAllBackendUpdatesMutation,
   useCheckBackendUpdateMutation,
   useInstallOrUpdateBackendMutation,
   useRedetectSteamMutation,
-  useRestartSteamMutation,
-  useSteamEnvQuery,
-} from ".";
-import { BackendCard } from "./BackendCard";
+} from "./queries";
 import { SteamEnvBanner } from "./SteamEnvBanner";
 
 export function BackendsPage() {

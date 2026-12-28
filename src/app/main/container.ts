@@ -149,16 +149,8 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
   let libraryDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const trimMemory = () => {
-    covers.clearMemory();
-    discoverService.clearCaches();
-    updateCache.clear();
-    clearLuaScanCache();
-    clearSteamcmdCache();
-    clearAppAccessTokenCache();
-    clearSteamLuaCaches();
-    clearSteamCdnCaches();
+    updateCache.pruneExpired();
     http.trimIdle();
-    conn.shrinkMemory();
   };
 
   const installToBackend: MainContainer["installToBackend"] = (
@@ -257,7 +249,14 @@ export function createMainContainer(emit: RendererEmitter): MainContainer {
         clearTimeout(libraryDebounceTimer);
         libraryDebounceTimer = null;
       }
-      trimMemory();
+      covers.clearMemory();
+      discoverService.clearCaches();
+      updateCache.clear();
+      clearLuaScanCache();
+      clearSteamcmdCache();
+      clearAppAccessTokenCache();
+      clearSteamLuaCaches();
+      clearSteamCdnCaches();
       http.dispose();
       conn.close();
     },

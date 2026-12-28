@@ -58,6 +58,7 @@ export function prunePakBuffer(input) {
     throw new Error(`Unsupported PAK version: ${version}`);
   }
   const encoding = input.readUInt8(4);
+  if (encoding > 2) throw new Error(`Unsupported PAK encoding: ${encoding}`);
   const resourceCount = input.readUInt16LE(8);
   const aliasCount = input.readUInt16LE(10);
 
@@ -81,7 +82,7 @@ export function prunePakBuffer(input) {
     const end = input.readUInt32LE(cursor + ENTRY_BYTES + 2);
     cursor += ENTRY_BYTES;
 
-    if (end < start || end > input.byteLength) {
+    if (start < tableEnd || end < start || end > input.byteLength) {
       throw new Error(`Invalid PAK entry bounds for resource ${id}`);
     }
     const raw = input.subarray(start, end);
@@ -104,6 +105,11 @@ export function prunePakBuffer(input) {
     cursor + ENTRY_BYTES,
     cursor + ENTRY_BYTES + aliasCount * ALIAS_BYTES,
   );
+  for (let index = 0; index < aliasCount; index++) {
+    if (aliasesSlice.readUInt16LE(index * ALIAS_BYTES + 2) >= resourceCount) {
+      throw new Error("Invalid PAK alias target");
+    }
+  }
 
   let payloadTotal = 0;
   for (let i = 0; i < entries.length; i++) {
@@ -151,6 +157,12 @@ export async function pruneResourcesPakFile(pakPath) {
   try {
     raw = await fs.readFile(pakPath);
   } catch {
+    return null;
+  }
+  if (raw.byteLength >= 4 && raw.readUInt32LE(0) !== 5) {
+    console.warn(
+      `[afterPack] Preserving unsupported PAK version: ${raw.readUInt32LE(0)}`,
+    );
     return null;
   }
   const result = prunePakBuffer(raw);

@@ -44,6 +44,7 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
 mac:
   icon: build/icon.png
   category: public.app-category.games

@@ -26,6 +26,7 @@ export interface SettingsIpcDeps {
     displayName: string;
     detect: (env: SteamEnvironment, config: AppConfig) => BackendStatus;
   };
+  onThemeChange?: (darkTheme: boolean) => void;
 }
 
 export function registerSettingsIpc(deps: SettingsIpcDeps): void {
@@ -40,6 +41,9 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
     if (updated.proxy_url !== previous.proxy_url) deps.http.invalidate();
     if (updated.steam_path_override !== previous.steam_path_override) {
       deps.redetectSteam();
+    }
+    if (updated.dark_theme !== previous.dark_theme) {
+      deps.onThemeChange?.(updated.dark_theme !== false);
     }
     return updated;
   });

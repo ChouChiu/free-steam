@@ -14,18 +14,36 @@ export interface MainWindowOptions {
 
 const SHOW_FALLBACK_DELAY_MS = 1500;
 const HIDDEN_IDLE_TRIM_DELAY_MS = 90_000;
+const WIN_TITLEBAR_HEIGHT = 51;
+
+export const DARK_WINDOW_BG = "#0c1015";
+export const LIGHT_WINDOW_BG = "#ffffff";
+
+export function getWindowsTitleBarOverlay(darkTheme: boolean) {
+  return {
+    color: darkTheme ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
+    symbolColor: darkTheme ? "#c8cdd6" : "#1f2328",
+    height: WIN_TITLEBAR_HEIGHT,
+  };
+}
 
 export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
     title: "Free Steam",
     ...(process.platform === "darwin" ? {} : { icon: windowIcon }),
+    ...(process.platform === "win32"
+      ? {
+          titleBarStyle: "hidden" as const,
+          titleBarOverlay: getWindowsTitleBarOverlay(options.darkTheme),
+        }
+      : {}),
     width: 1240,
     height: 780,
     minWidth: 960,
     minHeight: 620,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: options.darkTheme ? "#111318" : "#ffffff",
+    backgroundColor: options.darkTheme ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
       contextIsolation: true,

@@ -11,11 +11,16 @@ import {
 import { registerSourcesIpc } from "@features/sources/main/index.ts";
 import { registerTasksIpc } from "@features/tasks/main/index.ts";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
-import { app, BrowserWindow, Menu, protocol } from "electron";
+import { app, BrowserWindow, Menu, nativeTheme, protocol } from "electron";
 import chromiumFlags from "./chromiumFlags.json";
 import { createMainContainer } from "./container.ts";
 import { registerCoverProtocol } from "./coverProtocol.ts";
-import { createMainWindow } from "./window.ts";
+import {
+  createMainWindow,
+  DARK_WINDOW_BG,
+  getWindowsTitleBarOverlay,
+  LIGHT_WINDOW_BG,
+} from "./window.ts";
 
 const MAIN_ENTRY_MS = performance.now();
 const BENCH_STARTUP = process.env.FREESTEAM_BENCH_STARTUP === "1";
@@ -58,6 +63,10 @@ function configureChromiumFlags(): void {
 }
 
 configureChromiumFlags();
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("io.freesteam.app");
+}
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -107,6 +116,19 @@ void app.whenReady().then(() => {
 
   registerCoverProtocol(container);
 
+  const syncWindowTheme = (darkTheme: boolean) => {
+    nativeTheme.themeSource = darkTheme ? "dark" : "light";
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setBackgroundColor(
+        darkTheme ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
+      );
+      if (process.platform === "win32") {
+        mainWindow.setTitleBarOverlay(getWindowsTitleBarOverlay(darkTheme));
+      }
+    }
+  };
+  syncWindowTheme(container.configRef().dark_theme !== false);
+
   const ipcRegistrars = [
     registerLibraryIpc,
     registerDiscoverIpc,
@@ -114,9 +136,9 @@ void app.whenReady().then(() => {
     registerPackagesIpc,
     registerSourcesIpc,
     registerBackendsIpc,
-    registerSettingsIpc,
   ];
   for (const register of ipcRegistrars) register(container);
+  registerSettingsIpc({ ...container, onThemeChange: syncWindowTheme });
   registerSystemIpc(() => mainWindow);
 
   const openMainWindow = () =>

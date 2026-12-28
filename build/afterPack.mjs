@@ -95,4 +95,15 @@ export default async function afterPack(context) {
       removeIfExists(path.join(appOutDir, "chrome_crashpad_handler")),
     ]);
   }
+
+  if (electronPlatformName === "win32") {
+    // Do not remove d3dcompiler_47.dll (required by ANGLE D3D11) or ffmpeg.dll (delay-imported by electron.exe).
+    await Promise.all([
+      removeIfExists(path.join(appOutDir, "dxcompiler.dll")),
+      removeIfExists(path.join(appOutDir, "vk_swiftshader.dll")),
+      removeIfExists(path.join(appOutDir, "vulkan-1.dll")),
+      removeIfExists(path.join(appOutDir, "vk_swiftshader_icd.json")),
+      removeIfExists(path.join(appOutDir, "electron_wer.dll")),
+    ]);
+  }
 }

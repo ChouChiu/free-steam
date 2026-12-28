@@ -5,6 +5,7 @@
     "WaylandFractionalScaleV1"
   ],
   "disabledFeatures": [
+    "Vulkan",
     "MediaRouter",
     "SpareRendererForSitePerProcess",
     "BackForwardCache",
@@ -27,7 +28,7 @@
     "HeavyAdIntervention",
     "AudioServiceOutOfProcess"
   ],
-  "linuxDisabledFeatures": ["Vulkan"],
+  "linuxDisabledFeatures": [],
   "switches": [
     "disable-background-networking",
     "disable-component-update",

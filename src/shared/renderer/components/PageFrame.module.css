@@ -8,11 +8,11 @@
   border-bottom: 1px solid var(--mantine-color-border);
 }
 
-:global([data-win-immersive="true"]) .headerBar {
+:global([data-immersive-titlebar="true"]) .headerBar {
   -webkit-app-region: drag;
   padding-inline-end: calc(
     var(--mantine-spacing-md) +
-    var(--win-main-controls-inset, 0px)
+    var(--titlebar-main-right-inset, 0px)
   );
 }
 

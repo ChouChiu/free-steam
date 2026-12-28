@@ -14,16 +14,19 @@ export interface MainWindowOptions {
 
 const SHOW_FALLBACK_DELAY_MS = 1500;
 const HIDDEN_IDLE_TRIM_DELAY_MS = 90_000;
-const WIN_TITLEBAR_HEIGHT = 51;
+const TITLEBAR_OVERLAY_HEIGHT = 51;
+
+export const SUPPORTS_TITLEBAR_OVERLAY =
+  process.platform === "win32" || process.platform === "linux";
 
 export const DARK_WINDOW_BG = "#0c1015";
 export const LIGHT_WINDOW_BG = "#ffffff";
 
-export function getWindowsTitleBarOverlay(darkTheme: boolean) {
+export function getTitleBarOverlay(darkTheme: boolean) {
   return {
     color: darkTheme ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
     symbolColor: darkTheme ? "#c8cdd6" : "#1f2328",
-    height: WIN_TITLEBAR_HEIGHT,
+    height: TITLEBAR_OVERLAY_HEIGHT,
   };
 }
 
@@ -31,10 +34,10 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
     title: "Free Steam",
     ...(process.platform === "darwin" ? {} : { icon: windowIcon }),
-    ...(process.platform === "win32"
+    ...(SUPPORTS_TITLEBAR_OVERLAY
       ? {
           titleBarStyle: "hidden" as const,
-          titleBarOverlay: getWindowsTitleBarOverlay(options.darkTheme),
+          titleBarOverlay: getTitleBarOverlay(options.darkTheme),
         }
       : {}),
     width: 1240,

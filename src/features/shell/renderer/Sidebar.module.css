@@ -1,11 +1,16 @@
 .brandBar {
   height: 52px;
   flex-shrink: 0;
+  padding-inline: var(--mantine-spacing-md);
   border-bottom: 1px solid var(--mantine-color-border);
 }
 
-:global([data-win-immersive="true"]) .brandBar {
+:global([data-immersive-titlebar="true"]) .brandBar {
   -webkit-app-region: drag;
+  padding-inline-start: calc(
+    var(--mantine-spacing-md) +
+    var(--titlebar-left-inset, 0px)
+  );
 }
 
 .navWrap {

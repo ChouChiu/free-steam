@@ -26,17 +26,17 @@ import classes from "./GameInspectorAside.module.css";
 
 export function InspectorHeaderBar({
   appId,
-  winImmersive = false,
+  immersiveTitleBar = false,
   onClose,
 }: {
   appId: number;
-  winImmersive?: boolean;
+  immersiveTitleBar?: boolean;
   onClose: () => void;
 }) {
   const t = useI18n();
   return (
     <Split
-      className={`${classes.header} ${winImmersive ? classes.headerImmersive : ""}`}
+      className={`${classes.header} ${immersiveTitleBar ? classes.headerImmersive : ""}`}
     >
       <Row miw={0} gap="xs">
         <IconButton

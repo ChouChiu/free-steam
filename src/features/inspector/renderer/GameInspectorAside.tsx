@@ -34,9 +34,9 @@ import classes from "./GameInspectorAside.module.css";
 import { InspectorHeaderBar, InspectorSummarySection } from "./InspectorHeader";
 
 export function GameInspectorAside({
-  winImmersive = false,
+  immersiveTitleBar = false,
 }: {
-  winImmersive?: boolean;
+  immersiveTitleBar?: boolean;
 }) {
   const t = useI18n();
   const lang = useLang();
@@ -104,7 +104,7 @@ export function GameInspectorAside({
     <M.Stack h="100%" gap={0}>
       <InspectorHeaderBar
         appId={selectedAppId}
-        winImmersive={winImmersive}
+        immersiveTitleBar={immersiveTitleBar}
         onClose={closeInspector}
       />
 

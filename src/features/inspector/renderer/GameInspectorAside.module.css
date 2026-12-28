@@ -18,7 +18,13 @@
 
 .headerImmersive {
   -webkit-app-region: drag;
-  padding-inline-end: calc(var(--mantine-spacing-md) + 144px);
+  padding-inline-end: calc(
+    var(--mantine-spacing-md) +
+    max(
+      0px,
+      calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+    )
+  );
 }
 
 .headerActions {

@@ -31,6 +31,25 @@
 
 .shellRoot {
   height: 100%;
+  --titlebar-left-inset: 0px;
+  --titlebar-right-inset: 0px;
+  --titlebar-main-right-inset: 0px;
+}
+
+.shellRoot[data-titlebar-overlay="true"] {
+  --titlebar-left-inset: env(titlebar-area-x, 0px);
+  --titlebar-right-inset: max(
+    0px,
+    calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+  );
+}
+
+.shellRoot[data-immersive-titlebar="true"] {
+  --titlebar-main-right-inset: var(--titlebar-right-inset);
+}
+
+.shellRoot[data-immersive-titlebar="true"][data-aside-docked="true"] {
+  --titlebar-main-right-inset: 0px;
 }
 
 .shellSurface {
@@ -44,8 +63,12 @@
   padding-inline: var(--mantine-spacing-sm);
 }
 
-.winTitleBar {
+.titleBar {
   -webkit-app-region: drag;
+  padding-inline-start: calc(
+    var(--mantine-spacing-sm) +
+    var(--titlebar-left-inset, 0px)
+  );
 }
 
 .noDrag {

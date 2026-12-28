@@ -18,8 +18,9 @@ import { registerCoverProtocol } from "./coverProtocol.ts";
 import {
   createMainWindow,
   DARK_WINDOW_BG,
-  getWindowsTitleBarOverlay,
+  getTitleBarOverlay,
   LIGHT_WINDOW_BG,
+  SUPPORTS_TITLEBAR_OVERLAY,
 } from "./window.ts";
 
 const MAIN_ENTRY_MS = performance.now();
@@ -122,8 +123,8 @@ void app.whenReady().then(() => {
       mainWindow.setBackgroundColor(
         darkTheme ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
       );
-      if (process.platform === "win32") {
-        mainWindow.setTitleBarOverlay(getWindowsTitleBarOverlay(darkTheme));
+      if (SUPPORTS_TITLEBAR_OVERLAY) {
+        mainWindow.setTitleBarOverlay(getTitleBarOverlay(darkTheme));
       }
     }
   };

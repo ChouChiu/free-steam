@@ -31,7 +31,6 @@ import { useRefreshAll } from "@shared/renderer/lib/query";
 import { useInspectorStore, useShellStore } from "@shared/renderer/state";
 import type { AppPage } from "@shared/types/index.ts";
 import {
-  type CSSProperties,
   lazy,
   type RefObject,
   Suspense,
@@ -91,10 +90,11 @@ export function AppShellLayout() {
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
   const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
   const reduceMotion = useReducedMotion();
-  const isWinElectron =
+  const isOverlayElectron =
     typeof navigator !== "undefined" &&
     navigator.userAgent.includes("Electron") &&
-    navigator.userAgent.includes("Windows");
+    (navigator.userAgent.includes("Windows") ||
+      navigator.userAgent.includes("Linux"));
 
   const activePage = useShellStore((state) => state.activePage);
   const mobileNavOpened = useShellStore((state) => state.mobileNavOpened);
@@ -118,11 +118,7 @@ export function AppShellLayout() {
     (activePage === "library" || activePage === "discover");
   const drawerOpened = useInspectorDrawer && showInspector;
   const asideDocked = !useInspectorDrawer && showInspector;
-  const winImmersive = isWinElectron && !isCompact;
-  const shellVars = {
-    "--win-main-controls-inset": winImmersive && !asideDocked ? "144px" : "0px",
-    "--win-aside-controls-inset": winImmersive ? "144px" : "0px",
-  } as CSSProperties;
+  const immersiveTitleBar = isOverlayElectron && !isCompact;
   const [drawerRetained, setDrawerRetained] = useState(false);
   const drawerOpenedRef = useRef(false);
 
@@ -184,8 +180,9 @@ export function AppShellLayout() {
   return (
     <div
       className={classes.shellRoot}
-      data-win-immersive={winImmersive ? "true" : undefined}
-      style={shellVars}
+      data-titlebar-overlay={isOverlayElectron ? "true" : undefined}
+      data-immersive-titlebar={immersiveTitleBar ? "true" : undefined}
+      data-aside-docked={asideDocked ? "true" : undefined}
     >
       <a href="#main-content" className={classes.skipLink}>
         {t.skipToMain}
@@ -224,7 +221,7 @@ export function AppShellLayout() {
       >
         <M.AppShell.Header
           withBorder
-          className={`${classes.shellSurface} ${classes.header} ${isWinElectron ? classes.winTitleBar : ""}`}
+          className={`${classes.shellSurface} ${classes.header} ${isOverlayElectron ? classes.titleBar : ""}`}
         >
           <Row className={classes.noDrag}>
             <M.Burger
@@ -283,7 +280,9 @@ export function AppShellLayout() {
           className={classes.shellSurface}
           visibleFrom="sm"
         >
-          {asideDocked && <GameInspectorAside winImmersive={winImmersive} />}
+          {asideDocked && (
+            <GameInspectorAside immersiveTitleBar={isOverlayElectron} />
+          )}
         </M.AppShell.Aside>
 
         <M.AppShell.Footer
@@ -324,7 +323,7 @@ export function AppShellLayout() {
         aria-label={t.ariaGameInspector}
       >
         {useInspectorDrawer && (drawerOpened || drawerRetained) && (
-          <GameInspectorAside winImmersive={winImmersive} />
+          <GameInspectorAside immersiveTitleBar={isOverlayElectron} />
         )}
       </M.Drawer>
     </div>

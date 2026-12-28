@@ -17,10 +17,6 @@ jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
-    env:
-      ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
-      electron_config_cache: ${{ runner.temp }}/electron-cache
-      ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -51,6 +47,9 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+          electron_config_cache: ${{ runner.temp }}/electron-cache
 
       - name: Lint
         run: bun run lint

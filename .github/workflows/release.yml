@@ -61,10 +61,6 @@ jobs:
           - os: macos
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
-    env:
-      ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
-      electron_config_cache: ${{ runner.temp }}/electron-cache
-      ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -95,11 +91,17 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+          electron_config_cache: ${{ runner.temp }}/electron-cache
 
       - name: Package
         run: bun run package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+          electron_config_cache: ${{ runner.temp }}/electron-cache
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
 
       - name: Upload
         uses: actions/upload-artifact@v7

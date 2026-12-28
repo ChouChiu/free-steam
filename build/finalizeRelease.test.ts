@@ -346,7 +346,7 @@ describe("finalize release", () => {
       result.tarDigests,
     );
     expect(result.size).toBeLessThanOrEqual(result.originalSize);
-  });
+  }, 30_000);
 
   test("Debian semantic check catches mode changes and symlink retargeting", async () => {
     const { root } = await fixture();

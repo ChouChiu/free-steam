@@ -6,7 +6,6 @@ import {
   BRIGHT_TEXT,
   IconButton,
   Row,
-  Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
@@ -147,15 +146,12 @@ export function Sidebar({
   return (
     <M.Stack h="100%" justify="space-between" pb="sm">
       <M.Stack gap="sm">
-        <Split px="md" className={classes.brandBar}>
-          <Row>
-            <AppLogo size={26} />
-            <M.Text fw={700} size="md" c={BRIGHT_TEXT}>
-              {t.appTitle}
-            </M.Text>
-          </Row>
-          <StatusBadge variant="default">v{__APP_VERSION__}</StatusBadge>
-        </Split>
+        <Row px="md" className={classes.brandBar}>
+          <AppLogo size={26} />
+          <M.Text fw={700} size="md" c={BRIGHT_TEXT}>
+            {t.appTitle}
+          </M.Text>
+        </Row>
 
         <M.Stack px="sm" gap="sm">
           <M.Input

@@ -39,11 +39,3 @@ win:
     - target: portable
       arch:
         - x64
-mac:
-  icon: build/icon.png
-  category: public.app-category.games
-  target:
-    - target: dmg
-      arch:
-        - arm64
-        - x64

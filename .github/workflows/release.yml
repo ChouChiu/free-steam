@@ -58,8 +58,6 @@ jobs:
             runner: ubuntu-latest
           - os: windows
             runner: windows-latest
-          - os: macos
-            runner: macos-latest
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout

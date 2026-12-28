@@ -1,3 +1,36 @@
+.headerBar {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-inline: var(--mantine-spacing-md);
+  padding-block: 6px;
+  border-bottom: 1px solid var(--mantine-color-border);
+}
+
+:global([data-win-immersive="true"]) .headerBar {
+  -webkit-app-region: drag;
+  padding-inline-end: calc(
+    var(--mantine-spacing-md) +
+    var(--win-main-controls-inset, 0px)
+  );
+}
+
+.headerInner {
+  width: 100%;
+}
+
 .headerTitleGroup {
-  flex: 1 1 220px;
+  flex: 1 1 200px;
+}
+
+.headerActions {
+  -webkit-app-region: no-drag;
+}
+
+.scrollContent {
+  min-height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
 }

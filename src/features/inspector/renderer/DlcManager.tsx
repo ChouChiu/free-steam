@@ -70,34 +70,42 @@ export function DlcManager({
   return (
     <M.Stack gap="xs" flex={1} mih={0}>
       <Split>
-        <M.Group gap="xs">
+        <Row gap="xs" miw={0}>
           <CategoryIcon
             icon={IconPuzzle}
             color="violet"
             size={24}
             iconSize={14}
           />
-          <M.Text size="sm" fw={600}>
+          <M.Text size="sm" fw={600} truncate="end">
             {t.inspDlcTitle}
           </M.Text>
-          <StatusBadge color="brand" aria-live="polite">
+          <StatusBadge
+            color="brand"
+            aria-live="polite"
+            className={classes.noShrink}
+          >
             {checkedIds.length}/{dlcs.length}
           </StatusBadge>
-        </M.Group>
-        <M.Group gap={4}>
-          {onComplete && (
-            <ActionButton
-              size="compact-xs"
-              icon={IconDownload}
-              iconSize={12}
-              loading={isCompleting}
-              onClick={() =>
-                onComplete(checkedIds.length ? checkedIds : undefined)
-              }
-            >
-              {t.inspDlcComplete}
-            </ActionButton>
-          )}
+        </Row>
+        {onComplete && (
+          <ActionButton
+            size="compact-xs"
+            icon={IconDownload}
+            iconSize={12}
+            loading={isCompleting}
+            className={classes.noShrink}
+            onClick={() =>
+              onComplete(checkedIds.length ? checkedIds : undefined)
+            }
+          >
+            {t.inspDlcComplete}
+          </ActionButton>
+        )}
+      </Split>
+
+      <Split>
+        <Row gap={4}>
           <ActionButton
             secondary
             size="compact-xs"
@@ -125,15 +133,15 @@ export function DlcManager({
           >
             {t.inspDlcSelectNone}
           </ActionButton>
-          <ActionButton
-            size="compact-xs"
-            variant={onlySelected ? "filled" : "default"}
-            aria-pressed={onlySelected}
-            onClick={() => setOnlySelected((prev) => !prev)}
-          >
-            {t.inspDlcOnlySelected}
-          </ActionButton>
-        </M.Group>
+        </Row>
+        <ActionButton
+          size="compact-xs"
+          variant={onlySelected ? "filled" : "default"}
+          aria-pressed={onlySelected}
+          onClick={() => setOnlySelected((prev) => !prev)}
+        >
+          {t.inspDlcOnlySelected}
+        </ActionButton>
       </Split>
 
       {dlcs.length > 0 && (
@@ -194,7 +202,7 @@ export function DlcManager({
         viewportRef={scrollRef}
         flex={1}
         mih={0}
-        offsetScrollbars
+        classNames={{ content: classes.dlcScrollContent }}
       >
         {!visibleDlcs.length ? (
           <M.Text size="xs" ta="center" py="lg">

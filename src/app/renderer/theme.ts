@@ -69,9 +69,9 @@ function generateOklchPalette(hex: string): M.MantineColorsTuple {
 }
 
 const FONT_FAMILY =
-  '"MiSans","MiSans VF",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+  '"MiSans","MiSans VF",-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const MONO_FONT_FAMILY =
-  '"JetBrains Mono","MiSans","MiSans VF","Fira Code",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
+  '"JetBrains Mono","MiSans","MiSans VF","Fira Code","Cascadia Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
 const EASE_OUT_EXPO = "cubic-bezier(0.22, 1, 0.36, 1)";
 const SPRING_SNAPPY =
   "linear(0, 0.402 7.4%, 0.711 15.3%, 0.929 23.7%, 1.008 28.2%, 1.067 33%, 1.099 36.9%, 1.12 41%, 1.13 45.4%, 1.13 50.1%, 1.111 58.5%, 1.019 83.2%, 1.004 91.3%, 1)";
@@ -83,8 +83,14 @@ const DARK_PAGE_SURFACE = "oklch(0.172 0.012 255)";
 const DARK_PANEL_SURFACE = "oklch(0.208 0.013 255)";
 const LIGHT_SURFACE = "#ffffff";
 const RADIUS_MD = { radius: "md" };
+const CRISP_POP: M.MantineTransition = {
+  in: { opacity: 1, transform: "none" },
+  out: { opacity: 0, transform: "scale(0.96) translateY(6px)" },
+  common: { transformOrigin: "center center" },
+  transitionProperty: "transform, opacity",
+};
 const POP_TRANSITION = {
-  transition: "pop",
+  transition: CRISP_POP,
   duration: 160,
   timingFunction: EASE_OUT_EXPO,
 };
@@ -196,18 +202,22 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
           centered: true,
           ...RADIUS_MD,
           transitionProps: {
-            transition: "pop",
+            transition: CRISP_POP,
             duration: 180,
             timingFunction: EASE_OUT_EXPO,
           },
           overlayProps: OVERLAY_PROPS,
         },
-        { title: classes.title },
+        {
+          title: classes.title,
+          header: classes.modalHeader,
+          body: classes.modalBody,
+        },
       ),
       Drawer: extendComponent(
         M.Drawer,
         { overlayProps: OVERLAY_PROPS },
-        { title: classes.title },
+        { title: classes.title, header: classes.modalHeader },
       ),
       Tooltip: extendComponent(
         M.Tooltip,

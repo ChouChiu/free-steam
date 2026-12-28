@@ -145,11 +145,11 @@ export function Sidebar({
   };
 
   return (
-    <M.Stack h="100%" justify="space-between" py="sm">
+    <M.Stack h="100%" justify="space-between" pb="sm">
       <M.Stack gap="sm">
-        <Split px="md" py={4}>
+        <Split px="md" className={classes.brandBar}>
           <Row>
-            <AppLogo size={28} />
+            <AppLogo size={26} />
             <M.Text fw={700} size="md" c={BRIGHT_TEXT}>
               {t.appTitle}
             </M.Text>

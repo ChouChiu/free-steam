@@ -59,7 +59,7 @@ export function EmptyState({
   color?: CategoryColorName;
 }) {
   return (
-    <M.Center py={56} px="md" role="status">
+    <M.Center my="auto" py="xl" px="md" role="status">
       <M.Paper
         withBorder
         p="xl"

@@ -3,15 +3,37 @@
 }
 
 @media (min-resolution: 1.1dppx) and (max-resolution: 1.49dppx) {
-  :root {
+  html[data-platform="linux"] {
     --rounded-border-width: 1.6px;
   }
 }
 
 @media (min-resolution: 1.5dppx) and (max-resolution: 1.99dppx) {
-  :root {
+  html[data-platform="linux"] {
     --rounded-border-width: 1.34px;
   }
+}
+
+html[data-platform="win32"][data-mantine-color-scheme="dark"] {
+  --mantine-color-border: oklch(0.29 0.012 255);
+  --mantine-color-default-border: oklch(0.29 0.012 255);
+}
+
+html[data-platform="win32"][data-mantine-color-scheme="light"] {
+  --mantine-color-border: oklch(0.89 0.008 255);
+  --mantine-color-default-border: oklch(0.89 0.008 255);
+}
+
+html[data-platform="win32"] .mantine-Button-label,
+html[data-platform="win32"] .mantine-Badge-label,
+html[data-platform="win32"] .mantine-NavLink-label,
+html[data-platform="win32"] .mantine-NavLink-label .mantine-Text-root,
+html[data-platform="win32"] .mantine-SegmentedControl-label {
+  font-weight: 500;
+}
+
+html[data-platform="win32"] .mantine-Modal-root {
+  --modal-y-offset: max(5dvh, 56px);
 }
 
 html,
@@ -29,6 +51,10 @@ body {
   font-feature-settings:
     "tnum" on,
     "lnum" on;
+}
+
+html[data-platform="win32"] body {
+  -webkit-font-smoothing: auto;
 }
 
 input,
@@ -64,23 +90,23 @@ kbd {
 }
 
 @media (min-resolution: 1.1dppx) and (max-resolution: 1.99dppx) {
-  .mantine-Paper-root[data-with-border],
-  .mantine-Badge-root,
-  .mantine-Button-root,
-  .mantine-ActionIcon-root,
-  .mantine-Input-input,
-  .mantine-Notification-root[data-with-border],
-  .mantine-Alert-root,
-  .mantine-Checkbox-input,
-  .mantine-ThemeIcon-root,
-  .mantine-Combobox-dropdown,
-  .mantine-Menu-dropdown,
-  .mantine-Popover-dropdown,
-  .mantine-Tooltip-tooltip {
+  html[data-platform="linux"] .mantine-Paper-root[data-with-border],
+  html[data-platform="linux"] .mantine-Badge-root,
+  html[data-platform="linux"] .mantine-Button-root,
+  html[data-platform="linux"] .mantine-ActionIcon-root,
+  html[data-platform="linux"] .mantine-Input-input,
+  html[data-platform="linux"] .mantine-Notification-root[data-with-border],
+  html[data-platform="linux"] .mantine-Alert-root,
+  html[data-platform="linux"] .mantine-Checkbox-input,
+  html[data-platform="linux"] .mantine-ThemeIcon-root,
+  html[data-platform="linux"] .mantine-Combobox-dropdown,
+  html[data-platform="linux"] .mantine-Menu-dropdown,
+  html[data-platform="linux"] .mantine-Popover-dropdown,
+  html[data-platform="linux"] .mantine-Tooltip-tooltip {
     border-width: var(--rounded-border-width);
   }
 
-  .mantine-Paper-root[data-with-border] {
+  html[data-platform="linux"] .mantine-Paper-root[data-with-border] {
     background-clip: padding-box;
   }
 }

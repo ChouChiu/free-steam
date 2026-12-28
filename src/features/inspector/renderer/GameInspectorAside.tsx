@@ -33,7 +33,11 @@ import { DlcManager } from "./DlcManager";
 import classes from "./GameInspectorAside.module.css";
 import { InspectorHeaderBar, InspectorSummarySection } from "./InspectorHeader";
 
-export function GameInspectorAside() {
+export function GameInspectorAside({
+  winImmersive = false,
+}: {
+  winImmersive?: boolean;
+}) {
   const t = useI18n();
   const lang = useLang();
   const selectedAppId = useInspectorStore((state) => state.selectedAppId);
@@ -100,8 +104,7 @@ export function GameInspectorAside() {
     <M.Stack h="100%" gap={0}>
       <InspectorHeaderBar
         appId={selectedAppId}
-        refreshing={detailQuery.isFetching && !detailQuery.isLoading}
-        onRefresh={() => void detailQuery.refetch()}
+        winImmersive={winImmersive}
         onClose={closeInspector}
       />
 
@@ -115,6 +118,8 @@ export function GameInspectorAside() {
             releaseDate={releaseDate}
             isInstalled={isInstalled}
             isLoadingDetail={detailQuery.isLoading}
+            refreshing={detailQuery.isFetching && !detailQuery.isLoading}
+            onRefresh={() => void detailQuery.refetch()}
             libraryItem={libraryItem}
             sourceDisplayName={sourceDisplayName}
           />

@@ -1,3 +1,13 @@
+.brandBar {
+  height: 52px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--mantine-color-border);
+}
+
+:global([data-win-immersive="true"]) .brandBar {
+  -webkit-app-region: drag;
+}
+
 .navWrap {
   position: relative;
 }

@@ -18,77 +18,45 @@ import {
   IconDatabase,
   IconExternalLink,
   IconFileCode,
+  IconLayoutSidebarRightCollapse,
   IconRefresh,
   IconWorld,
-  IconX,
 } from "@tabler/icons-react";
 import classes from "./GameInspectorAside.module.css";
 
 export function InspectorHeaderBar({
   appId,
-  refreshing,
-  onRefresh,
+  winImmersive = false,
   onClose,
 }: {
   appId: number;
-  refreshing: boolean;
-  onRefresh: () => void;
+  winImmersive?: boolean;
   onClose: () => void;
 }) {
   const t = useI18n();
   return (
-    <Split px="md" py="xs" className={classes.header}>
-      <Row miw={0}>
-        <M.Text size="sm" fw={600} c={BRIGHT_TEXT}>
+    <Split
+      className={`${classes.header} ${winImmersive ? classes.headerImmersive : ""}`}
+    >
+      <Row miw={0} gap="xs">
+        <IconButton
+          size="sm"
+          variant="subtle"
+          color="gray"
+          icon={IconLayoutSidebarRightCollapse}
+          iconSize={16}
+          label={t.ariaCloseInspector}
+          tooltip={`${t.ariaCloseInspector} (Esc)`}
+          className={classes.headerActions}
+          onClick={onClose}
+        />
+        <M.Text size="sm" fw={600} c={BRIGHT_TEXT} truncate="end">
           {t.inspTitle}
         </M.Text>
-        <StatusBadge color="gray" ff="monospace">
+        <StatusBadge color="gray" ff="monospace" className={classes.noShrink}>
           #{appId}
         </StatusBadge>
       </Row>
-      <M.Tooltip.Group openDelay={350} closeDelay={120}>
-        <Row gap={4} className={classes.noShrink}>
-          <IconButton
-            size="sm"
-            icon={IconExternalLink}
-            iconSize={14}
-            label={t.inspOpenStore}
-            tooltip
-            onClick={(event) =>
-              void openExternalLink(
-                `https://store.steampowered.com/app/${appId}`,
-                event,
-              )
-            }
-          />
-          <IconButton
-            size="sm"
-            icon={IconDatabase}
-            iconSize={14}
-            label={t.inspOpenSteamDb}
-            tooltip
-            onClick={(event) =>
-              void openExternalLink(`https://steamdb.info/app/${appId}/`, event)
-            }
-          />
-          <IconButton
-            size="sm"
-            icon={IconRefresh}
-            iconSize={14}
-            label={t.inspRefreshDetail}
-            tooltip
-            loading={refreshing}
-            onClick={onRefresh}
-          />
-          <IconButton
-            size="sm"
-            icon={IconX}
-            label={t.ariaCloseInspector}
-            tooltip={`${t.ariaCloseInspector} (Esc)`}
-            onClick={onClose}
-          />
-        </Row>
-      </M.Tooltip.Group>
     </Split>
   );
 }
@@ -101,6 +69,8 @@ export function InspectorSummarySection({
   releaseDate,
   isInstalled,
   isLoadingDetail,
+  refreshing,
+  onRefresh,
   libraryItem,
   sourceDisplayName,
 }: {
@@ -111,6 +81,8 @@ export function InspectorSummarySection({
   releaseDate: string;
   isInstalled: boolean;
   isLoadingDetail: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
   libraryItem: LibraryItem | null;
   sourceDisplayName: string;
 }) {
@@ -159,34 +131,75 @@ export function InspectorSummarySection({
           </StatusBadge>
         </Split>
 
-        <M.Group gap="xs">
-          <M.CopyButton value={String(appId)}>
-            {({ copied, copy }) => (
-              <M.Tooltip label={copied ? t.inspCopyId : t.ariaCopyAppId}>
-                <M.Badge
-                  component="button"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  color={copied ? "teal" : "gray"}
-                  className={classes.clickableBadge}
-                  aria-label={`${t.ariaCopyAppId} ${appId}`}
-                  rightSection={
-                    <AppIcon icon={copied ? IconCheck : IconCopy} size={11} />
-                  }
-                  onClick={copy}
-                >
-                  AppID {appId}
-                </M.Badge>
-              </M.Tooltip>
+        <Split align="center" gap="xs">
+          <M.Group gap="xs" miw={0}>
+            <M.CopyButton value={String(appId)}>
+              {({ copied, copy }) => (
+                <M.Tooltip label={copied ? t.inspCopyId : t.ariaCopyAppId}>
+                  <M.Badge
+                    component="button"
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    color={copied ? "teal" : "gray"}
+                    className={classes.clickableBadge}
+                    aria-label={`${t.ariaCopyAppId} ${appId}`}
+                    rightSection={
+                      <AppIcon icon={copied ? IconCheck : IconCopy} size={11} />
+                    }
+                    onClick={copy}
+                  >
+                    AppID {appId}
+                  </M.Badge>
+                </M.Tooltip>
+              )}
+            </M.CopyButton>
+            {releaseDate && (
+              <StatusBadge size="sm" variant="default">
+                {t.inspReleaseLabel}: {releaseDate}
+              </StatusBadge>
             )}
-          </M.CopyButton>
-          {releaseDate && (
-            <StatusBadge size="sm" variant="default">
-              {t.inspReleaseLabel}: {releaseDate}
-            </StatusBadge>
-          )}
-        </M.Group>
+          </M.Group>
+          <M.Tooltip.Group openDelay={350} closeDelay={120}>
+            <Row gap={4} className={classes.noShrink}>
+              <IconButton
+                size="sm"
+                icon={IconExternalLink}
+                iconSize={14}
+                label={t.inspOpenStore}
+                tooltip
+                onClick={(event) =>
+                  void openExternalLink(
+                    `https://store.steampowered.com/app/${appId}`,
+                    event,
+                  )
+                }
+              />
+              <IconButton
+                size="sm"
+                icon={IconDatabase}
+                iconSize={14}
+                label={t.inspOpenSteamDb}
+                tooltip
+                onClick={(event) =>
+                  void openExternalLink(
+                    `https://steamdb.info/app/${appId}/`,
+                    event,
+                  )
+                }
+              />
+              <IconButton
+                size="sm"
+                icon={IconRefresh}
+                iconSize={14}
+                label={t.inspRefreshDetail}
+                tooltip
+                loading={refreshing}
+                onClick={onRefresh}
+              />
+            </Row>
+          </M.Tooltip.Group>
+        </Split>
 
         {isLoadingDetail && !description ? (
           <M.Stack gap={4} aria-label={t.inspLoadingDetail}>

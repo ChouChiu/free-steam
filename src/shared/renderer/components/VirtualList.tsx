@@ -90,7 +90,7 @@ export function VirtualList<T>({
             className={classes.row}
             style={
               {
-                "--vl-row-y": `${virtualRow.start}px`,
+                "--vl-row-y": `${Math.round(virtualRow.start)}px`,
                 "--vl-row-h": measure ? "auto" : `${virtualRow.size}px`,
                 "--vl-row-px": rowPaddingInline ?? "0px",
                 "--vl-row-pb": rowPaddingBottom ?? "0px",

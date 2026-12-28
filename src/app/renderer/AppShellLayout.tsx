@@ -31,6 +31,7 @@ import { useRefreshAll } from "@shared/renderer/lib/query";
 import { useInspectorStore, useShellStore } from "@shared/renderer/state";
 import type { AppPage } from "@shared/types/index.ts";
 import {
+  type CSSProperties,
   lazy,
   type RefObject,
   Suspense,
@@ -90,6 +91,10 @@ export function AppShellLayout() {
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
   const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;
   const reduceMotion = useReducedMotion();
+  const isWinElectron =
+    typeof navigator !== "undefined" &&
+    navigator.userAgent.includes("Electron") &&
+    navigator.userAgent.includes("Windows");
 
   const activePage = useShellStore((state) => state.activePage);
   const mobileNavOpened = useShellStore((state) => state.mobileNavOpened);
@@ -112,6 +117,12 @@ export function AppShellLayout() {
     selectedAppId !== null &&
     (activePage === "library" || activePage === "discover");
   const drawerOpened = useInspectorDrawer && showInspector;
+  const asideDocked = !useInspectorDrawer && showInspector;
+  const winImmersive = isWinElectron && !isCompact;
+  const shellVars = {
+    "--win-main-controls-inset": winImmersive && !asideDocked ? "144px" : "0px",
+    "--win-aside-controls-inset": winImmersive ? "144px" : "0px",
+  } as CSSProperties;
   const [drawerRetained, setDrawerRetained] = useState(false);
   const drawerOpenedRef = useRef(false);
 
@@ -171,7 +182,11 @@ export function AppShellLayout() {
   ]);
 
   return (
-    <>
+    <div
+      className={classes.shellRoot}
+      data-win-immersive={winImmersive ? "true" : undefined}
+      style={shellVars}
+    >
       <a href="#main-content" className={classes.skipLink}>
         {t.skipToMain}
       </a>
@@ -185,7 +200,10 @@ export function AppShellLayout() {
       <PackagesHost />
 
       <M.AppShell
-        header={{ height: 48, collapsed: !isCompact }}
+        header={{
+          height: 52,
+          collapsed: !isCompact,
+        }}
         navbar={{
           width: 244,
           breakpoint: "sm",
@@ -195,7 +213,7 @@ export function AppShellLayout() {
           width: 380,
           breakpoint: "sm",
           collapsed: {
-            desktop: !(!useInspectorDrawer && showInspector),
+            desktop: !asideDocked,
             mobile: true,
           },
         }}
@@ -205,10 +223,10 @@ export function AppShellLayout() {
         padding={0}
       >
         <M.AppShell.Header
-          className={`${classes.shellSurface} ${classes.header}`}
-          hiddenFrom="sm"
+          withBorder
+          className={`${classes.shellSurface} ${classes.header} ${isWinElectron ? classes.winTitleBar : ""}`}
         >
-          <Row>
+          <Row className={classes.noDrag}>
             <M.Burger
               opened={mobileNavOpened}
               onClick={toggleMobileNav}
@@ -242,7 +260,6 @@ export function AppShellLayout() {
           className={classes.main}
         >
           <M.Stack gap={0} className={classes.shellStack}>
-            <HealthBanner />
             <div className={classes.contentViewport}>
               <ErrorBoundary
                 FallbackComponent={ErrorFallback}
@@ -257,6 +274,7 @@ export function AppShellLayout() {
                 </div>
               </ErrorBoundary>
             </div>
+            <HealthBanner />
           </M.Stack>
         </M.AppShell.Main>
 
@@ -265,7 +283,7 @@ export function AppShellLayout() {
           className={classes.shellSurface}
           visibleFrom="sm"
         >
-          {!useInspectorDrawer && showInspector && <GameInspectorAside />}
+          {asideDocked && <GameInspectorAside winImmersive={winImmersive} />}
         </M.AppShell.Aside>
 
         <M.AppShell.Footer
@@ -306,9 +324,9 @@ export function AppShellLayout() {
         aria-label={t.ariaGameInspector}
       >
         {useInspectorDrawer && (drawerOpened || drawerRetained) && (
-          <GameInspectorAside />
+          <GameInspectorAside winImmersive={winImmersive} />
         )}
       </M.Drawer>
-    </>
+    </div>
   );
 }

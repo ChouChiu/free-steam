@@ -1,16 +1,28 @@
 @keyframes slide-in-x {
   from {
     opacity: 0;
-    transform: translate3d(10px, 0, 0);
+    transform: translateX(10px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 .header {
+  height: 52px;
+  padding-inline: var(--mantine-spacing-md);
+  flex-shrink: 0;
   border-bottom: 1px solid var(--mantine-color-border);
+}
+
+.headerImmersive {
+  -webkit-app-region: drag;
+  padding-inline-end: calc(var(--mantine-spacing-md) + 144px);
+}
+
+.headerActions {
+  -webkit-app-region: no-drag;
 }
 
 .body {
@@ -19,7 +31,7 @@
   flex: 1;
   min-height: 0;
   @media (prefers-reduced-motion: no-preference) {
-    animation: slide-in-x 180ms var(--motion-spring-gentle) both;
+    animation: slide-in-x 180ms var(--motion-spring-gentle) backwards;
   }
 }
 
@@ -35,6 +47,11 @@
 
 .clickableBadge {
   cursor: pointer;
+}
+
+.dlcScrollContent {
+  display: block;
+  width: 100%;
 }
 
 .dlcRow {

@@ -3,6 +3,14 @@
   font-weight: 700;
 }
 
+.modalHeader {
+  background-color: var(--mantine-color-surface-panel);
+}
+
+.modalBody:not(:only-child) {
+  padding-top: var(--mantine-spacing-xs);
+}
+
 .card,
 .paper {
   background-color: var(--mantine-color-surface-panel);

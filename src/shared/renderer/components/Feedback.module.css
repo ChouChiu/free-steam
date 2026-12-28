@@ -1,17 +1,17 @@
 @keyframes enter-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .emptyCard {
-    animation: enter-up 180ms var(--motion-ease-out) both;
+    animation: enter-up 180ms var(--motion-ease-out) backwards;
   }
 }
 

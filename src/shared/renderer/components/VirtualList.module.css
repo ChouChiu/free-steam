@@ -8,11 +8,10 @@
 
 .row {
   position: absolute;
-  top: 0;
+  top: var(--vl-row-y, 0px);
   left: 0;
   width: 100%;
   height: var(--vl-row-h, auto);
-  transform: translate3d(0, var(--vl-row-y, 0px), 0);
   padding-inline: var(--vl-row-px, 0px);
   padding-bottom: var(--vl-row-pb, 0px);
   contain: layout style;

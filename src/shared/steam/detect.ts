@@ -23,19 +23,21 @@ export function createSteamEnvironment(
   rootDir: string,
   isFlatpak: boolean,
 ): SteamEnvironment {
-  const homeDir = getHomeDir();
-  const configRoot = slssteamConfigRoot();
+  const normalizedRoot = path.normalize(rootDir);
+  const isLinux = process.platform === "linux";
+  const homeDir = isLinux ? getHomeDir() : "";
+  const configRoot = isLinux ? slssteamConfigRoot() : null;
   const slssteamDir = homeDir
     ? existingPath(homeDir, ".local/share/SLSsteam")
     : null;
 
   return {
-    root_dir: rootDir,
+    root_dir: normalizedRoot,
     is_flatpak: isFlatpak,
-    depotcache_dir: path.join(rootDir, "depotcache"),
-    config_depotcache_dir: path.join(rootDir, "config/depotcache"),
-    config_vdf_path: path.join(rootDir, "config/config.vdf"),
-    stplugin_dir: path.join(rootDir, "config/stplug-in"),
+    depotcache_dir: path.join(normalizedRoot, "depotcache"),
+    config_depotcache_dir: path.join(normalizedRoot, "config/depotcache"),
+    config_vdf_path: path.join(normalizedRoot, "config/config.vdf"),
+    stplugin_dir: path.join(normalizedRoot, "config/stplug-in"),
     slssteam_dir: slssteamDir,
     slssteam_wrapper: slssteamDir
       ? existingPath(slssteamDir, "path/steam")
@@ -49,7 +51,8 @@ export function createSteamEnvironment(
       ? existingPath(homeDir, ".local/share/CloudRedirect")
       : null,
     millennium_plugins_dir:
-      existingPath(rootDir, "ext/plugins") ?? existingPath(rootDir, "plugins"),
+      existingPath(normalizedRoot, "ext/plugins") ??
+      existingPath(normalizedRoot, "plugins"),
   };
 }
 
@@ -98,16 +101,17 @@ export function detectSteamEnvironment(
       if (found) return createSteamEnvironment(found, candidate.isFlatpak);
     }
   } else if (process.platform === "win32") {
-    const candidates = [
-      ...steamPaths.windowsRegistryKeys.map(({ key, valueName }) =>
-        readWindowsRegistryValue(key, valueName),
-      ),
-      ...steamPaths.windowsFallbackPaths,
-    ];
-    const found = candidates.find((candidate): candidate is string =>
-      Boolean(candidate && fs.existsSync(candidate)),
-    );
-    if (found) return createSteamEnvironment(found, false);
+    for (const { key, valueName } of steamPaths.windowsRegistryKeys) {
+      const candidate = readWindowsRegistryValue(key, valueName);
+      if (candidate && fs.existsSync(candidate)) {
+        return createSteamEnvironment(candidate, false);
+      }
+    }
+    for (const candidate of steamPaths.windowsFallbackPaths) {
+      if (fs.existsSync(candidate)) {
+        return createSteamEnvironment(candidate, false);
+      }
+    }
   } else if (process.platform === "darwin" && homeDir) {
     for (const relativePath of steamPaths.darwinCandidates) {
       const found = existingPath(homeDir, relativePath);

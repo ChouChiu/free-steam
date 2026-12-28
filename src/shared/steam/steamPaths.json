@@ -15,6 +15,11 @@
       "valueName": "InstallPath"
     }
   ],
-  "windowsFallbackPaths": ["C:\\Program Files (x86)\\Steam"],
+  "windowsFallbackPaths": [
+    "C:\\Program Files (x86)\\Steam",
+    "C:\\Program Files\\Steam",
+    "D:\\Steam",
+    "D:\\Program Files (x86)\\Steam"
+  ],
   "darwinCandidates": ["Library/Application Support/Steam"]
 }

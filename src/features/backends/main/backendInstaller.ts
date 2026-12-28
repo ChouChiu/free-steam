@@ -59,6 +59,7 @@ async function runCommandCapture(
     timeout: 60_000,
     maxBuffer: 256 * 1024,
     encoding: "utf8",
+    windowsHide: true,
   });
   return [stdout.trim(), stderr.trim()].filter(Boolean).join("\n");
 }

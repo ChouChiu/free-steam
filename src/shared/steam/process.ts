@@ -1,9 +1,8 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { promisify } from "node:util";
 import type { AppConfig, SteamEnvironment } from "@shared/types/index.ts";
 import { AppError, formatError } from "../main/error.ts";
 import {
@@ -14,20 +13,29 @@ import {
   resolveLinuxLaunchCommand,
   resolveLinuxShutdownCommand,
   restartSteamLinuxWithOps,
-  SIGTERM_WAIT_TIMEOUT_MS,
   signalLinuxSteamProcesses,
-  waitUntilStopped,
 } from "./linuxSteam.ts";
+import {
+  forceKillWindowsSteamProcesses,
+  hasWindowsProcess,
+  parseWindowsTasklistHasImage,
+  resolveWindowsLaunchCommand,
+  restartSteamWindowsWithOps,
+  type WindowsRestartOps,
+} from "./windowsSteam.ts";
 
 export {
   buildCleanLaunchEnv,
   type LinuxRestartOps,
+  parseWindowsTasklistHasImage,
   resolveLinuxLaunchCommand,
   resolveLinuxShutdownCommand,
+  resolveWindowsLaunchCommand,
   restartSteamLinuxWithOps,
+  restartSteamWindowsWithOps,
+  type WindowsRestartOps,
 };
 
-const execFileAsync = promisify(execFile);
 const IMMEDIATE_CRASH_WINDOW_MS = 250;
 
 function spawnDetached(
@@ -119,12 +127,7 @@ export async function isSteamRunning(): Promise<boolean> {
       return await hasLinuxProcess("steam");
     }
     if (process.platform === "win32") {
-      const { stdout } = await execFileAsync(
-        "tasklist",
-        ["/FI", "IMAGENAME eq steam.exe"],
-        { encoding: "utf8", windowsHide: true, timeout: 3000 },
-      );
-      return stdout.toLowerCase().includes("steam.exe");
+      return await hasWindowsProcess("steam.exe");
     }
   } catch {
     return false;
@@ -134,6 +137,13 @@ export async function isSteamRunning(): Promise<boolean> {
 
 async function isAnySteamProcessAliveLinux(): Promise<boolean> {
   return (await isSteamRunning()) || hasLinuxProcess("steamwebhelper");
+}
+
+async function isAnySteamProcessAliveWindows(): Promise<boolean> {
+  return (
+    (await hasWindowsProcess("steam.exe")) ||
+    hasWindowsProcess("steamwebhelper.exe")
+  );
 }
 
 export async function restartSteam(
@@ -169,33 +179,30 @@ export async function restartSteam(
   }
 
   if (process.platform === "win32") {
-    if (await isSteamRunning()) {
-      await execFileAsync("taskkill", ["/F", "/IM", "steam.exe"], {
-        windowsHide: true,
-        timeout: 5000,
-      }).catch(() => undefined);
-      await waitUntilStopped(isSteamRunning, SIGTERM_WAIT_TIMEOUT_MS);
-      await sleep(300);
-    }
-    if (config.active_backend === "greenluma" && config.greenluma_dir) {
-      const injectorPath = path.join(config.greenluma_dir, "DLLInjector.exe");
-      if (fs.existsSync(injectorPath)) {
+    return restartSteamWindowsWithOps(env, config, {
+      isSteamAlive: isAnySteamProcessAliveWindows,
+      sendGracefulShutdown: async (steamEnv) => {
+        const steamExePath = path.join(steamEnv.root_dir, "steam.exe");
+        if (steamEnv.root_dir && fs.existsSync(steamExePath)) {
+          await spawnDetached(steamExePath, ["-shutdown"], {
+            cwd: steamEnv.root_dir,
+            env: buildCleanLaunchEnv(),
+          });
+        }
+      },
+      forceKillProcesses: forceKillWindowsSteamProcesses,
+      launchSteam: (steamEnv, cfg) => {
+        const launch = resolveWindowsLaunchCommand(steamEnv, cfg);
         return launchDetachedOrThrow(
-          injectorPath,
-          [],
-          "DLLInjector",
-          `Launched GreenLuma (${injectorPath})`,
-          config.greenluma_dir,
+          launch.command,
+          launch.args,
+          launch.label,
+          launch.successMessage,
+          launch.cwd,
         );
-      }
-    }
-    const steamExePath = path.join(env.root_dir, "steam.exe");
-    return launchDetachedOrThrow(
-      steamExePath,
-      [],
-      "steam.exe",
-      `Launched ${steamExePath}`,
-    );
+      },
+      sleep,
+    });
   }
 
   throw AppError.backend("Unsupported platform");

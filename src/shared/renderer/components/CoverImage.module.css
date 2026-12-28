@@ -55,7 +55,22 @@
 
 .coverFallback {
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+  background-color: color-mix(
+    in oklch,
+    var(--mantine-color-brand-filled) 7%,
+    var(--mantine-color-surface-sunken)
+  );
+  background-image: radial-gradient(
+    color-mix(
+        in oklch,
+        var(--mantine-color-brand-filled) 22%,
+        var(--fs-hairline)
+      )
+      1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
 }
 
 .coverSkeleton {
@@ -82,7 +97,8 @@
   background-clip: padding-box;
   transition:
     transform var(--motion-base) var(--motion-spring-gentle),
-    border-color var(--motion-fast) var(--motion-ease-out);
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out);
 }
 
 .cardSelected {
@@ -103,7 +119,7 @@
   position: relative;
   overflow: hidden;
   background-color: var(--mantine-color-surface-sunken);
-  border-bottom: 1px solid var(--mantine-color-border);
+  border-bottom: 1px solid var(--fs-hairline);
 }
 
 .cardTopLeft,
@@ -117,7 +133,7 @@
 .cardTopLeft {
   left: 8px;
   padding: 4px;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--mantine-radius-xs);
   background: var(--mantine-color-surface-panel);
   border: var(--rounded-border-width) solid var(--mantine-color-border);
   box-shadow: var(--mantine-shadow-xs);
@@ -130,9 +146,9 @@
 }
 
 .cardQuickActions {
-  border-radius: var(--mantine-radius-md);
+  border-radius: var(--mantine-radius-sm);
   opacity: 0;
-  transform: translateY(2px) scale(0.95);
+  transform: translateY(2px) scale(0.96);
   pointer-events: none;
   transition:
     opacity var(--motion-fast) ease,
@@ -141,7 +157,7 @@
 
 .cardWrap:hover .card {
   transform: translateY(-2px);
-  box-shadow: var(--mantine-shadow-md);
+  box-shadow: var(--mantine-shadow-sm);
   border-color: light-dark(
     var(--mantine-color-gray-5),
     var(--mantine-color-dark-2)
@@ -150,11 +166,11 @@
 
 .cardWrap:hover .cardSelected {
   border-color: var(--mantine-color-brand-filled);
-  box-shadow: var(--mantine-shadow-md);
+  box-shadow: var(--mantine-shadow-sm);
 }
 
 .cardWrap:hover .cardCover img {
-  transform: scale(1.04);
+  transform: scale(1.03);
 }
 
 .cardWrap:hover .cardTopLeft {

@@ -5,6 +5,7 @@ import {
   GameCoverCard,
   IconButton,
   Row,
+  SECONDARY_TEXT,
   SearchInput,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -15,6 +16,7 @@ import type {
 } from "@shared/types/index.ts";
 import {
   IconBolt,
+  IconCheck,
   IconDownload,
   IconEye,
   IconHistory,
@@ -72,10 +74,12 @@ export function DiscoverSearchBar({
       </M.Group>
 
       {searchHistory.length > 0 && !isSearching && (
-        <M.Group gap={6} align="center">
+        <M.Group gap="xs" align="center">
           <Row gap={4}>
-            <AppIcon icon={IconHistory} size={13} />
-            <M.Text size="xs">{t.discRecentSearches}</M.Text>
+            <AppIcon icon={IconHistory} size={14} />
+            <M.Text size="xs" c={SECONDARY_TEXT}>
+              {t.discRecentSearches}
+            </M.Text>
           </Row>
           {searchHistory.map((term) => (
             <ActionButton
@@ -191,11 +195,11 @@ export function DiscoverGameGrid({
   const t = useI18n();
   return (
     <M.SimpleGrid
-      cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-      spacing="sm"
-      px={2}
-      pt={6}
-      pb="md"
+      type="container"
+      cols={{ base: 1, "480px": 2, "760px": 3, "1040px": 4 }}
+      spacing="md"
+      pt={4}
+      pb="lg"
       miw={0}
     >
       {items.map((item) => {
@@ -238,7 +242,12 @@ export function DiscoverGameGrid({
               }
               metaRight={
                 isInstalled ? (
-                  <StatusBadge color="teal">{t.badgeInstalled}</StatusBadge>
+                  <StatusBadge
+                    color="teal"
+                    leftSection={<AppIcon icon={IconCheck} size={11} />}
+                  >
+                    {t.badgeInstalled}
+                  </StatusBadge>
                 ) : formattedPrice ? (
                   <StatusBadge variant="default">{formattedPrice}</StatusBadge>
                 ) : undefined

@@ -24,6 +24,7 @@ export {
   IconButton,
   type IconButtonProps,
   Row,
+  SECONDARY_TEXT,
   SmoothScrollArea,
   Split,
   StatusBadge,

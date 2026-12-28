@@ -77,26 +77,26 @@ const SPRING_SNAPPY =
   "linear(0, 0.402 7.4%, 0.711 15.3%, 0.929 23.7%, 1.008 28.2%, 1.067 33%, 1.099 36.9%, 1.12 41%, 1.13 45.4%, 1.13 50.1%, 1.111 58.5%, 1.019 83.2%, 1.004 91.3%, 1)";
 const SPRING_GENTLE =
   "linear(0, 0.234 7.7%, 0.562 17.5%, 0.806 27.6%, 0.954 37.9%, 1.028 48.2%, 1.045 58.1%, 1.024 72.8%, 1.004 88.2%, 1)";
-const OVERLAY_PROPS = { backgroundOpacity: 0.52 };
+const OVERLAY_PROPS = { backgroundOpacity: 0.48 };
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
-const DARK_PAGE_SURFACE = "oklch(0.172 0.012 255)";
-const DARK_PANEL_SURFACE = "oklch(0.208 0.013 255)";
+const DARK_PAGE_SURFACE = "oklch(0.168 0.01 245)";
+const DARK_PANEL_SURFACE = "oklch(0.204 0.011 245)";
+const DARK_SUNKEN_SURFACE = "oklch(0.146 0.009 245)";
 const LIGHT_SURFACE = "#ffffff";
-const RADIUS_MD = { radius: "md" };
+const RADIUS_CONTROL = { radius: "sm" };
+const RADIUS_SURFACE = { radius: "md" };
+const RADIUS_OVERLAY = { radius: "lg" };
 const CRISP_POP: M.MantineTransition = {
   in: { opacity: 1, transform: "none" },
-  out: { opacity: 0, transform: "scale(0.96) translateY(6px)" },
+  out: { opacity: 0, transform: "scale(0.97) translateY(4px)" },
   common: { transformOrigin: "center center" },
   transitionProperty: "transform, opacity",
 };
 const POP_TRANSITION = {
   transition: CRISP_POP,
-  duration: 160,
+  duration: 150,
   timingFunction: EASE_OUT_EXPO,
 };
-
-const buildShadow = (blurSm: number, offsetY: number, blurLg: number) =>
-  `0 1px ${blurSm}px 0 rgba(0,0,0,0.08), 0 ${offsetY}px ${blurLg}px 0 rgba(0,0,0,0.16)`;
 
 function extendComponent(
   component: { extend: (config: Record<string, unknown>) => unknown },
@@ -113,29 +113,29 @@ export const DEFAULT_BRAND_PALETTE: M.MantineColorsTuple =
   generateOklchPalette(DEFAULT_ACCENT_HEX);
 
 const grayPalette: M.MantineColorsTuple = [
-  "oklch(0.98 0.003 255)",
-  "oklch(0.96 0.004 255)",
-  "oklch(0.93 0.006 255)",
-  "oklch(0.89 0.008 255)",
-  "oklch(0.84 0.01 255)",
-  "oklch(0.74 0.012 255)",
-  "oklch(0.61 0.012 255)",
-  "oklch(0.47 0.012 255)",
-  "oklch(0.38 0.011 255)",
-  "oklch(0.3 0.01 255)",
+  "oklch(0.985 0.002 245)",
+  "oklch(0.962 0.003 245)",
+  "oklch(0.932 0.005 245)",
+  "oklch(0.892 0.007 245)",
+  "oklch(0.835 0.008 245)",
+  "oklch(0.73 0.01 245)",
+  "oklch(0.6 0.011 245)",
+  "oklch(0.46 0.011 245)",
+  "oklch(0.36 0.01 245)",
+  "oklch(0.26 0.009 245)",
 ];
 
 const darkPalette: M.MantineColorsTuple = [
-  "oklch(0.84 0.012 255)",
-  "oklch(0.75 0.012 255)",
-  "oklch(0.65 0.012 255)",
-  "oklch(0.5 0.012 255)",
-  "oklch(0.4 0.012 255)",
-  "oklch(0.32 0.012 255)",
-  "oklch(0.28 0.012 255)",
-  "oklch(0.24 0.012 255)",
-  "oklch(0.2 0.012 255)",
-  "oklch(0.17 0.012 255)",
+  "oklch(0.88 0.009 245)",
+  "oklch(0.76 0.01 245)",
+  "oklch(0.66 0.01 245)",
+  "oklch(0.5 0.011 245)",
+  "oklch(0.4 0.011 245)",
+  "oklch(0.32 0.011 245)",
+  "oklch(0.27 0.011 245)",
+  "oklch(0.235 0.011 245)",
+  "oklch(0.198 0.011 245)",
+  "oklch(0.168 0.01 245)",
 ];
 
 export function buildBrandPalette(hex?: string | null): M.MantineColorsTuple {
@@ -153,39 +153,66 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
       light: {
         page: LIGHT_SURFACE,
         panel: LIGHT_SURFACE,
-        sunken: "oklch(0.97 0.004 255)",
+        sunken: "oklch(0.972 0.003 245)",
       },
       dark: {
         page: DARK_PAGE_SURFACE,
         panel: DARK_PANEL_SURFACE,
-        sunken: "oklch(0.145 0.011 255)",
+        sunken: DARK_SUNKEN_SURFACE,
       },
     },
-    defaultRadius: "md",
+    spacing: {
+      xs: "0.5rem",
+      sm: "0.75rem",
+      md: "1rem",
+      lg: "1.5rem",
+      xl: "2rem",
+    },
+    radius: {
+      xs: "4px",
+      sm: "6px",
+      md: "10px",
+      lg: "12px",
+      xl: "16px",
+    },
+    defaultRadius: "sm",
     focusRing: "auto",
     cursorType: "pointer",
     respectReducedMotion: true,
     fontFamily: FONT_FAMILY,
     fontFamilyMonospace: MONO_FONT_FAMILY,
-    headings: { fontFamily: FONT_FAMILY, fontWeight: "600" },
+    headings: {
+      fontFamily: FONT_FAMILY,
+      fontWeight: "600",
+      sizes: {
+        h3: { fontSize: "1.125rem", lineHeight: "1.35", fontWeight: "700" },
+        h4: { fontSize: "1rem", lineHeight: "1.4", fontWeight: "600" },
+      },
+    },
     shadows: {
-      xs: buildShadow(2, 0.3, 1.5),
-      sm: buildShadow(2, 0.6, 3),
-      md: buildShadow(2, 1.2, 6),
-      lg: buildShadow(2, 2.4, 12),
-      xl: buildShadow(3, 4, 20),
+      xs: "0 1px 2px rgba(15, 23, 42, 0.04)",
+      sm: "0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.05)",
+      md: "0 2px 4px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.07)",
+      lg: "0 4px 8px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.09)",
+      xl: "0 8px 16px rgba(15, 23, 42, 0.06), 0 20px 40px rgba(15, 23, 42, 0.11)",
     },
     components: {
       Card: extendComponent(
         M.Card,
-        { withBorder: true, ...RADIUS_MD },
+        { withBorder: true, ...RADIUS_SURFACE },
         { root: classes.card },
       ),
-      Paper: extendComponent(M.Paper, RADIUS_MD, { root: classes.paper }),
-      Button: extendComponent(M.Button, RADIUS_MD, { root: classes.button }),
-      ActionIcon: extendComponent(M.ActionIcon, RADIUS_MD, {
+      Paper: extendComponent(M.Paper, RADIUS_SURFACE, { root: classes.paper }),
+      Alert: extendComponent(M.Alert, RADIUS_CONTROL),
+      Button: extendComponent(M.Button, RADIUS_CONTROL, {
+        root: classes.button,
+      }),
+      ActionIcon: extendComponent(M.ActionIcon, RADIUS_CONTROL, {
         root: classes.actionIcon,
       }),
+      TextInput: extendComponent(M.TextInput, RADIUS_CONTROL),
+      PasswordInput: extendComponent(M.PasswordInput, RADIUS_CONTROL),
+      Textarea: extendComponent(M.Textarea, RADIUS_CONTROL),
       NavLink: extendComponent(
         M.NavLink,
         { variant: "rail" },
@@ -193,14 +220,15 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
       ),
       Badge: extendComponent(
         M.Badge,
-        { radius: "sm", tt: "none", fw: 500 },
+        { radius: "xs", tt: "none", fw: 500 },
         { root: classes.badge },
       ),
       Modal: extendComponent(
         M.Modal,
         {
           centered: true,
-          ...RADIUS_MD,
+          ...RADIUS_OVERLAY,
+          padding: "lg",
           transitionProps: {
             transition: CRISP_POP,
             duration: 180,
@@ -223,6 +251,7 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
         M.Tooltip,
         {
           withArrow: true,
+          radius: "xs",
           openDelay: 280,
           transitionProps: { transition: "fade-up", duration: 120 },
         },
@@ -231,27 +260,29 @@ function buildTheme(brand: M.MantineColorsTuple): M.MantineThemeOverride {
       Menu: extendComponent(
         M.Menu,
         {
+          radius: "md",
           shadow: "md",
           transitionProps: { transition: "pop-top-right", duration: 150 },
         },
-        { dropdown: classes.dropdown },
+        { dropdown: classes.dropdown, item: classes.menuItem },
       ),
       Popover: extendComponent(
         M.Popover,
-        { shadow: "md", transitionProps: POP_TRANSITION },
+        { radius: "md", shadow: "md", transitionProps: POP_TRANSITION },
         { dropdown: classes.dropdown },
       ),
       Select: extendComponent(M.Select, {
+        ...RADIUS_CONTROL,
         comboboxProps: {
           transitionProps: POP_TRANSITION,
           shadow: "md",
         },
       }),
-      SegmentedControl: extendComponent(M.SegmentedControl, RADIUS_MD),
-      Code: extendComponent(M.Code, { fw: 500 }),
+      SegmentedControl: extendComponent(M.SegmentedControl, RADIUS_CONTROL),
+      Code: extendComponent(M.Code, { fw: 500, radius: "xs" }),
       Kbd: extendComponent(M.Kbd, { fw: 500 }),
       Notification: extendComponent(M.Notification, {
-        ...RADIUS_MD,
+        ...RADIUS_OVERLAY,
         withBorder: true,
       }),
       Loader: extendComponent(M.Loader, { type: "oval" }),
@@ -270,6 +301,27 @@ export function createAppTheme(hex?: string | null): M.MantineThemeOverride {
     : buildTheme(buildBrandPalette(normalized));
 }
 
+const DARK_OUTLINE_COLORS = [
+  "brand",
+  "blue",
+  "cyan",
+  "teal",
+  "green",
+  "yellow",
+  "orange",
+  "red",
+  "indigo",
+  "violet",
+  "grape",
+] as const;
+
+const DARK_OUTLINE_VARS = Object.fromEntries(
+  DARK_OUTLINE_COLORS.map((name) => [
+    `--mantine-color-${name}-outline`,
+    `var(--mantine-color-${name}-4)`,
+  ]),
+);
+
 export const cssVariablesResolver: M.CSSVariablesResolver = () => ({
   variables: {
     "--motion-fast": "120ms",
@@ -282,19 +334,35 @@ export const cssVariablesResolver: M.CSSVariablesResolver = () => ({
   light: {
     "--mantine-color-body": LIGHT_SURFACE,
     "--mantine-color-default": LIGHT_SURFACE,
-    "--mantine-color-border": "oklch(0.85 0.009 255)",
-    "--mantine-color-default-border": "oklch(0.85 0.009 255)",
+    "--mantine-color-border": "oklch(0.875 0.007 245)",
+    "--mantine-color-default-border": "oklch(0.855 0.008 245)",
     "--mantine-color-surface-page": LIGHT_SURFACE,
     "--mantine-color-surface-panel": LIGHT_SURFACE,
     "--mantine-color-surface-input": LIGHT_SURFACE,
+    "--fs-text-secondary": "oklch(0.455 0.012 245)",
+    "--fs-hairline": "oklch(0.925 0.005 245)",
+    "--mantine-color-yellow-text": "oklch(0.49 0.135 72)",
+    "--mantine-color-yellow-outline": "oklch(0.51 0.135 72)",
   },
   dark: {
     "--mantine-color-body": DARK_PAGE_SURFACE,
-    "--mantine-color-default": "oklch(0.22 0.013 255)",
-    "--mantine-color-border": "oklch(0.37 0.014 255)",
-    "--mantine-color-default-border": "oklch(0.37 0.014 255)",
+    "--mantine-color-default": "oklch(0.222 0.011 245)",
+    "--mantine-color-border": "oklch(0.325 0.012 245)",
+    "--mantine-color-default-border": "oklch(0.34 0.012 245)",
     "--mantine-color-surface-page": DARK_PAGE_SURFACE,
     "--mantine-color-surface-panel": DARK_PANEL_SURFACE,
-    "--mantine-color-surface-input": "oklch(0.19 0.012 255)",
+    "--mantine-color-surface-input": "oklch(0.186 0.01 245)",
+    "--fs-text-secondary": "oklch(0.715 0.011 245)",
+    "--fs-hairline": "oklch(0.265 0.011 245)",
+    ...DARK_OUTLINE_VARS,
+    "--mantine-shadow-xs": "0 1px 2px rgba(0, 0, 0, 0.2)",
+    "--mantine-shadow-sm":
+      "0 1px 2px rgba(0, 0, 0, 0.22), 0 3px 8px rgba(0, 0, 0, 0.2)",
+    "--mantine-shadow-md":
+      "0 2px 6px rgba(0, 0, 0, 0.24), 0 8px 20px rgba(0, 0, 0, 0.26)",
+    "--mantine-shadow-lg":
+      "0 4px 10px rgba(0, 0, 0, 0.28), 0 14px 32px rgba(0, 0, 0, 0.32)",
+    "--mantine-shadow-xl":
+      "0 8px 18px rgba(0, 0, 0, 0.32), 0 22px 44px rgba(0, 0, 0, 0.36)",
   },
 });

@@ -3,7 +3,8 @@ import { useMergedRef } from "@mantine/hooks";
 import { useI18n } from "@shared/renderer/i18n";
 import { IconFolderOpen, IconSearch } from "@tabler/icons-react";
 import { type Ref, useRef } from "react";
-import { AppIcon, IconButton } from "./primitives";
+import { AppIcon } from "./primitives";
+import classes from "./primitives.module.css";
 
 export function PathPickerInput({
   value = "",
@@ -32,21 +33,25 @@ export function PathPickerInput({
       onChange={(event) => onChange(event.currentTarget.value)}
       rightSectionPointerEvents="all"
       rightSection={
-        <IconButton
-          icon={IconFolderOpen}
-          label={browseAriaLabel}
-          tooltip={t.settingsBrowseDir}
-          disabled={disabled || readOnly}
-          onClick={() =>
-            void window.api.system
-              .openDialog({
-                multiple: false,
-                directory: true,
-                defaultPath: value || undefined,
-              })
-              .then((selected) => selected && onChange(selected))
-          }
-        />
+        <M.Tooltip label={t.settingsBrowseDir}>
+          <M.UnstyledButton
+            type="button"
+            className={classes.inputSectionBtn}
+            aria-label={browseAriaLabel}
+            disabled={disabled || readOnly}
+            onClick={() =>
+              void window.api.system
+                .openDialog({
+                  multiple: false,
+                  directory: true,
+                  defaultPath: value || undefined,
+                })
+                .then((selected) => selected && onChange(selected))
+            }
+          >
+            <AppIcon icon={IconFolderOpen} size={16} />
+          </M.UnstyledButton>
+        </M.Tooltip>
       }
     />
   );
@@ -76,7 +81,7 @@ export function SearchInput({
       disabled={disabled}
       readOnly={readOnly}
       onChange={(event) => onChange(event.currentTarget.value)}
-      leftSection={<AppIcon icon={IconSearch} />}
+      leftSection={<AppIcon icon={IconSearch} size={16} />}
       rightSectionPointerEvents="all"
       rightSection={
         value && (

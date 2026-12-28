@@ -4,12 +4,7 @@ import { GameInspectorAside } from "@features/inspector/renderer";
 import { LibraryPage } from "@features/library/renderer";
 import { PackagesHost } from "@features/packages/renderer";
 import { SettingsPage } from "@features/settings/renderer";
-import {
-  HealthBanner,
-  NAV_ITEMS,
-  Sidebar,
-  StatusFooter,
-} from "@features/shell/renderer";
+import { HealthBanner, NAV_ITEMS, Sidebar } from "@features/shell/renderer";
 import { SourcesPage } from "@features/sources/renderer";
 import { TasksPage } from "@features/tasks/renderer";
 import { AppUpdateRow, useUpdateNotifier } from "@features/updater/renderer";
@@ -216,7 +211,6 @@ export function AppShellLayout() {
             mobile: true,
           },
         }}
-        footer={{ height: 36 }}
         transitionDuration={reduceMotion ? 0 : 200}
         transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
         padding={0}
@@ -264,7 +258,7 @@ export function AppShellLayout() {
                 FallbackComponent={ErrorFallback}
                 resetKeys={[activePage]}
               >
-                <div key={activePage} className={classes.pageTransition}>
+                <div key={activePage} className={classes.pageSlot}>
                   {renderActivePage(
                     activePage,
                     librarySearchRef,
@@ -286,13 +280,6 @@ export function AppShellLayout() {
             <GameInspectorAside immersiveTitleBar={isOverlayElectron} />
           )}
         </M.AppShell.Aside>
-
-        <M.AppShell.Footer
-          aria-label={t.ariaStatusFooter}
-          className={classes.shellSurface}
-        >
-          <StatusFooter onFocusSearch={focusSearchInput} />
-        </M.AppShell.Footer>
       </M.AppShell>
 
       <M.Drawer

@@ -1,0 +1,25 @@
+.banner {
+  padding: 8px 16px;
+  background-color: color-mix(
+    in oklch,
+    var(--mantine-color-yellow-filled) 10%,
+    var(--mantine-color-surface-sunken)
+  );
+  border-top: 1px solid var(--mantine-color-border);
+  border-inline-start: 3px solid
+    light-dark(
+      var(--mantine-color-yellow-outline),
+      var(--mantine-color-yellow-filled)
+    );
+}
+
+.warnIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mantine-color-yellow-text);
+  flex-shrink: 0;
+}
+
+.noShrink {
+  flex-shrink: 0;
+}

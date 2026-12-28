@@ -4,6 +4,7 @@ import {
   BRIGHT_TEXT,
   CopyActionIcon,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
   type TablerIcon,
@@ -17,7 +18,14 @@ import type {
   Language,
   SteamEnvironment,
 } from "@shared/types/index.ts";
-import { IconInfoCircle, IconPalette } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconCircleDashed,
+  IconInfoCircle,
+  IconPalette,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import classes from "./SettingsPage.module.css";
 
@@ -25,13 +33,13 @@ export { AboutSection, ShortcutsSection } from "./SettingsMetaSections";
 
 export function SettingsSection({
   icon,
-  color,
+  color = "brand",
   title,
   fullHeight,
   children,
 }: {
   icon: TablerIcon;
-  color: CategoryColorName;
+  color?: CategoryColorName;
   title: string;
   fullHeight?: boolean;
   children: ReactNode;
@@ -39,8 +47,10 @@ export function SettingsSection({
   return (
     <M.Paper withBorder p="md" h={fullHeight ? "100%" : undefined}>
       <M.Stack gap="sm">
-        <Row>
-          <AppIcon icon={icon} size={16} color={color} />
+        <Row gap="xs">
+          <span className={classes.mutedIcon}>
+            <AppIcon icon={icon} size={16} color={color} />
+          </span>
           <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
             {title}
           </M.Text>
@@ -79,12 +89,14 @@ export function AppearanceSection({
   return (
     <SettingsSection
       icon={IconPalette}
-      color="grape"
+      color="brand"
       title={t.settingsSectionAppearance}
     >
       <M.SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
         <Split>
-          <M.Text size="sm">{t.settingsTheme}</M.Text>
+          <M.Text size="sm" c={SECONDARY_TEXT}>
+            {t.settingsTheme}
+          </M.Text>
           <M.SegmentedControl
             size="sm"
             aria-label={t.settingsTheme}
@@ -97,7 +109,9 @@ export function AppearanceSection({
           />
         </Split>
         <Split>
-          <M.Text size="sm">{t.settingsLanguage}</M.Text>
+          <M.Text size="sm" c={SECONDARY_TEXT}>
+            {t.settingsLanguage}
+          </M.Text>
           <M.SegmentedControl
             size="sm"
             aria-label={t.settingsLanguage}
@@ -112,15 +126,23 @@ export function AppearanceSection({
       </M.SimpleGrid>
       <M.Divider />
       <Split>
-        <M.Text size="sm">{accentLabel}</M.Text>
-        <Row>
+        <M.Text size="sm" c={SECONDARY_TEXT}>
+          {accentLabel}
+        </M.Text>
+        <Row gap="xs">
           <M.ColorSwatch
             size={14}
+            radius="xs"
             withShadow={false}
             color="var(--mantine-color-brand-filled)"
             aria-hidden="true"
           />
-          <M.Text size="xs" ff="monospace" className="selectable">
+          <M.Text
+            size="xs"
+            ff="monospace"
+            c={BRIGHT_TEXT}
+            className="selectable"
+          >
             {accentHex ?? DEFAULT_ACCENT_HEX}
           </M.Text>
         </Row>
@@ -149,14 +171,22 @@ export function OverviewSection({
       title={t.settingsSectionOverview}
     >
       <Split gap="sm">
-        <M.Text size="xs" className={classes.noShrink}>
+        <M.Text size="xs" c={SECONDARY_TEXT} className={classes.noShrink}>
           {t.settingsOverviewBackend}
         </M.Text>
         <Row miw={0}>
           <StatusBadge
             size="sm"
-            variant="dot"
+            variant="outline"
             color={health?.active_backend_ready ? "teal" : "yellow"}
+            leftSection={
+              <AppIcon
+                icon={
+                  health?.active_backend_ready ? IconCheck : IconAlertTriangle
+                }
+                size={11}
+              />
+            }
           >
             {health?.active_backend_name ?? t.navBackends}
           </StatusBadge>
@@ -173,10 +203,10 @@ export function OverviewSection({
       </Split>
       <M.Divider />
       <Split gap="sm">
-        <M.Text size="xs" className={classes.noShrink}>
+        <M.Text size="xs" c={SECONDARY_TEXT} className={classes.noShrink}>
           {t.backendsSteamRoot}
         </M.Text>
-        <Row gap={6} miw={0}>
+        <Row gap="xs" miw={0}>
           <M.Text size="xs" ff="monospace" lineClamp={1} className="selectable">
             {steamEnv?.root_dir || t.backendsNotDetected}
           </M.Text>
@@ -189,8 +219,14 @@ export function OverviewSection({
           )}
           <StatusBadge
             size="sm"
-            variant="dot"
-            color={health?.steam_running ? "teal" : "gray"}
+            variant={health?.steam_running ? "outline" : "default"}
+            color={health?.steam_running ? "teal" : undefined}
+            leftSection={
+              <AppIcon
+                icon={health?.steam_running ? IconPlayerPlay : IconCircleDashed}
+                size={11}
+              />
+            }
             className={classes.noShrink}
           >
             {health?.steam_running ? t.steamRunning : t.steamStopped}
@@ -199,7 +235,7 @@ export function OverviewSection({
       </Split>
       <M.Divider />
       <Split>
-        <M.Text size="xs">
+        <M.Text size="xs" c={SECONDARY_TEXT}>
           {t.settingsOverviewLibrary} / {t.settingsOverviewSources}
         </M.Text>
         <Row>
@@ -207,7 +243,8 @@ export function OverviewSection({
             component="button"
             type="button"
             size="xs"
-            fw={600}
+            fw={500}
+            ff="monospace"
             onClick={() => onNavigate("library")}
           >
             {libraryCount} {t.libCountSuffix}
@@ -217,7 +254,8 @@ export function OverviewSection({
             component="button"
             type="button"
             size="xs"
-            fw={600}
+            fw={500}
+            ff="monospace"
             onClick={() => onNavigate("sources")}
           >
             {health?.enabled_source_count ?? 0} {t.footerSourcesSuffix}
@@ -226,8 +264,10 @@ export function OverviewSection({
       </Split>
       <M.Divider />
       <Split>
-        <M.Text size="xs">{t.settingsOverviewVersion}</M.Text>
-        <M.Text size="xs" ff="monospace">
+        <M.Text size="xs" c={SECONDARY_TEXT}>
+          {t.settingsOverviewVersion}
+        </M.Text>
+        <M.Text size="xs" ff="monospace" c={BRIGHT_TEXT}>
           Free Steam v{__APP_VERSION__}
         </M.Text>
       </Split>

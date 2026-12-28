@@ -5,6 +5,7 @@ import {
   CoverImage,
   IconButton,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -14,6 +15,7 @@ import type { LibraryItem } from "@shared/types/index.ts";
 import {
   IconBox,
   IconCheck,
+  IconCircleDashed,
   IconCopy,
   IconDatabase,
   IconExternalLink,
@@ -41,8 +43,6 @@ export function InspectorHeaderBar({
       <Row miw={0} gap="xs">
         <IconButton
           size="sm"
-          variant="subtle"
-          color="gray"
           icon={IconLayoutSidebarRightCollapse}
           iconSize={16}
           label={t.ariaCloseInspector}
@@ -53,7 +53,12 @@ export function InspectorHeaderBar({
         <M.Text size="sm" fw={600} c={BRIGHT_TEXT} truncate="end">
           {t.inspTitle}
         </M.Text>
-        <StatusBadge color="gray" ff="monospace" className={classes.noShrink}>
+        <StatusBadge
+          variant="outline"
+          color="brand"
+          ff="monospace"
+          className={classes.noShrink}
+        >
           #{appId}
         </StatusBadge>
       </Row>
@@ -105,12 +110,12 @@ export function InspectorSummarySection({
     : [];
 
   return (
-    <>
+    <M.Stack gap="sm">
       <M.Box className={classes.coverFrame}>
-        <CoverImage appId={appId} src={headerUrl} alt={title} radius={8} />
+        <CoverImage appId={appId} src={headerUrl} alt={title} radius={0} />
       </M.Box>
 
-      <M.Stack gap={6}>
+      <M.Stack gap="xs">
         <Split align="flex-start">
           <M.Text
             fw={700}
@@ -123,8 +128,14 @@ export function InspectorSummarySection({
           </M.Text>
           <StatusBadge
             size="sm"
-            variant="dot"
-            color={isInstalled ? "teal" : "gray"}
+            variant={isInstalled ? "outline" : "default"}
+            color={isInstalled ? "teal" : undefined}
+            leftSection={
+              <AppIcon
+                icon={isInstalled ? IconCheck : IconCircleDashed}
+                size={12}
+              />
+            }
             className={classes.noShrink}
           >
             {isInstalled ? t.badgeInstalled : t.badgeNotInstalled}
@@ -140,12 +151,12 @@ export function InspectorSummarySection({
                     component="button"
                     type="button"
                     size="sm"
-                    variant="outline"
-                    color={copied ? "teal" : "gray"}
+                    variant="default"
+                    color={copied ? "teal" : undefined}
                     className={classes.clickableBadge}
                     aria-label={`${t.ariaCopyAppId} ${appId}`}
                     rightSection={
-                      <AppIcon icon={copied ? IconCheck : IconCopy} size={11} />
+                      <AppIcon icon={copied ? IconCheck : IconCopy} size={12} />
                     }
                     onClick={copy}
                   >
@@ -155,9 +166,9 @@ export function InspectorSummarySection({
               )}
             </M.CopyButton>
             {releaseDate && (
-              <StatusBadge size="sm" variant="default">
-                {t.inspReleaseLabel}: {releaseDate}
-              </StatusBadge>
+              <M.Text size="xs" c={SECONDARY_TEXT}>
+                {releaseDate}
+              </M.Text>
             )}
           </M.Group>
           <M.Tooltip.Group openDelay={350} closeDelay={120}>
@@ -207,44 +218,71 @@ export function InspectorSummarySection({
             <M.Skeleton h={10} w="80%" />
           </M.Stack>
         ) : description ? (
-          <M.Text size="xs" lh={1.55} lineClamp={3} className="selectable">
+          <M.Text
+            size="xs"
+            c={SECONDARY_TEXT}
+            lh={1.55}
+            lineClamp={3}
+            className="selectable"
+          >
             {description}
           </M.Text>
         ) : null}
       </M.Stack>
 
       {isInstalled && libraryItem && (
-        <M.Paper withBorder px="sm" py="xs">
+        <div className={classes.telemetryStrip}>
           <Split gap="sm">
             {installedStats.map((stat, index) => (
               <Row key={stat.label} gap="sm" flex={1}>
                 {index > 0 && <M.Divider orientation="vertical" my={2} />}
-                <Split gap={6} flex={1}>
-                  <Row gap={6}>
-                    <AppIcon icon={stat.icon} size={14} color={stat.color} />
-                    <M.Text size="xs">{stat.label}</M.Text>
+                <Split gap="xs" flex={1}>
+                  <Row gap={4}>
+                    <span className={classes.mutedIcon}>
+                      <AppIcon icon={stat.icon} size={14} color={stat.color} />
+                    </span>
+                    <M.Text size="xs" c={SECONDARY_TEXT}>
+                      {stat.label}
+                    </M.Text>
                   </Row>
-                  <M.Text size="sm" fw={700} ff="monospace" c={BRIGHT_TEXT}>
+                  <M.Text
+                    size="sm"
+                    fw={700}
+                    ff="monospace"
+                    ta="right"
+                    c={BRIGHT_TEXT}
+                  >
                     {stat.value}
                   </M.Text>
                 </Split>
               </Row>
             ))}
           </Split>
-          <M.Divider my={6} />
+          <M.Divider my={8} />
           <M.Tooltip label={sourceDisplayName} openDelay={350}>
             <Split>
-              <Row gap={6} className={classes.noShrink}>
-                <AppIcon icon={IconWorld} size={14} color="teal" />
-                <M.Text size="xs">{t.inspSourceUsed}</M.Text>
+              <Row gap={4} className={classes.noShrink}>
+                <span className={classes.mutedIcon}>
+                  <AppIcon icon={IconWorld} size={14} color="teal" />
+                </span>
+                <M.Text size="xs" c={SECONDARY_TEXT}>
+                  {t.inspSourceUsed}
+                </M.Text>
               </Row>
-              <M.Text size="xs" fw={600} lineClamp={1} className="selectable">
+              <M.Text
+                size="xs"
+                fw={500}
+                ff="monospace"
+                c={BRIGHT_TEXT}
+                lineClamp={1}
+                className="selectable"
+              >
                 {sourceDisplayName}
               </M.Text>
             </Split>
           </M.Tooltip>
-        </M.Paper>
+        </div>
       )}
-    </>
+    </M.Stack>
   );
 }

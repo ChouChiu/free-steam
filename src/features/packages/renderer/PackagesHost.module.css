@@ -43,7 +43,7 @@
 }
 
 .statBox {
-  border-radius: var(--mantine-radius-md);
-  border: var(--rounded-border-width) solid var(--mantine-color-border);
+  border-radius: var(--mantine-radius-sm);
+  background-color: var(--mantine-color-surface-sunken);
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }

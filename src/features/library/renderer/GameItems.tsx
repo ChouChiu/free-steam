@@ -6,6 +6,7 @@ import {
   GameCoverCard,
   IconButton,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -104,14 +105,14 @@ export const GameCard = memo(function GameCard(props: LibraryItemProps) {
       metaRight={
         <Row gap={4}>
           {item.installed_dlc_ids.length > 0 && (
-            <StatusBadge variant="default" color="brand">
+            <StatusBadge variant="outline" color="brand">
               DLC {item.installed_dlc_ids.length}
             </StatusBadge>
           )}
           <StatusBadge
             variant="default"
             title={`${item.depot_count} Depots`}
-            leftSection={<AppIcon icon={IconBox} size={10} color="blue" />}
+            leftSection={<AppIcon icon={IconBox} size={11} color="blue" />}
           >
             {item.depot_count}
           </StatusBadge>
@@ -140,9 +141,7 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
       className={classes.listRowWrap}
       onMouseEnter={() => onPrefetch?.(item.app_id)}
     >
-      <M.Paper
-        withBorder
-        p="xs"
+      <div
         className={`${classes.listRow} ${isHighlighted ? classes.listRowSelected : ""}`}
       >
         <M.UnstyledButton
@@ -153,7 +152,7 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
           onClick={activate}
           onFocus={() => onPrefetch?.(item.app_id)}
         />
-        <Split gap="sm">
+        <Split gap="md">
           <Row gap="sm" miw={0} flex={1}>
             {batchMode && (
               <div className={classes.listRowAction}>
@@ -173,33 +172,52 @@ export const GameRow = memo(function GameRow(props: LibraryItemProps) {
               <M.Text size="sm" fw={600} c={BRIGHT_TEXT} lineClamp={1}>
                 {item.name}
               </M.Text>
-              <M.Text size="xs" ff="monospace" lineClamp={1}>
+              <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT} lineClamp={1}>
                 {item.app_id}
                 {item.source_id ? ` · ${item.source_id}` : ""}
               </M.Text>
             </M.Box>
           </Row>
 
-          <Row gap={6} className={classes.noShrink}>
+          <Row gap="sm" className={classes.noShrink}>
             {!batchMode && (
               <Row gap={4} className={classes.listRowQuickActions}>
                 <QuickActions {...props} />
               </Row>
             )}
             {item.installed_dlc_ids.length > 0 && (
-              <StatusBadge variant="default" color="brand">
+              <StatusBadge variant="outline" color="brand">
                 DLC {item.installed_dlc_ids.length}
               </StatusBadge>
             )}
-            <StatusBadge variant="default" visibleFrom="xs">
-              Depots {item.depot_count}
-            </StatusBadge>
-            <StatusBadge variant="default" visibleFrom="sm">
-              Manifests {item.manifest_count}
-            </StatusBadge>
+            <M.Group gap="md" wrap="nowrap" visibleFrom="xs">
+              <M.Text
+                size="xs"
+                ff="monospace"
+                c={SECONDARY_TEXT}
+                className={classes.metricCol}
+              >
+                Depots{" "}
+                <M.Text span c={BRIGHT_TEXT} fw={500}>
+                  {item.depot_count}
+                </M.Text>
+              </M.Text>
+              <M.Text
+                size="xs"
+                ff="monospace"
+                c={SECONDARY_TEXT}
+                visibleFrom="sm"
+                className={classes.metricColWide}
+              >
+                Manifests{" "}
+                <M.Text span c={BRIGHT_TEXT} fw={500}>
+                  {item.manifest_count}
+                </M.Text>
+              </M.Text>
+            </M.Group>
           </Row>
         </Split>
-      </M.Paper>
+      </div>
     </M.Box>
   );
 });

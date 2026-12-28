@@ -1,9 +1,11 @@
 import * as M from "@mantine/core";
 import {
   ActionButton,
+  AppIcon,
   BRIGHT_TEXT,
   IconButton,
   Row,
+  SECONDARY_TEXT,
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
@@ -14,11 +16,15 @@ import type {
   SourceHealth,
 } from "@shared/types/index.ts";
 import {
+  IconAlertTriangle,
   IconArrowDown,
   IconArrowUp,
+  IconCheck,
   IconGripVertical,
+  IconKey,
   IconPencil,
   IconTrash,
+  IconX,
 } from "@tabler/icons-react";
 import { type DragEvent, type KeyboardEvent, memo } from "react";
 import {
@@ -28,12 +34,12 @@ import {
 } from "../shared/sourceClassify";
 import classes from "./SourcesPage.module.css";
 
-function latencyBadgeColor(ms: number | null, ok: boolean): string {
-  if (!ok) return "red";
-  if (ms === null) return "gray";
-  if (ms < 500) return "teal";
-  if (ms < 1500) return "orange";
-  return "red";
+function latencyMeta(ms: number | null, ok: boolean) {
+  if (!ok) return { color: "red", icon: IconX };
+  if (ms === null) return { color: undefined, icon: IconCheck };
+  if (ms < 500) return { color: "teal", icon: IconCheck };
+  if (ms < 1500) return { color: "orange", icon: IconAlertTriangle };
+  return { color: "red", icon: IconAlertTriangle };
 }
 
 export interface SourceRowProps {
@@ -95,12 +101,16 @@ export const SourceRow = memo(function SourceRow({
       ? Math.round((health.success_count / totalAttempts) * 100)
       : null;
   const latencyMs = probe?.latency_ms ?? (health?.ewma_ms || null);
+  const latency =
+    latencyMs !== null
+      ? latencyMeta(latencyMs, probe ? probe.ok : !isCircuitOpen)
+      : null;
 
   const kindBadge =
     adapter === "steam_cdn"
       ? { color: "cyan", label: t.sourcesBadgeSteamCdn }
       : adapter === "hydrator"
-        ? { color: "violet", label: t.sourcesBadgeHydrator }
+        ? { color: "orange", label: t.sourcesBadgeHydrator }
         : adapter === "key_db"
           ? { color: "indigo", label: t.sourcesBadgeKeyDb }
           : adapter === "key_lua"
@@ -148,16 +158,15 @@ export const SourceRow = memo(function SourceRow({
   };
 
   return (
-    <M.Paper
+    <M.Box
+      role="listitem"
       draggable={!dragDisabled}
       onDragStart={handleNativeDragStart}
       onDragOver={handleNativeDragOver}
       onDrop={handleNativeDrop}
       onDragEnd={onDragEnd}
-      withBorder
-      p="sm"
       onKeyDown={handleKeyDown}
-      className={`${classes.card} ${source.enabled ? "" : classes.dimmed} ${isDragging ? classes.dragging : ""} ${isDragOver ? classes.dragOver : ""}`}
+      className={`${classes.row} ${source.enabled ? "" : classes.dimmed} ${isDragging ? classes.dragging : ""} ${isDragOver ? classes.dragOver : ""}`}
     >
       <M.Group justify="space-between" gap="sm" wrap="wrap">
         <Row gap="sm" miw={0} className={classes.mainCol}>
@@ -168,18 +177,21 @@ export const SourceRow = memo(function SourceRow({
               aria-label={`${t.sourcesDragHandle}: ${source.name}`}
               className={classes.dragHandle}
             >
-              <IconGripVertical size={15} aria-hidden="true" />
+              <IconGripVertical size={14} stroke={1.75} aria-hidden="true" />
             </M.ActionIcon>
           )}
-          <StatusBadge
-            size="sm"
-            variant="default"
+          <M.Text
+            size="xs"
+            ff="monospace"
+            fw={500}
+            c={SECONDARY_TEXT}
+            className={classes.rankIndex}
             aria-label={`${t.sourcesPriorityLabel} ${index + 1}`}
-            className={classes.noShrink}
           >
             #{index + 1}
-          </StatusBadge>
+          </M.Text>
           <M.Switch
+            size="sm"
             checked={source.enabled}
             aria-label={`${t.ariaSourceToggle}: ${source.name}`}
             onChange={(event) =>
@@ -195,15 +207,26 @@ export const SourceRow = memo(function SourceRow({
                 {kindBadge.label}
               </StatusBadge>
               {isCircuitOpen && (
-                <StatusBadge color="red">
+                <StatusBadge
+                  color="red"
+                  leftSection={<AppIcon icon={IconAlertTriangle} size={11} />}
+                >
                   {t.sourcesBadgeCircuitOpen}
                 </StatusBadge>
               )}
               {hasApiKey && (
-                <StatusBadge color="teal">{t.sourcesBadgeKeySet}</StatusBadge>
+                <StatusBadge
+                  color="teal"
+                  leftSection={<AppIcon icon={IconCheck} size={11} />}
+                >
+                  {t.sourcesBadgeKeySet}
+                </StatusBadge>
               )}
               {!hasApiKey && needsApiKey && (
-                <StatusBadge color="orange">
+                <StatusBadge
+                  color="orange"
+                  leftSection={<AppIcon icon={IconKey} size={11} />}
+                >
                   {t.sourcesBadgeKeyNeeded}
                 </StatusBadge>
               )}
@@ -213,12 +236,15 @@ export const SourceRow = memo(function SourceRow({
                 </StatusBadge>
               )}
               {successRatePct !== null && (
-                <StatusBadge variant="default">{successRatePct}%</StatusBadge>
+                <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
+                  {successRatePct}%
+                </M.Text>
               )}
             </M.Group>
             <M.Text
               size="xs"
               ff="monospace"
+              c={SECONDARY_TEXT}
               lineClamp={1}
               className="selectable"
             >
@@ -227,14 +253,13 @@ export const SourceRow = memo(function SourceRow({
           </M.Stack>
         </Row>
 
-        <M.Group gap={6} className={classes.actionsCol}>
-          {latencyMs !== null && (
+        <M.Group gap={4} className={classes.actionsCol}>
+          {latency && (
             <StatusBadge
               size="sm"
-              color={latencyBadgeColor(
-                latencyMs,
-                probe ? probe.ok : !isCircuitOpen,
-              )}
+              variant={latency.color ? "outline" : "default"}
+              color={latency.color}
+              leftSection={<AppIcon icon={latency.icon} size={11} />}
               className={classes.noShrink}
             >
               {probe && !probe.ok ? "ERR" : `${latencyMs} ms`}
@@ -251,6 +276,7 @@ export const SourceRow = memo(function SourceRow({
           <IconButton
             size="input-xs"
             icon={IconArrowUp}
+            iconSize={14}
             label={`${t.sourcesMoveUp}: ${source.name}`}
             disabled={index === 0}
             onClick={() => onMove(source.id, -1)}
@@ -258,6 +284,7 @@ export const SourceRow = memo(function SourceRow({
           <IconButton
             size="input-xs"
             icon={IconArrowDown}
+            iconSize={14}
             label={`${t.sourcesMoveDown}: ${source.name}`}
             disabled={index === totalCount - 1}
             onClick={() => onMove(source.id, 1)}
@@ -265,12 +292,14 @@ export const SourceRow = memo(function SourceRow({
           <IconButton
             size="input-xs"
             icon={IconPencil}
+            iconSize={14}
             label={`${t.sourcesEdit}: ${source.name}`}
             onClick={() => onEdit(source)}
           />
           <IconButton
             size="input-xs"
             icon={IconTrash}
+            iconSize={14}
             c="var(--mantine-color-red-text)"
             label={`${t.sourcesDelete}: ${source.name}`}
             onClick={() =>
@@ -286,6 +315,6 @@ export const SourceRow = memo(function SourceRow({
           />
         </M.Group>
       </M.Group>
-    </M.Paper>
+    </M.Box>
   );
 });

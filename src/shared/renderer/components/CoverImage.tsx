@@ -8,17 +8,19 @@ import {
   useState,
 } from "react";
 import classes from "./CoverImage.module.css";
-import { BRIGHT_TEXT, Split } from "./primitives";
+import { BRIGHT_TEXT, SECONDARY_TEXT, Split } from "./primitives";
 
 function CoverImageInner({
   initialSrc,
   fallbackSrc,
   alt,
+  compact,
   cssVars,
 }: {
   initialSrc: string;
   fallbackSrc: string;
   alt: string;
+  compact: boolean;
   cssVars: CSSProperties;
 }) {
   const [currentSrc, setCurrentSrc] = useState(initialSrc);
@@ -29,14 +31,23 @@ function CoverImageInner({
     return (
       <M.Center className={classes.coverFallback} style={cssVars}>
         <IconDeviceGamepad2
-          size={28}
-          stroke={1.5}
-          color="var(--mantine-color-text)"
+          size={compact ? 18 : 24}
+          stroke={1.6}
+          color="var(--mantine-color-brand-text)"
           aria-hidden="true"
         />
-        <M.Text size="xs" lineClamp={1} px="xs">
-          {alt}
-        </M.Text>
+        {!compact && (
+          <M.Text
+            size="xs"
+            fw={500}
+            c={SECONDARY_TEXT}
+            lineClamp={1}
+            px="sm"
+            ta="center"
+          >
+            {alt}
+          </M.Text>
+        )}
       </M.Center>
     );
   }
@@ -98,6 +109,7 @@ export const CoverImage = memo(function CoverImage({
       initialSrc={primarySrc}
       fallbackSrc={src}
       alt={alt}
+      compact={Boolean(height && height <= 48)}
       cssVars={cssVars}
     />
   );
@@ -146,12 +158,12 @@ export function GameCoverCard({
             <CoverImage appId={appId} src={headerUrl} alt={name} />
             {topRight && <div className={classes.cardTopRight}>{topRight}</div>}
           </M.Card.Section>
-          <M.Stack gap={6} pt="xs">
+          <M.Stack gap={4} pt="sm">
             <M.Text fw={600} size="sm" lineClamp={1} c={BRIGHT_TEXT}>
               {name}
             </M.Text>
-            <Split>
-              <M.Text size="xs" ff="monospace">
+            <Split gap="xs">
+              <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
                 {appId}
               </M.Text>
               {metaRight}
@@ -172,8 +184,9 @@ export function GameCoverCard({
 export function CoverCardSkeletonGrid({ count = 8 }: { count?: number }) {
   return (
     <M.SimpleGrid
-      cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-      spacing="sm"
+      type="container"
+      cols={{ base: 1, "480px": 2, "760px": 3, "1040px": 4 }}
+      spacing="md"
       pb="md"
       aria-hidden="true"
     >
@@ -182,11 +195,11 @@ export function CoverCardSkeletonGrid({ count = 8 }: { count?: number }) {
           <M.Card.Section>
             <M.Skeleton w="100%" radius={0} className={classes.coverSkeleton} />
           </M.Card.Section>
-          <M.Stack gap={6} pt="xs">
+          <M.Stack gap={8} pt="sm">
             <M.Skeleton height={15} width="78%" />
             <M.Group justify="space-between">
-              <M.Skeleton height={11} width={54} />
-              <M.Skeleton height={15} width={48} />
+              <M.Skeleton height={12} width={54} />
+              <M.Skeleton height={16} width={48} />
             </M.Group>
           </M.Stack>
         </M.Card>

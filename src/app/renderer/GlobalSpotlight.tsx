@@ -10,7 +10,7 @@ import {
   type SpotlightActionGroupData,
   spotlight,
 } from "@mantine/spotlight";
-import { AppIcon, CategoryIcon } from "@shared/renderer/components/ui";
+import { AppIcon } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useRefreshAll } from "@shared/renderer/lib/query";
 import { PAGE_ICON_COLOR } from "@shared/renderer/lib/utils";
@@ -90,9 +90,7 @@ export function GlobalSpotlight() {
             id: `quick-inspect-${smartQuery.appId}`,
             label: `${t.spotlightDirectInspect} ${smartQuery.appId}`,
             description,
-            leftSection: (
-              <CategoryIcon icon={IconBolt} color="cyan" iconSize={16} />
-            ),
+            leftSection: <AppIcon icon={IconBolt} size={16} color="cyan" />,
             onClick: () => {
               setActivePage("discover");
               selectGame(smartQuery.appId, {
@@ -107,7 +105,7 @@ export function GlobalSpotlight() {
             label: `${t.spotlightDirectInstall} ${smartQuery.appId}`,
             description,
             leftSection: (
-              <CategoryIcon icon={IconDownload} color="brand" iconSize={16} />
+              <AppIcon icon={IconDownload} size={16} color="brand" />
             ),
             rightSection: loadingSpinner(installGame.isPending),
             onClick: () =>
@@ -128,11 +126,7 @@ export function GlobalSpotlight() {
           id: `nav-${page}`,
           label: t[labelKey],
           leftSection: (
-            <CategoryIcon
-              icon={icon}
-              color={PAGE_ICON_COLOR[page]}
-              iconSize={16}
-            />
+            <AppIcon icon={icon} size={16} color={PAGE_ICON_COLOR[page]} />
           ),
           onClick: () => setActivePage(page),
         })),
@@ -143,18 +137,14 @@ export function GlobalSpotlight() {
           {
             id: "act-refresh",
             label: t.actionRefresh,
-            leftSection: (
-              <CategoryIcon icon={IconRefresh} color="cyan" iconSize={16} />
-            ),
+            leftSection: <AppIcon icon={IconRefresh} size={16} color="cyan" />,
             rightSection: loadingSpinner(libraryFetching),
             onClick: () => void refreshAll(),
           },
           {
             id: "act-ping-all",
             label: t.actionPingAll,
-            leftSection: (
-              <CategoryIcon icon={IconActivity} color="teal" iconSize={16} />
-            ),
+            leftSection: <AppIcon icon={IconActivity} size={16} color="teal" />,
             rightSection: loadingSpinner(
               pingingAll || pingAllSources.isPending,
             ),
@@ -167,7 +157,7 @@ export function GlobalSpotlight() {
             id: "act-import",
             label: t.actionImport,
             leftSection: (
-              <CategoryIcon icon={IconFileImport} color="blue" iconSize={16} />
+              <AppIcon icon={IconFileImport} size={16} color="brand" />
             ),
             onClick: () => openImportWizard(),
           },
@@ -177,11 +167,7 @@ export function GlobalSpotlight() {
                   id: "act-export-wizard",
                   label: t.actionExportWizard,
                   leftSection: (
-                    <CategoryIcon
-                      icon={IconFileZip}
-                      color="indigo"
-                      iconSize={16}
-                    />
+                    <AppIcon icon={IconFileZip} size={16} color="blue" />
                   ),
                   onClick: () =>
                     openExportWizard(library.map((item) => item.app_id)),
@@ -191,9 +177,7 @@ export function GlobalSpotlight() {
           {
             id: "act-restart-steam",
             label: t.actionRestartSteam,
-            leftSection: (
-              <CategoryIcon icon={IconPower} color="orange" iconSize={16} />
-            ),
+            leftSection: <AppIcon icon={IconPower} size={16} color="orange" />,
             rightSection: loadingSpinner(restartSteam.isPending),
             onClick: () => restartSteam.mutate(),
           },
@@ -201,7 +185,7 @@ export function GlobalSpotlight() {
             id: "act-theme",
             label: t.actionToggleTheme,
             leftSection: (
-              <CategoryIcon icon={IconSunMoon} color="grape" iconSize={16} />
+              <AppIcon icon={IconSunMoon} size={16} color="indigo" />
             ),
             rightSection: loadingSpinner(toggleTheme.isPending),
             onClick: () => toggleTheme.mutate(),
@@ -221,7 +205,7 @@ export function GlobalSpotlight() {
         id: `lib-${item.app_id}`,
         label: item.name,
         description: `AppID ${item.app_id}`,
-        leftSection: <CategoryIcon icon={IconBooks} color="blue" />,
+        leftSection: <AppIcon icon={IconBooks} size={16} color="brand" />,
         onClick: () => {
           setActivePage("library");
           selectGame(item.app_id);

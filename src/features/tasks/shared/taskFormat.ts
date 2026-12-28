@@ -8,7 +8,7 @@ const SK: Record<TaskStage, string> = {
   completed: "taskStageCompleted",
   failed: "taskStageFailed",
 };
-export const formatTaskStage = (s: TaskStage, t: TaskDict) => t[SK[s]];
+export const formatTaskStage = (s: TaskStage, t: TaskDict) => t[SK[s]] ?? s;
 export const formatTaskAction = (a: string, t: TaskDict) =>
   a === "update" ? t.taskActionUpdate : t.taskActionInstall;
 export const formatTaskDuration = (a: number, b: number | null, u: string) =>

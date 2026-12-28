@@ -1,5 +1,6 @@
 import * as M from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { SECONDARY_TEXT } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { useShellStore } from "@shared/renderer/state";
 import { useEffect, useRef } from "react";
@@ -27,15 +28,15 @@ export function useUpdateNotifier(): void {
       autoClose: 6000,
       title: `${t.updaterToastTitle} v${state.latest_version}`,
       message: (
-        <M.Group justify="space-between" align="center" gap="xs" mt={2}>
-          <M.Text size="xs" c="dimmed">
+        <M.Group justify="space-between" align="center" gap="xs" mt={4}>
+          <M.Text size="xs" c={SECONDARY_TEXT}>
             {state.mode === "incremental"
               ? t.updaterIncrementalBadge
               : t.updaterFullBadge}
           </M.Text>
           <M.Button
             size="compact-xs"
-            variant="light"
+            variant="default"
             onClick={() => {
               notifications.hide(id);
               setActivePage("settings");

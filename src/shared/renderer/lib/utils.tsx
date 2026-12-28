@@ -26,9 +26,9 @@ export const iconColor = (name: CategoryColorName) =>
   `var(--mantine-color-${name}-text)`;
 
 export const PAGE_ICON_COLOR: Record<AppPage, CategoryColorName> = {
-  library: "blue",
-  discover: "cyan",
-  tasks: "violet",
+  library: "brand",
+  discover: "blue",
+  tasks: "cyan",
   sources: "teal",
   backends: "orange",
   settings: "indigo",

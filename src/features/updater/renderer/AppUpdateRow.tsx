@@ -2,7 +2,9 @@ import "@mantine/core/styles/Progress.css";
 import * as M from "@mantine/core";
 import {
   ActionButton,
+  AppIcon,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -10,6 +12,7 @@ import { type I18nDict, useI18n } from "@shared/renderer/i18n";
 import { openExternalLink } from "@shared/renderer/lib/utils";
 import type { AppUpdateFallbackReason } from "@shared/types/index.ts";
 import {
+  IconCheck,
   IconDownload,
   IconExternalLink,
   IconRefresh,
@@ -65,18 +68,25 @@ export function AppUpdateRow() {
       : null;
 
   return (
-    <M.Stack gap={8}>
+    <M.Stack gap="xs">
       <Split gap="sm">
         <Row gap="xs" wrap="wrap" miw={0}>
-          <M.Text size="xs">{t.updaterLabel}</M.Text>
+          <M.Text size="xs" c={SECONDARY_TEXT}>
+            {t.updaterLabel}
+          </M.Text>
           {status === "up_to_date" && (
-            <StatusBadge size="sm" variant="dot" color="teal">
+            <StatusBadge
+              size="sm"
+              variant="outline"
+              color="teal"
+              leftSection={<AppIcon icon={IconCheck} size={11} />}
+            >
               {t.updaterUpToDate}
             </StatusBadge>
           )}
           {status === "available" && state?.latest_version && (
             <>
-              <StatusBadge size="sm" variant="light" color="brand">
+              <StatusBadge size="sm" variant="outline" color="brand">
                 v{state.latest_version}
               </StatusBadge>
               <StatusBadge
@@ -91,7 +101,12 @@ export function AppUpdateRow() {
             </>
           )}
           {status === "downloaded" && state?.latest_version && (
-            <StatusBadge size="sm" variant="dot" color="teal">
+            <StatusBadge
+              size="sm"
+              variant="outline"
+              color="teal"
+              leftSection={<AppIcon icon={IconCheck} size={11} />}
+            >
               {t.updaterReady} (v{state.latest_version})
             </StatusBadge>
           )}
@@ -107,7 +122,7 @@ export function AppUpdateRow() {
             <ActionButton
               size="compact-xs"
               icon={IconDownload}
-              iconSize={13}
+              iconSize={12}
               loading={isDownloading}
               onClick={() => downloadUpdate.mutate()}
             >
@@ -123,7 +138,7 @@ export function AppUpdateRow() {
               <ActionButton
                 size="compact-xs"
                 icon={IconExternalLink}
-                iconSize={13}
+                iconSize={12}
                 onClick={() => {
                   if (state.release_url) openExternalLink(state.release_url);
                 }}
@@ -137,7 +152,7 @@ export function AppUpdateRow() {
               size="compact-xs"
               color="teal"
               icon={IconRotateClockwise}
-              iconSize={13}
+              iconSize={12}
               loading={applyUpdate.isPending}
               onClick={() => applyUpdate.mutate()}
             >
@@ -150,7 +165,7 @@ export function AppUpdateRow() {
               secondary
               size="compact-xs"
               icon={IconRefresh}
-              iconSize={13}
+              iconSize={12}
               loading={isChecking}
               onClick={() => checkUpdate.mutate()}
             >
@@ -169,10 +184,10 @@ export function AppUpdateRow() {
             aria-label={t.updaterDownloading}
           />
           <Split>
-            <M.Text size="xs" c="dimmed">
+            <M.Text size="xs" c={SECONDARY_TEXT}>
               {t.updaterDownloading}
             </M.Text>
-            <M.Text size="xs" ff="monospace" c="dimmed">
+            <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
               {state.total_bytes
                 ? `${formatBytes(state.download_bytes)} / ${formatBytes(state.total_bytes)} (${state.progress}%)`
                 : `${state.progress}%`}
@@ -182,7 +197,7 @@ export function AppUpdateRow() {
       )}
 
       {fallbackHint && (
-        <M.Text size="xs" c="dimmed">
+        <M.Text size="xs" c={SECONDARY_TEXT}>
           {fallbackHint}
         </M.Text>
       )}

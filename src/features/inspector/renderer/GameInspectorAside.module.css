@@ -44,7 +44,24 @@
 .coverFrame {
   overflow: hidden;
   border-radius: var(--mantine-radius-md);
-  border: var(--rounded-border-width) solid var(--mantine-color-border);
+  border: var(--rounded-border-width) solid var(--fs-hairline);
+}
+
+.telemetryStrip {
+  border-radius: var(--mantine-radius-sm);
+  background-color: color-mix(
+    in oklch,
+    var(--mantine-color-brand-filled) 6%,
+    var(--mantine-color-surface-sunken)
+  );
+  padding: 10px 12px;
+}
+
+.mutedIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fs-text-secondary);
+  flex-shrink: 0;
 }
 
 .noShrink {
@@ -66,8 +83,8 @@
   gap: 8px;
   width: 100%;
   height: 100%;
-  padding: 0 6px;
-  border-radius: var(--mantine-radius-sm);
+  padding: 0 8px;
+  border-radius: var(--mantine-radius-xs);
   cursor: pointer;
   transition: background-color var(--motion-fast) ease;
 

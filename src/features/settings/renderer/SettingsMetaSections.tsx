@@ -4,6 +4,7 @@ import {
   AppLogo,
   BRIGHT_TEXT,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -35,18 +36,13 @@ export function ShortcutsSection() {
     <SettingsSection
       fullHeight
       icon={IconKeyboard}
-      color="violet"
+      color="orange"
       title={t.settingsSectionShortcuts}
     >
-      <M.SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+      <M.Stack gap={0}>
         {shortcuts.map((shortcut) => (
-          <Split
-            key={shortcut.keyLabel}
-            px={8}
-            py={6}
-            className={classes.shortcutChip}
-          >
-            <M.Text size="xs" lineClamp={1}>
+          <Split key={shortcut.keyLabel} className={classes.shortcutRow}>
+            <M.Text size="xs" c={SECONDARY_TEXT} lineClamp={1}>
               {shortcut.description}
             </M.Text>
             <M.Kbd
@@ -57,7 +53,7 @@ export function ShortcutsSection() {
             </M.Kbd>
           </Split>
         ))}
-      </M.SimpleGrid>
+      </M.Stack>
     </SettingsSection>
   );
 }
@@ -78,9 +74,7 @@ export function AboutSection({ extra }: { extra?: ReactNode }) {
           </M.Text>
           <StatusBadge variant="default">v{__APP_VERSION__}</StatusBadge>
         </Row>
-        <StatusBadge variant="default" color="brand">
-          AGPL-3.0
-        </StatusBadge>
+        <StatusBadge variant="default">AGPL-3.0</StatusBadge>
       </Split>
       {extra && (
         <>
@@ -90,7 +84,7 @@ export function AboutSection({ extra }: { extra?: ReactNode }) {
       )}
       <M.Divider />
       <Split gap="sm">
-        <M.Text size="xs" className={classes.noShrink}>
+        <M.Text size="xs" c={SECONDARY_TEXT} className={classes.noShrink}>
           {t.settingsAboutRepo}
         </M.Text>
         <M.Anchor
@@ -108,7 +102,7 @@ export function AboutSection({ extra }: { extra?: ReactNode }) {
       </Split>
       <M.Divider />
       <Split gap="sm">
-        <M.Text size="xs" className={classes.noShrink}>
+        <M.Text size="xs" c={SECONDARY_TEXT} className={classes.noShrink}>
           {t.settingsAboutLicense}
         </M.Text>
         <M.Anchor

@@ -36,6 +36,7 @@ import {
 import { SourceModal } from "./SourceModal";
 import { SourceRow } from "./SourceRow";
 import { ExternalSitesCard, SourcesHeaderActions } from "./SourcesExtras";
+import classes from "./SourcesPage.module.css";
 
 type SourceFilter = "all" | "enabled" | "circuit_open";
 
@@ -273,36 +274,38 @@ export function SourcesPage() {
       ) : !visibleSources.length ? (
         <EmptyState icon={IconWorld} color="teal" title={t.sourcesNoMatch} />
       ) : (
-        <M.Stack gap="xs" pb="md">
-          {visibleSources.map((source) => (
-            <SourceRow
-              key={source.id}
-              source={source}
-              index={indexById.get(source.id) ?? 0}
-              totalCount={sources.length}
-              probe={pings[source.id]}
-              health={healthById.get(source.id)}
-              isPinging={
-                pingSource.isPending && pingSource.variables === source.id
-              }
-              dragDisabled={filter !== "all"}
-              isDragging={draggingId === source.id}
-              isDragOver={
-                dragOverId === source.id &&
-                draggingId !== null &&
-                draggingId !== source.id
-              }
-              onDragStart={handleDragStart}
-              onDragOver={handleDragOver}
-              onDrop={handleDropReorder}
-              onDragEnd={handleDragEnd}
-              onToggle={handleToggle}
-              onMove={handleMove}
-              onEdit={handleEdit}
-              onRemove={handleRemove}
-              onPing={handlePing}
-            />
-          ))}
+        <M.Stack gap="md" pb="lg">
+          <M.Paper withBorder role="list" className={classes.listContainer}>
+            {visibleSources.map((source) => (
+              <SourceRow
+                key={source.id}
+                source={source}
+                index={indexById.get(source.id) ?? 0}
+                totalCount={sources.length}
+                probe={pings[source.id]}
+                health={healthById.get(source.id)}
+                isPinging={
+                  pingSource.isPending && pingSource.variables === source.id
+                }
+                dragDisabled={filter !== "all"}
+                isDragging={draggingId === source.id}
+                isDragOver={
+                  dragOverId === source.id &&
+                  draggingId !== null &&
+                  draggingId !== source.id
+                }
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDrop={handleDropReorder}
+                onDragEnd={handleDragEnd}
+                onToggle={handleToggle}
+                onMove={handleMove}
+                onEdit={handleEdit}
+                onRemove={handleRemove}
+                onPing={handlePing}
+              />
+            ))}
+          </M.Paper>
           <ExternalSitesCard onImport={() => openImportWizard()} />
         </M.Stack>
       )}

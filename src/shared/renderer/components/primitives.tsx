@@ -18,6 +18,7 @@ export type TablerIcon = ComponentType<{
 }>;
 
 export const BRIGHT_TEXT = "var(--mantine-color-bright)";
+export const SECONDARY_TEXT = "var(--fs-text-secondary)";
 
 export function AppLogo({ size = 28 }: { size?: number }) {
   return (
@@ -35,15 +36,22 @@ export function AppLogo({ size = 28 }: { size?: number }) {
 
 export function AppIcon({
   icon: Icon,
-  size = 15,
+  size = 16,
+  stroke = 1.75,
   color,
 }: {
   icon: TablerIcon;
   size?: number;
+  stroke?: number;
   color?: CategoryColorName;
 }) {
   return (
-    <Icon size={size} color={color && iconColor(color)} aria-hidden="true" />
+    <Icon
+      size={size}
+      stroke={stroke}
+      color={color && iconColor(color)}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -66,12 +74,12 @@ export function CategoryIcon({
   icon,
   color,
   size = 28,
-  iconSize = 15,
+  iconSize = 16,
   variant = "default",
-  radius,
+  radius = "sm",
 }: {
   icon: TablerIcon;
-  color: CategoryColorName;
+  color?: CategoryColorName;
   size?: number;
   iconSize?: number;
   variant?: string;
@@ -118,7 +126,7 @@ export interface ActionButtonProps extends M.ButtonProps {
 
 export function ActionButton({
   icon,
-  iconSize = 15,
+  iconSize = 16,
   iconColor: color,
   secondary,
   variant,
@@ -151,7 +159,7 @@ export function IconButton({
   icon,
   label,
   tooltip,
-  iconSize = 15,
+  iconSize = 16,
   iconColor: color,
   ...rest
 }: IconButtonProps) {
@@ -214,7 +222,7 @@ export function ExternalLinkBadge({
         event.stopPropagation();
         void openExternalLink(href, event);
       }}
-      rightSection={<AppIcon icon={IconExternalLink} size={11} />}
+      rightSection={<AppIcon icon={IconExternalLink} size={12} />}
       className={
         className
           ? `${classes.clickableBadge} ${className}`

@@ -5,3 +5,20 @@
 .preWrap {
   white-space: pre-wrap;
 }
+
+.mutedIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fs-text-secondary);
+}
+
+.errorStrip {
+  padding: 8px 12px;
+  border-radius: var(--mantine-radius-sm);
+  background-color: color-mix(
+    in oklch,
+    var(--mantine-color-red-filled) 9%,
+    var(--mantine-color-surface-sunken)
+  );
+  border-inline-start: 3px solid var(--mantine-color-red-filled);
+}

@@ -78,7 +78,7 @@ export function TasksPage() {
   return (
     <PageFrame
       icon={IconChecklist}
-      color="violet"
+      color="cyan"
       title={t.tasksTitle}
       scrollRef={scrollRef}
       badge={
@@ -111,14 +111,14 @@ export function TasksPage() {
                 key: "all",
                 label: t.tasksFilterAll,
                 value: tasks.length,
-                color: "blue",
+                color: "brand",
                 icon: IconListDetails,
               },
               {
                 key: "active",
                 label: t.tasksFilterActive,
                 value: activeTaskCount,
-                color: "violet",
+                color: "blue",
                 icon: IconPlayerPlay,
               },
               {

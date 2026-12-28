@@ -3,14 +3,22 @@ import {
   ActionButton,
   AppIcon,
   BRIGHT_TEXT,
-  CategoryIcon,
   CopyActionIcon,
   Row,
+  SECONDARY_TEXT,
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import type { HealthReport, SteamEnvironment } from "@shared/types/index.ts";
-import { IconCheck, IconServer, IconSettings } from "@tabler/icons-react";
+import {
+  IconCheck,
+  IconCircleDashed,
+  IconMinus,
+  IconPlayerPlay,
+  IconServer,
+  IconSettings,
+} from "@tabler/icons-react";
+import classes from "./BackendCard.module.css";
 
 export function SteamEnvBanner({
   steamEnv,
@@ -32,33 +40,43 @@ export function SteamEnvBanner({
 
   return (
     <M.Paper withBorder p="md">
-      <M.Group justify="space-between" align="center" gap="sm">
+      <M.Group justify="space-between" align="center" gap="md">
         <Row gap="sm" miw={0} flex="1 1 240px">
-          <CategoryIcon
-            icon={IconServer}
-            color={health?.steam_detected ? "teal" : "orange"}
-            size={34}
-            iconSize={18}
-          />
-          <M.Stack gap={2} miw={0}>
+          <span className={classes.mutedIcon}>
+            <AppIcon
+              icon={IconServer}
+              size={20}
+              color={health?.steam_detected ? "teal" : "orange"}
+            />
+          </span>
+          <M.Stack gap={4} miw={0}>
             <M.Group gap="xs">
               <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
                 {t.backendsSteamRoot}
               </M.Text>
               <StatusBadge
-                variant="dot"
-                color={health?.steam_running ? "teal" : "gray"}
+                variant={health?.steam_running ? "outline" : "default"}
+                color={health?.steam_running ? "teal" : undefined}
+                leftSection={
+                  <AppIcon
+                    icon={
+                      health?.steam_running ? IconPlayerPlay : IconCircleDashed
+                    }
+                    size={11}
+                  />
+                }
               >
                 {health?.steam_running ? t.steamRunning : t.steamStopped}
               </StatusBadge>
               {steamEnv?.is_flatpak && (
-                <StatusBadge color="brand">{t.backendsFlatpak}</StatusBadge>
+                <StatusBadge variant="default">{t.backendsFlatpak}</StatusBadge>
               )}
             </M.Group>
-            <Row gap={6}>
+            <Row gap="xs">
               <M.Text
                 size="xs"
                 ff="monospace"
+                c={SECONDARY_TEXT}
                 lineClamp={1}
                 className="selectable"
               >
@@ -84,14 +102,17 @@ export function SteamEnvBanner({
             </Row>
           </M.Stack>
         </Row>
-        <M.Group gap={6} aria-label={t.backendsDetectedComponents}>
+        <M.Group gap="xs" aria-label={t.backendsDetectedComponents}>
           {detectedComponents.map((component) => (
             <StatusBadge
               key={component.label}
-              variant={component.present ? "outline" : "dot"}
-              color={component.present ? "teal" : "gray"}
+              variant={component.present ? "outline" : "default"}
+              color={component.present ? "teal" : undefined}
               leftSection={
-                component.present && <AppIcon icon={IconCheck} size={10} />
+                <AppIcon
+                  icon={component.present ? IconCheck : IconMinus}
+                  size={11}
+                />
               }
             >
               {component.label}

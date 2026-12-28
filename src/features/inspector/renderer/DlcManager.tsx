@@ -2,8 +2,9 @@ import * as M from "@mantine/core";
 import {
   ActionButton,
   AppIcon,
-  CategoryIcon,
+  BRIGHT_TEXT,
   Row,
+  SECONDARY_TEXT,
   SearchInput,
   SmoothScrollArea,
   Split,
@@ -71,16 +72,14 @@ export function DlcManager({
     <M.Stack gap="xs" flex={1} mih={0}>
       <Split>
         <Row gap="xs" miw={0}>
-          <CategoryIcon
-            icon={IconPuzzle}
-            color="violet"
-            size={24}
-            iconSize={14}
-          />
-          <M.Text size="sm" fw={600} truncate="end">
+          <span className={classes.mutedIcon}>
+            <AppIcon icon={IconPuzzle} size={16} color="brand" />
+          </span>
+          <M.Text size="sm" fw={600} c={BRIGHT_TEXT} truncate="end">
             {t.inspDlcTitle}
           </M.Text>
           <StatusBadge
+            variant="outline"
             color="brand"
             aria-live="polite"
             className={classes.noShrink}
@@ -164,7 +163,6 @@ export function DlcManager({
           aria-live="polite"
           variant="outline"
           color="yellow"
-          radius="md"
           p="xs"
           icon={<AppIcon icon={IconAlertTriangle} size={16} />}
         >
@@ -172,7 +170,7 @@ export function DlcManager({
             <M.Text size="xs" fw={500}>
               {t.inspDlcDirty}
             </M.Text>
-            <Row gap={6}>
+            <Row gap={4}>
               <ActionButton
                 secondary
                 size="compact-xs"
@@ -205,7 +203,7 @@ export function DlcManager({
         classNames={{ content: classes.dlcScrollContent }}
       >
         {!visibleDlcs.length ? (
-          <M.Text size="xs" ta="center" py="lg">
+          <M.Text size="xs" c={SECONDARY_TEXT} ta="center" py="lg">
             {t.inspDlcEmpty}
           </M.Text>
         ) : (
@@ -237,6 +235,7 @@ export function DlcManager({
                   <M.Text
                     size="xs"
                     ff="monospace"
+                    c={SECONDARY_TEXT}
                     ta="right"
                     className={classes.noShrink}
                   >

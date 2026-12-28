@@ -10,13 +10,29 @@
   flex-shrink: 0;
 }
 
+.mutedIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fs-text-secondary);
+  flex-shrink: 0;
+}
+
 .externalAnchor {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.shortcutChip {
-  border-radius: var(--mantine-radius-sm);
-  background: var(--mantine-color-surface-sunken);
+.shortcutRow {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--fs-hairline);
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
 }

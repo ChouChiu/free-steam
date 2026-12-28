@@ -5,6 +5,7 @@ import {
   BRIGHT_TEXT,
   PathPickerInput,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
@@ -84,7 +85,7 @@ export function ExportWizardBody({
                           {nameByAppId.get(appId) ?? `App ${appId}`}
                         </M.Text>
                       </Row>
-                      <M.Text size="xs" ff="monospace">
+                      <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
                         {appId}
                       </M.Text>
                     </Split>

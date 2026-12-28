@@ -1,17 +1,32 @@
+@keyframes body-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .headerBar {
   min-height: 52px;
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  padding-inline: var(--mantine-spacing-md);
-  padding-block: 6px;
+  padding-inline: var(--mantine-spacing-lg);
+  padding-block: 7px;
   border-bottom: 1px solid var(--mantine-color-border);
+
+  @media (max-width: 48em) {
+    padding-inline: var(--mantine-spacing-md);
+  }
 }
 
 :global([data-immersive-titlebar="true"]) .headerBar {
   -webkit-app-region: drag;
   padding-inline-end: calc(
-    var(--mantine-spacing-md) +
+    var(--mantine-spacing-lg) +
     var(--titlebar-main-right-inset, 0px)
   );
 }
@@ -24,8 +39,25 @@
   flex: 1 1 200px;
 }
 
+.headerIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fs-text-secondary);
+  flex-shrink: 0;
+}
+
+.headerTitle {
+  letter-spacing: -0.015em;
+}
+
 .headerActions {
   -webkit-app-region: no-drag;
+}
+
+.bodyEnter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: body-enter 150ms var(--motion-ease-out) backwards;
+  }
 }
 
 .scrollContent {

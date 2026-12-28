@@ -109,7 +109,7 @@ export function GameInspectorAside({
       />
 
       <div key={selectedAppId} className={classes.body}>
-        <M.Stack pt="md" px="md" pb={0} gap="sm" flex={1} mih={0}>
+        <M.Stack pt="md" px="md" pb={0} gap="md" flex={1} mih={0}>
           <InspectorSummarySection
             appId={selectedAppId}
             title={title}
@@ -124,89 +124,92 @@ export function GameInspectorAside({
             sourceDisplayName={sourceDisplayName}
           />
 
-          <M.Select
-            label={t.inspSourceLabel}
-            data={[
-              { value: "auto", label: t.inspSourceAuto },
-              ...sources
-                .filter((source) => source.enabled)
-                .map((source) => ({ value: source.id, label: source.name })),
-            ]}
-            value={selectedSourceId}
-            onChange={(value) =>
-              setSourceOverrides((prev) => ({
-                ...prev,
-                [selectedAppId]: value ?? "auto",
-              }))
-            }
-          />
+          <M.Stack gap="xs">
+            <M.Select
+              label={t.inspSourceLabel}
+              data={[
+                { value: "auto", label: t.inspSourceAuto },
+                ...sources
+                  .filter((source) => source.enabled)
+                  .map((source) => ({ value: source.id, label: source.name })),
+              ]}
+              value={selectedSourceId}
+              onChange={(value) =>
+                setSourceOverrides((prev) => ({
+                  ...prev,
+                  [selectedAppId]: value ?? "auto",
+                }))
+              }
+            />
 
-          <Row>
-            {isInstalled ? (
-              <>
+            <Row gap="xs">
+              {isInstalled ? (
+                <>
+                  <ActionButton
+                    size="sm"
+                    flex={1}
+                    icon={IconRefresh}
+                    loading={installGame.isPending}
+                    onClick={() => runInstallAction("update")}
+                  >
+                    {t.inspUpdate}
+                  </ActionButton>
+                  <ActionButton
+                    secondary
+                    size="sm"
+                    icon={IconFileExport}
+                    loading={exportPackage.isPending}
+                    onClick={() => exportPackage.mutate(selectedAppId)}
+                  >
+                    {t.inspExport}
+                  </ActionButton>
+                  <M.Menu
+                    position="bottom-end"
+                    withinPortal
+                    floatingStrategy="fixed"
+                  >
+                    <M.Menu.Target>
+                      <IconButton
+                        size="input-sm"
+                        icon={IconDotsVertical}
+                        iconSize={16}
+                        label={t.inspMore}
+                      />
+                    </M.Menu.Target>
+                    <M.Menu.Dropdown>
+                      <M.Menu.Item
+                        color="red"
+                        leftSection={<AppIcon icon={IconTrash} size={14} />}
+                        onClick={() =>
+                          openConfirmModal({
+                            title: t.inspUninstallTitle,
+                            message: `${title} (${selectedAppId}) — ${t.inspUninstallBody}`,
+                            confirmLabel: t.inspConfirmRemove,
+                            cancelLabel: t.inspCancel,
+                            confirmColor: "red",
+                            onConfirm: () =>
+                              uninstallGame.mutate(selectedAppId),
+                          })
+                        }
+                      >
+                        {t.inspUninstall}
+                      </M.Menu.Item>
+                    </M.Menu.Dropdown>
+                  </M.Menu>
+                </>
+              ) : (
                 <ActionButton
                   size="sm"
                   flex={1}
-                  icon={IconRefresh}
+                  icon={IconDownload}
                   loading={installGame.isPending}
-                  onClick={() => runInstallAction("update")}
+                  onClick={() => runInstallAction("install")}
                 >
-                  {t.inspUpdate}
+                  {t.inspInstall}
                 </ActionButton>
-                <ActionButton
-                  secondary
-                  size="sm"
-                  icon={IconFileExport}
-                  loading={exportPackage.isPending}
-                  onClick={() => exportPackage.mutate(selectedAppId)}
-                >
-                  {t.inspExport}
-                </ActionButton>
-                <M.Menu
-                  position="bottom-end"
-                  withinPortal
-                  floatingStrategy="fixed"
-                >
-                  <M.Menu.Target>
-                    <IconButton
-                      size="input-sm"
-                      icon={IconDotsVertical}
-                      iconSize={16}
-                      label={t.inspMore}
-                    />
-                  </M.Menu.Target>
-                  <M.Menu.Dropdown>
-                    <M.Menu.Item
-                      color="red"
-                      leftSection={<AppIcon icon={IconTrash} size={14} />}
-                      onClick={() =>
-                        openConfirmModal({
-                          title: t.inspUninstallTitle,
-                          message: `${title} (${selectedAppId}) — ${t.inspUninstallBody}`,
-                          confirmLabel: t.inspConfirmRemove,
-                          cancelLabel: t.inspCancel,
-                          confirmColor: "red",
-                          onConfirm: () => uninstallGame.mutate(selectedAppId),
-                        })
-                      }
-                    >
-                      {t.inspUninstall}
-                    </M.Menu.Item>
-                  </M.Menu.Dropdown>
-                </M.Menu>
-              </>
-            ) : (
-              <ActionButton
-                size="sm"
-                flex={1}
-                icon={IconDownload}
-                loading={installGame.isPending}
-                onClick={() => runInstallAction("install")}
-              >
-                {t.inspInstall}
-              </ActionButton>
-            )}
-          </Row>
+              )}
+            </Row>
+          </M.Stack>
 
           <M.Divider />
 

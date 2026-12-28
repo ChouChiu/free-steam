@@ -6,6 +6,7 @@ import {
   CategoryIcon,
   CoverImage,
   Row,
+  SECONDARY_TEXT,
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
@@ -108,15 +109,14 @@ export function ImportWizardBody({
           <M.Stack align="center" gap="sm">
             <CategoryIcon
               icon={IconUpload}
-              color="blue"
-              size={48}
-              iconSize={24}
-              radius="xl"
+              size={44}
+              iconSize={20}
+              radius="md"
             />
             <M.Text fw={600} size="sm" ta="center" c={BRIGHT_TEXT}>
               {t.pkgDropTitle}
             </M.Text>
-            <M.Text size="xs" ta="center">
+            <M.Text size="xs" c={SECONDARY_TEXT} ta="center">
               {t.pkgDropSubtitle}
             </M.Text>
             <ActionButton
@@ -185,12 +185,12 @@ export function ImportWizardBody({
                     </M.Text>
                     <StatusBadge color="blue">.{preview.file_kind}</StatusBadge>
                   </Row>
-                  <M.Text size="xs" ff="monospace">
+                  <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
                     {t.pkgPreviewAppId}: {preview.app_id}
                   </M.Text>
-                  <M.Text size="xs">
+                  <M.Text size="xs" c={SECONDARY_TEXT}>
                     {t.pkgPreviewBackend}:{" "}
-                    <M.Text component="span" fw={500} c="inherit">
+                    <M.Text component="span" fw={500} c={BRIGHT_TEXT}>
                       {health?.active_backend_name ?? "-"}
                     </M.Text>
                   </M.Text>
@@ -205,14 +205,18 @@ export function ImportWizardBody({
                 { label: t.pkgPreviewDlcs, value: preview.dlc_ids.length },
               ].map((metric) => (
                 <M.Box key={metric.label} className={classes.statBox}>
-                  <M.Text size="xs">{metric.label}</M.Text>
-                  <M.Text fw={600} size="sm" ff="monospace" c={BRIGHT_TEXT}>
+                  <M.Text size="xs" c={SECONDARY_TEXT}>
+                    {metric.label}
+                  </M.Text>
+                  <M.Text fw={700} size="md" ff="monospace" c={BRIGHT_TEXT}>
                     {metric.value}
                   </M.Text>
                 </M.Box>
               ))}
               <M.Box className={classes.statBox}>
-                <M.Text size="xs">{t.pkgPreviewKeys}</M.Text>
+                <M.Text size="xs" c={SECONDARY_TEXT}>
+                  {t.pkgPreviewKeys}
+                </M.Text>
                 <StatusBadge
                   color={preview.has_decryption_keys ? "teal" : "yellow"}
                 >

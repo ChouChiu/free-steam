@@ -154,7 +154,7 @@ export function SettingsPage({ aboutExtra }: { aboutExtra?: ReactNode } = {}) {
           <M.ActionBar
             opened={isDirty}
             shadow="md"
-            position={{ bottom: 52, left: isCompact ? 0 : 244, right: 0 }}
+            position={{ bottom: 16, left: isCompact ? 0 : 244, right: 0 }}
             aria-label={t.settingsUnsavedChanges}
             announcement={t.settingsUnsavedChanges}
           >
@@ -182,7 +182,7 @@ export function SettingsPage({ aboutExtra }: { aboutExtra?: ReactNode } = {}) {
           </M.ActionBar>
         }
       >
-        <M.Stack gap="md" pb={76}>
+        <M.Stack gap="lg" pb={72}>
           <AppearanceSection
             darkTheme={settings.dark_theme}
             language={settings.language}

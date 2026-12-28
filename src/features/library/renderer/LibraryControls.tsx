@@ -164,7 +164,7 @@ export function BatchActionBar({
       closeOnEscape
       shadow="md"
       position={{
-        bottom: 52,
+        bottom: 16,
         left: isCompact ? 0 : 244,
         right: inspectorOffset,
       }}

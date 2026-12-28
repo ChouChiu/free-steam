@@ -3,8 +3,8 @@ import type { CategoryColorName } from "@shared/renderer/lib/utils";
 import type { ReactNode, RefObject } from "react";
 import classes from "./PageFrame.module.css";
 import {
+  AppIcon,
   BRIGHT_TEXT,
-  CategoryIcon,
   Row,
   SmoothScrollArea,
   type TablerIcon,
@@ -12,7 +12,7 @@ import {
 
 export function PageFrame({
   icon,
-  color,
+  color = "brand",
   title,
   badge,
   actions,
@@ -24,7 +24,7 @@ export function PageFrame({
   footer,
 }: {
   icon: TablerIcon;
-  color: CategoryColorName;
+  color?: CategoryColorName;
   title: string;
   badge?: ReactNode;
   actions?: ReactNode;
@@ -46,27 +46,27 @@ export function PageFrame({
           wrap="wrap"
           className={classes.headerInner}
         >
-          <M.Group
-            gap="sm"
-            align="center"
-            miw={0}
-            className={classes.headerTitleGroup}
-          >
-            <CategoryIcon icon={icon} color={color} size={30} iconSize={16} />
-            <Row miw={0}>
-              <M.Title order={4} c={BRIGHT_TEXT} lineClamp={1}>
-                {title}
-              </M.Title>
-              {badge &&
-                (typeof badge === "string" || typeof badge === "number" ? (
-                  <M.Badge variant="outline" color={color}>
-                    {badge}
-                  </M.Badge>
-                ) : (
-                  badge
-                ))}
-            </Row>
-          </M.Group>
+          <Row gap="xs" miw={0} className={classes.headerTitleGroup}>
+            <span className={classes.headerIcon}>
+              <AppIcon icon={icon} size={20} color={color} />
+            </span>
+            <M.Title
+              order={3}
+              c={BRIGHT_TEXT}
+              lineClamp={1}
+              className={classes.headerTitle}
+            >
+              {title}
+            </M.Title>
+            {badge &&
+              (typeof badge === "string" || typeof badge === "number" ? (
+                <M.Badge variant="outline" color={color}>
+                  {badge}
+                </M.Badge>
+              ) : (
+                badge
+              ))}
+          </Row>
           {actions && (
             <M.Group
               gap="xs"
@@ -86,11 +86,12 @@ export function PageFrame({
         mih={0}
         gap="md"
         pt="md"
-        px="md"
+        px={{ base: "md", sm: "lg" }}
         pb={0}
         maw={maw}
         w={maw ? "100%" : undefined}
         mx={maw ? "auto" : undefined}
+        className={classes.bodyEnter}
       >
         {top}
         <SmoothScrollArea

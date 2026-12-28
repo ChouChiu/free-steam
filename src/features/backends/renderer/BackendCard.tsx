@@ -3,15 +3,15 @@ import {
   ActionButton,
   AppIcon,
   BRIGHT_TEXT,
-  CategoryIcon,
   CopyActionIcon,
-  ExternalLinkBadge,
   Row,
+  SECONDARY_TEXT,
   Split,
   StatusBadge,
 } from "@shared/renderer/components/ui";
 import { useI18n } from "@shared/renderer/i18n";
 import { openConfirmModal } from "@shared/renderer/lib/query";
+import { openExternalLink } from "@shared/renderer/lib/utils";
 import type {
   BackendId,
   BackendPlatform,
@@ -19,11 +19,11 @@ import type {
   BackendUpdateInfo,
 } from "@shared/types/index.ts";
 import {
+  IconAlertTriangle,
   IconCheck,
   IconDownload,
-  IconInfoCircle,
+  IconExternalLink,
   IconRefresh,
-  IconServer,
   IconSparkles,
 } from "@tabler/icons-react";
 import { memo } from "react";
@@ -61,7 +61,6 @@ export const BackendCard = memo(function BackendCard({
   const t = useI18n();
   const canAutoInstall =
     updateInfo?.can_auto_install ?? backend.can_auto_install;
-  const iconAccent = isActive ? "brand" : backend.ready ? "teal" : "orange";
   const updateTooltip = [
     updateInfo?.published_at,
     updateInfo?.release_notes || updateInfo?.error,
@@ -86,112 +85,123 @@ export const BackendCard = memo(function BackendCard({
         }
       : null;
 
+  const localVersionText =
+    backend.local_version ??
+    (backend.installed ? "unknown" : t.backendsNotInstalled);
+
   return (
     <M.Card
       p="md"
       h="100%"
       className={`${classes.card} ${isActive ? classes.active : ""}`}
     >
-      <M.Stack gap="sm" h="100%" justify="space-between">
+      <M.Stack gap="md" h="100%" justify="space-between">
         <M.Stack gap="xs">
-          <M.Group justify="space-between" gap="xs">
-            <Row miw={0} flex={1}>
-              <CategoryIcon
-                icon={IconServer}
-                color={iconAccent}
-                size={26}
-                iconSize={14}
-              />
+          <M.Group justify="space-between" align="flex-start" gap="xs">
+            <M.Stack gap={4} miw={0} flex={1}>
               <M.Text fw={600} size="sm" lineClamp={1} c={BRIGHT_TEXT}>
                 {backend.display_name}
               </M.Text>
-            </Row>
-            <Row gap={6} className={classes.noShrink}>
+              <M.Group gap="xs" wrap="wrap">
+                <M.Text size="xs" ff="monospace" c={SECONDARY_TEXT}>
+                  {PLATFORM_LABELS[backend.platform]} · {t.backendsLocalVersion}
+                  : {localVersionText}
+                </M.Text>
+                {repoLink && (
+                  <M.Tooltip label={repoLink.tooltip}>
+                    <M.Anchor
+                      href={repoLink.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      size="xs"
+                      ff="monospace"
+                      className={classes.repoAnchor}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void openExternalLink(repoLink.href, event);
+                      }}
+                    >
+                      {repoLink.label}
+                      <AppIcon icon={IconExternalLink} size={11} />
+                    </M.Anchor>
+                  </M.Tooltip>
+                )}
+              </M.Group>
+            </M.Stack>
+            <Row gap={4} className={classes.noShrink}>
               {isActive && (
                 <StatusBadge
                   variant="filled"
                   color="brand"
-                  leftSection={<AppIcon icon={IconCheck} size={10} />}
+                  leftSection={<AppIcon icon={IconCheck} size={11} />}
                 >
                   {t.backendsActive}
                 </StatusBadge>
               )}
-              <StatusBadge color="gray">
-                {PLATFORM_LABELS[backend.platform]}
-              </StatusBadge>
               <StatusBadge
-                variant="dot"
+                variant="outline"
                 color={backend.ready ? "teal" : "yellow"}
+                leftSection={
+                  <AppIcon
+                    icon={backend.ready ? IconCheck : IconAlertTriangle}
+                    size={11}
+                  />
+                }
               >
                 {backend.ready ? t.backendsReady : t.backendsNotReady}
               </StatusBadge>
             </Row>
           </M.Group>
 
-          <M.Group gap={6}>
-            <StatusBadge variant="default">
-              {t.backendsLocalVersion}:{" "}
-              {backend.local_version ??
-                (backend.installed ? "unknown" : t.backendsNotInstalled)}
-            </StatusBadge>
-            {updateInfo?.error ? (
-              <M.Tooltip label={updateInfo.error}>
-                <StatusBadge color="red">
-                  {updateInfo.error.slice(0, 26)}
-                </StatusBadge>
-              </M.Tooltip>
-            ) : updateInfo?.latest_version ? (
-              <M.Tooltip
-                label={updateTooltip || updateInfo.latest_version}
-                multiline
-                w={280}
+          {updateInfo?.error ? (
+            <M.Tooltip label={updateInfo.error}>
+              <StatusBadge
+                color="red"
+                leftSection={<AppIcon icon={IconAlertTriangle} size={11} />}
               >
-                <StatusBadge
-                  color={updateInfo.has_update ? "brand" : "teal"}
-                  leftSection={
-                    <AppIcon
-                      icon={updateInfo.has_update ? IconSparkles : IconCheck}
-                      size={11}
-                    />
-                  }
-                >
-                  {updateInfo.has_update
-                    ? `${t.backendsUpdateAvailable}: ${updateInfo.latest_version}`
-                    : `${t.backendsUpToDate} (${updateInfo.latest_version})`}
-                </StatusBadge>
-              </M.Tooltip>
-            ) : null}
-            {repoLink && (
-              <M.Tooltip label={repoLink.tooltip}>
-                <ExternalLinkBadge
-                  href={repoLink.href}
-                  size="xs"
-                  variant="outline"
-                  color="gray"
-                >
-                  {repoLink.label}
-                </ExternalLinkBadge>
-              </M.Tooltip>
-            )}
-          </M.Group>
+                {updateInfo.error.slice(0, 32)}
+              </StatusBadge>
+            </M.Tooltip>
+          ) : updateInfo?.latest_version ? (
+            <M.Tooltip
+              label={updateTooltip || updateInfo.latest_version}
+              multiline
+              w={280}
+            >
+              <StatusBadge
+                color={updateInfo.has_update ? "brand" : "teal"}
+                leftSection={
+                  <AppIcon
+                    icon={updateInfo.has_update ? IconSparkles : IconCheck}
+                    size={11}
+                  />
+                }
+              >
+                {updateInfo.has_update
+                  ? `${t.backendsUpdateAvailable}: ${updateInfo.latest_version}`
+                  : `${t.backendsUpToDate} (${updateInfo.latest_version})`}
+              </StatusBadge>
+            </M.Tooltip>
+          ) : null}
 
           <M.Text size="xs" fw={500}>
             {backend.summary}
           </M.Text>
           {backend.details && (
-            <M.Text size="xs" className="selectable">
+            <M.Text size="xs" c={SECONDARY_TEXT} className="selectable">
               {backend.details}
             </M.Text>
           )}
           {!backend.ready && backend.install_hint && (
-            <M.Alert
-              variant="outline"
-              color="yellow"
-              p="xs"
-              icon={<AppIcon icon={IconInfoCircle} />}
-            >
-              <Split align="flex-start">
-                <M.Text size="xs" className="selectable" flex={1} miw={0}>
+            <div className={classes.hintStrip}>
+              <Split align="flex-start" gap="xs">
+                <M.Text
+                  size="xs"
+                  ff="monospace"
+                  className="selectable"
+                  flex={1}
+                  miw={0}
+                >
                   {backend.install_hint}
                 </M.Text>
                 <CopyActionIcon
@@ -200,20 +210,20 @@ export const BackendCard = memo(function BackendCard({
                   copiedLabel={t.backendsHintCopied}
                 />
               </Split>
-            </M.Alert>
+            </div>
           )}
         </M.Stack>
 
         <M.Stack gap="xs">
           <M.Divider />
           <M.Group justify="space-between" gap="xs">
-            <Row gap={6}>
+            <Row gap="xs">
               {backend.upstream_repo && (
                 <ActionButton
                   secondary
                   size="xs"
                   icon={IconRefresh}
-                  iconSize={13}
+                  iconSize={14}
                   loading={isChecking}
                   onClick={() => onCheckUpdate(backend.id)}
                 >
@@ -225,7 +235,7 @@ export const BackendCard = memo(function BackendCard({
                   size="xs"
                   variant={updateInfo?.has_update ? "filled" : "default"}
                   icon={backend.installed ? IconSparkles : IconDownload}
-                  iconSize={13}
+                  iconSize={14}
                   loading={isInstalling}
                   onClick={() =>
                     openConfirmModal({

@@ -71,7 +71,7 @@ const FEATURED_TABS: ReadonlyArray<{
   {
     value: "coming_soon",
     labelKey: "discTabComingSoon",
-    color: "violet",
+    color: "cyan",
     icon: IconTrendingUp,
   },
 ];
@@ -143,7 +143,7 @@ export function DiscoverPage({
     >
       <PageFrame
         icon={IconCompass}
-        color="cyan"
+        color="blue"
         title={t.navDiscover}
         badge={
           isSearching && !searchQuery.isFetching && !searchQuery.isError ? (
@@ -208,7 +208,7 @@ export function DiscoverPage({
                       key={tab.value}
                       value={tab.value}
                       leftSection={
-                        <AppIcon icon={tab.icon} color={tab.color} />
+                        <AppIcon icon={tab.icon} size={15} color={tab.color} />
                       }
                     >
                       {t[tab.labelKey]}

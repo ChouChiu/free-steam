@@ -193,13 +193,7 @@ export function BackendsPage() {
           }
         />
       ) : (
-        <M.SimpleGrid
-          cols={{ base: 1, lg: 2 }}
-          spacing="md"
-          px={2}
-          pt={3}
-          pb="md"
-        >
+        <M.SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md" pt={4} pb="lg">
           {visibleBackends.map((backend) => (
             <BackendCard
               key={backend.id}

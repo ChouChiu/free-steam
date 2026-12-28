@@ -11,6 +11,7 @@ import { useShellStore } from "@shared/renderer/state";
 import type { HealthIssue } from "@shared/types/index.ts";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import classes from "./HealthBanner.module.css";
 
 export function HealthBanner() {
   const t = useI18n();
@@ -51,26 +52,22 @@ export function HealthBanner() {
       transitionTimingFunction="cubic-bezier(0.22, 1, 0.36, 1)"
     >
       {displayed && (
-        <M.Alert
-          role="status"
-          aria-live="polite"
-          variant="outline"
-          color="yellow"
-          radius={0}
-          py="xs"
-          px="md"
-          icon={<AppIcon icon={IconAlertTriangle} size={16} />}
-        >
-          <Split>
-            <M.Text size="xs" fw={500} lineClamp={1}>
-              {displayed.issue.kind === "steam_not_found"
-                ? t.healthSteamMissing
-                : displayed.issue.kind === "no_enabled_sources"
-                  ? t.healthNoSources
-                  : `${t.healthBackendNotReady}: ${displayed.issue.detail}`}
-              {displayed.total > 1 ? ` (+${displayed.total - 1})` : ""}
-            </M.Text>
-            <Row>
+        <div role="status" aria-live="polite" className={classes.banner}>
+          <Split gap="sm">
+            <Row gap="xs" miw={0} flex={1}>
+              <span className={classes.warnIcon}>
+                <AppIcon icon={IconAlertTriangle} size={16} />
+              </span>
+              <M.Text size="xs" fw={500} lineClamp={1}>
+                {displayed.issue.kind === "steam_not_found"
+                  ? t.healthSteamMissing
+                  : displayed.issue.kind === "no_enabled_sources"
+                    ? t.healthNoSources
+                    : `${t.healthBackendNotReady}: ${displayed.issue.detail}`}
+                {displayed.total > 1 ? ` (+${displayed.total - 1})` : ""}
+              </M.Text>
+            </Row>
+            <Row gap="xs" className={classes.noShrink}>
               <ActionButton
                 secondary
                 size="compact-xs"
@@ -85,7 +82,7 @@ export function HealthBanner() {
               />
             </Row>
           </Split>
-        </M.Alert>
+        </div>
       )}
     </M.Collapse>
   );

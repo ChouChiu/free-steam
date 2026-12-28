@@ -10,6 +10,7 @@ import {
   AppIcon,
   BRIGHT_TEXT,
   CategoryIcon,
+  SECONDARY_TEXT,
   type TablerIcon,
 } from "./primitives";
 
@@ -50,7 +51,7 @@ export function EmptyState({
   title,
   description,
   actions,
-  color = "brand",
+  color,
 }: {
   icon: TablerIcon;
   title: string;
@@ -63,6 +64,7 @@ export function EmptyState({
       <M.Paper
         withBorder
         p="xl"
+        radius="lg"
         w="100%"
         maw={440}
         className={classes.emptyCard}
@@ -70,16 +72,22 @@ export function EmptyState({
         <M.Stack align="center" gap="sm">
           <CategoryIcon
             icon={icon}
-            color={color}
-            size={56}
-            iconSize={26}
-            radius="xl"
+            color={color ?? "brand"}
+            size={44}
+            iconSize={22}
+            radius="md"
           />
           <M.Text fw={600} size="md" ta="center" mt={4} c={BRIGHT_TEXT}>
             {title}
           </M.Text>
           {description && (
-            <M.Text size="sm" ta="center" maw={420} lh={1.55}>
+            <M.Text
+              size="sm"
+              c={SECONDARY_TEXT}
+              ta="center"
+              maw={380}
+              lh={1.55}
+            >
               {description}
             </M.Text>
           )}
@@ -113,7 +121,11 @@ export function StatFilterRow<K extends string>({
   onSelect: (key: K) => void;
 }) {
   return (
-    <M.SimpleGrid cols={{ base: 2, sm: items.length }} spacing="xs">
+    <M.Paper
+      withBorder
+      className={classes.statBar}
+      style={{ "--stat-cols": items.length } as CSSProperties}
+    >
       {items.map((item) => {
         const isActive = item.active ?? activeKey === item.key;
         return (
@@ -122,34 +134,50 @@ export function StatFilterRow<K extends string>({
             type="button"
             aria-pressed={isActive}
             onClick={() => onSelect(item.key)}
-            className={classes.statButton}
+            className={`${classes.statCell} ${isActive ? classes.statCellActive : ""}`}
+            style={
+              {
+                "--stat-accent": `var(--mantine-color-${item.color}-filled)`,
+                "--stat-text": `var(--mantine-color-${item.color}-text)`,
+              } as CSSProperties
+            }
           >
-            <M.Paper
-              withBorder
-              px="sm"
-              py="xs"
-              className={`${classes.statCard} ${isActive ? classes.statCardActive : ""}`}
-              style={
-                {
-                  "--ring-color": `var(--mantine-color-${item.color}-filled)`,
-                } as CSSProperties
-              }
+            <M.Group
+              justify="space-between"
+              align="center"
+              gap="xs"
+              wrap="nowrap"
             >
-              <M.Stat size="sm">
-                <M.Stat.Icon>
-                  <CategoryIcon
-                    icon={item.icon}
-                    color={item.color}
-                    variant={isActive ? "filled" : "default"}
-                  />
-                </M.Stat.Icon>
-                <M.Stat.Label>{item.label}</M.Stat.Label>
-                <M.Stat.Value ff="monospace">{item.value}</M.Stat.Value>
-              </M.Stat>
-            </M.Paper>
+              <M.Stack gap={4} miw={0}>
+                <M.Group gap={6} wrap="nowrap">
+                  <span className={classes.statIcon}>
+                    <AppIcon icon={item.icon} size={15} color={item.color} />
+                  </span>
+                  <M.Text
+                    size="xs"
+                    fw={isActive ? 600 : 500}
+                    c={isActive ? BRIGHT_TEXT : SECONDARY_TEXT}
+                    lineClamp={1}
+                  >
+                    {item.label}
+                  </M.Text>
+                </M.Group>
+                <M.Text
+                  className={classes.statValue}
+                  ff="monospace"
+                  fw={700}
+                  c={isActive ? "var(--stat-text)" : BRIGHT_TEXT}
+                >
+                  {item.value}
+                </M.Text>
+              </M.Stack>
+              {isActive && (
+                <span className={classes.activeMark} aria-hidden="true" />
+              )}
+            </M.Group>
           </M.UnstyledButton>
         );
       })}
-    </M.SimpleGrid>
+    </M.Paper>
   );
 }

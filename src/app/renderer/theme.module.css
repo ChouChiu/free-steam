@@ -1,6 +1,7 @@
 .title {
   font-family: var(--mantine-font-family-headings);
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .modalHeader {
@@ -22,6 +23,11 @@
 .badge {
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums lining-nums;
+
+  &[data-variant="outline"] {
+    background-color: color-mix(in oklch, var(--badge-color) 12%, transparent);
+    border-color: color-mix(in oklch, var(--badge-color) 42%, transparent);
+  }
 }
 
 .button,
@@ -36,8 +42,14 @@
   }
 }
 
+.button[data-size="compact-xs"],
+.button[data-size="compact-sm"],
+.actionIcon[data-size="xs"] {
+  border-radius: var(--mantine-radius-xs);
+}
+
 .actionIcon:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: scale(0.93);
 }
 
 .navLink {
@@ -62,4 +74,9 @@
   background-color: var(--mantine-color-surface-page);
   border: var(--rounded-border-width) solid var(--mantine-color-border);
   box-shadow: var(--mantine-shadow-md);
+  padding: 4px;
+}
+
+.menuItem {
+  border-radius: var(--mantine-radius-sm);
 }

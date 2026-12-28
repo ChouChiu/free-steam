@@ -1,7 +1,8 @@
 import * as M from "@mantine/core";
 import {
   ActionButton,
-  CategoryIcon,
+  AppIcon,
+  BRIGHT_TEXT,
   ExternalLinkBadge,
   Row,
 } from "@shared/renderer/components/ui";
@@ -74,12 +75,14 @@ export function SourcesHeaderActions({
 export function ExternalSitesCard({ onImport }: { onImport: () => void }) {
   const t = useI18n();
   return (
-    <M.Paper withBorder p="md" mt="xs">
+    <M.Paper withBorder p="md">
       <M.Stack gap="sm">
         <M.Group justify="space-between" gap="sm">
-          <Row gap="sm" miw={0} flex={1}>
-            <CategoryIcon icon={IconExternalLink} color="indigo" />
-            <M.Text fw={600} size="sm">
+          <Row gap="xs" miw={0} flex={1}>
+            <span className={classes.mutedIcon}>
+              <AppIcon icon={IconExternalLink} size={16} color="teal" />
+            </span>
+            <M.Text fw={600} size="sm" c={BRIGHT_TEXT}>
               {t.sourcesExternalTitle}
             </M.Text>
           </Row>
@@ -88,20 +91,19 @@ export function ExternalSitesCard({ onImport }: { onImport: () => void }) {
             size="sm"
             className={classes.noShrink}
             icon={IconUpload}
-            iconSize={14}
+            iconSize={16}
             onClick={onImport}
           >
             {t.actionImport}
           </ActionButton>
         </M.Group>
-        <M.Group gap={6}>
+        <M.Group gap="xs">
           {EXTERNAL_MANIFEST_SITES.map((site) => (
             <ExternalLinkBadge
               key={site.url}
               href={site.url}
               size="sm"
-              variant="outline"
-              color="gray"
+              variant="default"
             >
               {site.label}
             </ExternalLinkBadge>

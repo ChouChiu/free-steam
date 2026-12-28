@@ -15,20 +15,37 @@
 }
 
 html[data-platform="win32"][data-mantine-color-scheme="dark"] {
-  --mantine-color-border: oklch(0.29 0.012 255);
-  --mantine-color-default-border: oklch(0.29 0.012 255);
+  --mantine-color-border: oklch(0.285 0.011 245);
+  --mantine-color-default-border: oklch(0.3 0.011 245);
 }
 
 html[data-platform="win32"][data-mantine-color-scheme="light"] {
-  --mantine-color-border: oklch(0.89 0.008 255);
-  --mantine-color-default-border: oklch(0.89 0.008 255);
+  --mantine-color-border: oklch(0.89 0.007 245);
+  --mantine-color-default-border: oklch(0.875 0.007 245);
 }
 
-html[data-platform="win32"] .mantine-Button-label,
-html[data-platform="win32"] .mantine-Badge-label,
+.mantine-Button-label,
+.mantine-Badge-label,
+.mantine-SegmentedControl-label,
+.mantine-Tabs-tabLabel {
+  font-weight: 500;
+}
+
+.mantine-InputWrapper-label {
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.mantine-InputWrapper-description {
+  color: var(--fs-text-secondary);
+}
+
+.mantine-Kbd-root {
+  border-radius: var(--mantine-radius-xs);
+}
+
 html[data-platform="win32"] .mantine-NavLink-label,
-html[data-platform="win32"] .mantine-NavLink-label .mantine-Text-root,
-html[data-platform="win32"] .mantine-SegmentedControl-label {
+html[data-platform="win32"] .mantine-NavLink-label .mantine-Text-root {
   font-weight: 500;
 }
 
@@ -82,7 +99,7 @@ kbd {
 }
 
 .mantine-Notifications-root[data-position^="bottom"] {
-  bottom: 46px;
+  bottom: 16px;
 }
 
 .mantine-Notifications-notification {

@@ -146,7 +146,7 @@ export function LibraryPage({
   return (
     <PageFrame
       icon={IconBooks}
-      color="blue"
+      color="brand"
       title={t.navLibrary}
       scrollRef={scrollRef}
       viewportProps={{ tabIndex: 0, role: "group", "aria-label": t.navLibrary }}

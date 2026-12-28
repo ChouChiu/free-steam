@@ -11,3 +11,32 @@
   cursor: pointer;
   text-decoration: none;
 }
+
+.inputSectionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--mantine-radius-xs);
+  color: var(--fs-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-filled);
+    outline-offset: -1px;
+  }
+
+  &:disabled {
+    opacity: var(--mantine-disabled-opacity);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--mantine-color-hover);
+    color: var(--mantine-color-bright);
+  }
+}

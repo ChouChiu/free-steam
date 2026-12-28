@@ -25,20 +25,20 @@ const gridRowKey = (row: LibraryItem[]) => row.map(gameKey).join(":");
 
 function LibraryListSkeleton() {
   return (
-    <M.Stack gap="xs" pb="md" aria-hidden="true">
+    <M.Stack gap={0} pb="md" aria-hidden="true">
       {[0, 1, 2, 3, 4, 5].map((index) => (
-        <M.Paper key={index} withBorder p="xs">
+        <div key={index} className={classes.listRowSkeleton}>
           <Split gap="sm">
             <Row gap="sm" flex={1}>
-              <M.Skeleton h={40} w={86} radius={4} />
+              <M.Skeleton h={40} w={86} radius="xs" />
               <M.Stack gap={6} flex={1}>
-                <M.Skeleton h={14} w="45%" />
-                <M.Skeleton h={10} w="25%" />
+                <M.Skeleton h={14} w="42%" />
+                <M.Skeleton h={11} w="22%" />
               </M.Stack>
             </Row>
-            <M.Skeleton h={18} w={96} />
+            <M.Skeleton h={18} w={120} />
           </Split>
-        </M.Paper>
+        </div>
       ))}
     </M.Stack>
   );
@@ -93,7 +93,6 @@ export function LibraryContent({
     return (
       <EmptyState
         icon={IconPackageOff}
-        color="blue"
         title={t.libEmptyTitle}
         description={t.libEmptyDesc}
         actions={
@@ -118,7 +117,6 @@ export function LibraryContent({
     return (
       <EmptyState
         icon={IconSearch}
-        color="blue"
         title={t.libNoMatch}
         actions={
           hasActiveFilters && (
@@ -135,11 +133,11 @@ export function LibraryContent({
     if (!shouldVirtualize) {
       return (
         <M.SimpleGrid
-          cols={{ base: 1, xs: 2, md: 3, lg: 4 }}
-          spacing="sm"
-          px={2}
-          pt={6}
-          pb={batchMode ? 88 : "md"}
+          type="container"
+          cols={{ base: 1, "480px": 2, "760px": 3, "1040px": 4 }}
+          spacing="md"
+          pt={4}
+          pb={batchMode ? 88 : "lg"}
         >
           {visibleGames.map((item) => (
             <GameCard key={item.app_id} {...buildItemProps(item)} />
@@ -156,11 +154,11 @@ export function LibraryContent({
         revealRef={revealRef}
         estimateSize={estimatedRowHeight}
         overscan={2}
-        paddingStart={6}
+        paddingStart={4}
         paddingEnd={batchMode ? 88 : 24}
         mb="var(--mantine-spacing-lg)"
         rowPaddingInline="2px"
-        rowPaddingBottom="var(--mantine-spacing-sm)"
+        rowPaddingBottom="var(--mantine-spacing-md)"
         getKey={gridRowKey}
         renderItem={(rowItems) => (
           <div
@@ -182,14 +180,14 @@ export function LibraryContent({
       items={visibleGames}
       scrollRef={scrollRef}
       revealRef={revealRef}
-      estimateSize={74}
-      overscan={2}
-      paddingStart={6}
+      estimateSize={60}
+      overscan={4}
+      paddingStart={0}
       paddingEnd={batchMode ? 88 : 24}
       measure
       mb="var(--mantine-spacing-lg)"
-      rowPaddingInline="2px"
-      rowPaddingBottom="var(--mantine-spacing-sm)"
+      rowPaddingInline="0px"
+      rowPaddingBottom="0px"
       getKey={gameKey}
       renderItem={(item) => <GameRow {...buildItemProps(item)} />}
     />

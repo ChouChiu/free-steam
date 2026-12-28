@@ -28,7 +28,7 @@ import {
   IconSettings,
   IconWorldCog,
 } from "@tabler/icons-react";
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import {
   createSettingsValidator,
   type SettingsFormValues,
@@ -51,7 +51,7 @@ const GITHUB_TOKEN_URL =
   "https://github.com/settings/tokens/new?description=FreeSteam";
 const SETTINGS_FORM_ID = "app-settings-form";
 
-export function SettingsPage() {
+export function SettingsPage({ aboutExtra }: { aboutExtra?: ReactNode } = {}) {
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
 
@@ -266,7 +266,7 @@ export function SettingsPage() {
             <ShortcutsSection />
           </M.SimpleGrid>
 
-          <AboutSection />
+          <AboutSection extra={aboutExtra} />
         </M.Stack>
       </PageFrame>
     </form>

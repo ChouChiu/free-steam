@@ -102,6 +102,12 @@ export interface DesktopApi {
     save: (patch: Types.SettingsPatch) => Promise<Types.AppConfig>;
     getHealthReport: () => Promise<Types.HealthReport>;
   };
+  updater: {
+    getState: () => Promise<Types.AppUpdateState>;
+    check: () => Promise<Types.AppUpdateState>;
+    download: () => Promise<Types.AppUpdateState>;
+    apply: () => Promise<void>;
+  };
   system: {
     openDialog: (options?: OpenDialogOptions) => Promise<string | null>;
     saveDialog: (options?: SaveDialogOptions) => Promise<string | null>;
@@ -116,5 +122,6 @@ export interface DesktopApi {
     onLibraryUpdated: (listener: () => void) => Unsubscribe;
     onAccentColorChanged: EventSubscriber<string | null>;
     onMemoryTrim: (listener: () => void) => Unsubscribe;
+    onAppUpdateState: EventSubscriber<Types.AppUpdateState>;
   };
 }

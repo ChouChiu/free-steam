@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { dump, JSON_SCHEMA, load } from "js-yaml";
 import { artifactBasename, digestArtifact } from "../build/artifactInfo.mjs";
+import { buildAsarUpdateArtifacts } from "../build/asarUpdate.mjs";
 import { recompressDebWithBcjXz } from "../build/recompressDeb.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -300,6 +301,11 @@ export async function finalizeRelease({
       )
         throw new Error(`Final metadata verification failed: ${relative}`);
     }
+    const asarUpdate = await buildAsarUpdateArtifacts({
+      root: path.resolve(root),
+      staging,
+      workDir: work,
+    });
     for (const artifact of artifacts) {
       const digest = await digestArtifact(
         path.join(work, artifact.publishedName),
@@ -309,13 +315,20 @@ export async function finalizeRelease({
     }
     await fs.writeFile(
       path.join(work, "artifact-manifest.json"),
-      JSON.stringify({ artifacts, metadata }, null, 2) +
-        String.fromCharCode(10),
+      JSON.stringify(
+        {
+          artifacts,
+          metadata,
+          ...(asarUpdate ? { asarUpdate } : {}),
+        },
+        null,
+        2,
+      ) + String.fromCharCode(10),
     );
     if (await exists(finalized))
       throw new Error("Finalized directory appeared during finalization");
     await fs.rename(work, finalized);
-    return { directory: finalized, artifacts, metadata };
+    return { directory: finalized, artifacts, metadata, asarUpdate };
   } catch (error) {
     await fs.rm(work, { recursive: true, force: true });
     throw error;

@@ -362,4 +362,52 @@ describe("finalize release", () => {
       "metadata changed",
     );
   });
+
+  test("generates deterministic app-update.json and verified gzipped ASAR when unpacked app.asar exists", async () => {
+    const { root, staging } = await fixture();
+    await fs.writeFile(
+      path.join(root, "package.json"),
+      JSON.stringify({
+        name: "free-steam",
+        version: "1.2.3",
+        devDependencies: { electron: "^45.8.2" },
+      }),
+    );
+    const headerJson = Buffer.from(
+      JSON.stringify({ files: { "package.json": { size: 2, offset: "0" } } }),
+      "utf8",
+    );
+    const headerBuf = Buffer.alloc(16 + headerJson.length + 2);
+    headerBuf.writeUInt32LE(4, 0);
+    headerBuf.writeUInt32LE(8 + headerJson.length, 4);
+    headerBuf.writeUInt32LE(4 + headerJson.length, 8);
+    headerBuf.writeUInt32LE(headerJson.length, 12);
+    headerJson.copy(headerBuf, 16);
+    headerBuf.write("{}", 16 + headerJson.length);
+
+    const resourcesDir = path.join(staging, "linux-unpacked", "resources");
+    await fs.mkdir(resourcesDir, { recursive: true });
+    await fs.writeFile(path.join(resourcesDir, "app.asar"), headerBuf);
+
+    const image = await appImage(staging);
+    await metadata(staging, [{ url: "Free-Steam-1.0.0.AppImage" }]);
+    const result = await finalizeRelease({ root });
+
+    expect(result.asarUpdate).toBeTruthy();
+    expect(result.asarUpdate?.version).toBe("1.2.3");
+    expect(result.asarUpdate?.electronVersion).toBe("45.8.2");
+    expect(result.asarUpdate?.asar.file).toBe("app-update-1.2.3.asar.gz");
+    expect(result.asarUpdate?.asar.uncompressedSize).toBe(headerBuf.length);
+
+    const manifestOnDisk = JSON.parse(
+      await fs.readFile(path.join(result.directory, "app-update.json"), "utf8"),
+    );
+    expect(manifestOnDisk).toEqual(result.asarUpdate);
+
+    const gzBytes = await fs.readFile(
+      path.join(result.directory, "app-update-1.2.3.asar.gz"),
+    );
+    expect(gzBytes.length).toBe(manifestOnDisk.asar.size);
+    expect(image.digest.size).toBeGreaterThan(0);
+  });
 });

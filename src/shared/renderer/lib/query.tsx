@@ -42,6 +42,10 @@ export const settingsKeys = {
   healthReport: ["healthReport"] as const,
 };
 
+export const updaterKeys = {
+  state: ["updater", "state"] as const,
+};
+
 const ALL_REFRESH_QUERY_KEYS: QueryKey[] = [
   settingsKeys.settings,
   sourcesKeys.sources,

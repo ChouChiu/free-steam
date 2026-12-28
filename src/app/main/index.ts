@@ -10,6 +10,11 @@ import {
 } from "@features/shell/main/index.ts";
 import { registerSourcesIpc } from "@features/sources/main/index.ts";
 import { registerTasksIpc } from "@features/tasks/main/index.ts";
+import {
+  AppUpdaterService,
+  createElectronUpdateEnv,
+  registerUpdaterIpc,
+} from "@features/updater/main/index.ts";
 import { IPC_CHANNELS } from "@shared/ipc/channels.ts";
 import { app, BrowserWindow, Menu, nativeTheme, protocol } from "electron";
 import chromiumFlags from "./chromiumFlags.json";
@@ -106,12 +111,21 @@ void app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
 
   const container = createMainContainer(sendToRenderer);
+  const updater = new AppUpdaterService({
+    http: container.http,
+    configRef: container.configRef,
+    emitState: (state) =>
+      sendToRenderer(IPC_CHANNELS.events.appUpdateState, state),
+    env: createElectronUpdateEnv(),
+    quitApp: () => app.quit(),
+  });
   let unsubscribeAccent: (() => void) | null = null;
   let warmedUp = false;
 
   disposeApplication = () => {
     unsubscribeAccent?.();
     unsubscribeAccent = null;
+    updater.dispose();
     container.dispose();
   };
 
@@ -140,6 +154,7 @@ void app.whenReady().then(() => {
   ];
   for (const register of ipcRegistrars) register(container);
   registerSettingsIpc({ ...container, onThemeChange: syncWindowTheme });
+  registerUpdaterIpc({ updater });
   registerSystemIpc(() => mainWindow);
 
   const openMainWindow = () =>
@@ -163,6 +178,9 @@ void app.whenReady().then(() => {
           void container.http
             .warmup(container.configRef().proxy_url)
             .catch(() => undefined);
+          if (!BENCH_STARTUP) {
+            updater.scheduleSilentCheck(5_000);
+          }
         }
         unsubscribeAccent ??= subscribeSystemAccentColor((hex) =>
           sendToRenderer(IPC_CHANNELS.events.accentColorChanged, hex),

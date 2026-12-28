@@ -12,6 +12,7 @@ import {
 } from "@features/shell/renderer";
 import { SourcesPage } from "@features/sources/renderer";
 import { TasksPage } from "@features/tasks/renderer";
+import { AppUpdateRow, useUpdateNotifier } from "@features/updater/renderer";
 import * as M from "@mantine/core";
 import {
   type HotkeyItem,
@@ -81,11 +82,12 @@ function renderActivePage(
     case "backends":
       return <BackendsPage />;
     case "settings":
-      return <SettingsPage />;
+      return <SettingsPage aboutExtra={<AppUpdateRow />} />;
   }
 }
 
 export function AppShellLayout() {
+  useUpdateNotifier();
   const t = useI18n();
   const isCompact = useMediaQuery("(max-width: 48em)") ?? false;
   const useInspectorDrawer = useMediaQuery("(max-width: 68em)") ?? false;

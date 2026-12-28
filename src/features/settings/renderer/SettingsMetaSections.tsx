@@ -14,6 +14,7 @@ import {
   IconExternalLink,
   IconKeyboard,
 } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import classes from "./SettingsPage.module.css";
 import { SettingsSection } from "./SettingsSections";
 
@@ -61,7 +62,7 @@ export function ShortcutsSection() {
   );
 }
 
-export function AboutSection() {
+export function AboutSection({ extra }: { extra?: ReactNode }) {
   const t = useI18n();
   return (
     <SettingsSection
@@ -81,6 +82,12 @@ export function AboutSection() {
           AGPL-3.0
         </StatusBadge>
       </Split>
+      {extra && (
+        <>
+          <M.Divider />
+          {extra}
+        </>
+      )}
       <M.Divider />
       <Split gap="sm">
         <M.Text size="xs" className={classes.noShrink}>

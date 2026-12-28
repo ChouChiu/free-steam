@@ -110,6 +110,7 @@ jobs:
           path: |
             release/finalized/*
             !release/finalized/artifact-manifest.json
+            ${{ matrix.os != 'linux' && '!release/finalized/app-update*' || '' }}
           if-no-files-found: error
 
   publish:

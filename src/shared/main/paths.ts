@@ -37,3 +37,5 @@ export const defaultCoverCacheDir = () =>
   path.join(getProjectPaths().cacheDir, "covers");
 export const defaultExportDir = () =>
   path.join(getProjectPaths().dataLocalDir, "exports");
+export const defaultUpdateCacheDir = () =>
+  path.join(getProjectPaths().cacheDir, "updates");

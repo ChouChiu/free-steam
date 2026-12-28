@@ -3,6 +3,7 @@ import {
   libraryKeys,
   settingsKeys,
   tasksKeys,
+  updaterKeys,
 } from "@shared/renderer/lib/query";
 import { upsertTaskInList } from "@shared/renderer/queries";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +39,9 @@ export function useDesktopEvents(): void {
       }),
       events.onMemoryTrim?.(() => {
         queryClient.removeQueries({ type: "inactive" });
+      }),
+      events.onAppUpdateState?.((updateState) => {
+        queryClient.setQueryData(updaterKeys.state, updateState);
       }),
     ];
 

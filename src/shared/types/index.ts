@@ -269,3 +269,35 @@ export interface HealthReport {
   enabled_source_count: number;
   issues: HealthIssue[];
 }
+
+export type AppUpdateStatus =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "available"
+  | "downloading"
+  | "downloaded"
+  | "error";
+
+export type AppUpdateMode = "incremental" | "full";
+
+export type AppUpdateFallbackReason =
+  | "electron_mismatch"
+  | "no_incremental_asset"
+  | "readonly_install"
+  | "appimage_readonly"
+  | "dev_mode";
+
+export interface AppUpdateState {
+  status: AppUpdateStatus;
+  current_version: string;
+  latest_version: string | null;
+  mode: AppUpdateMode | null;
+  fallback_reason: AppUpdateFallbackReason | null;
+  download_bytes: number;
+  total_bytes: number | null;
+  progress: number;
+  release_url: string | null;
+  checked_at: number | null;
+  error: string | null;
+}

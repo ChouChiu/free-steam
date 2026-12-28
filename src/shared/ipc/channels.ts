@@ -56,6 +56,12 @@ export const IPC_CHANNELS = {
     save: "settings:save",
     getHealthReport: "settings:get-health-report",
   },
+  updater: {
+    getState: "updater:get-state",
+    check: "updater:check",
+    download: "updater:download",
+    apply: "updater:apply",
+  },
   system: {
     openDialog: "system:open-dialog",
     saveDialog: "system:save-dialog",
@@ -68,5 +74,6 @@ export const IPC_CHANNELS = {
     libraryUpdated: "events:library-updated",
     accentColorChanged: "events:accent-color-changed",
     memoryTrim: "events:memory-trim",
+    appUpdateState: "events:app-update-state",
   },
 } as const;
